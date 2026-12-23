@@ -1,0 +1,8 @@
+{
+  "gbdk-linux-arm64.tar.gz": "003bdb93b4a46702ec04cb9758be5032431deab024dff5637171183a7cea6f5b",
+  "gbdk-linux64.tar.gz": "c033dac026b99c080f07c2a659eb25976f65ca114cb15d1570bbb23c99c27e35",
+  "gbdk-macos-arm64.tar.gz": "36bf2b005d5a87c7c343e0ddafb42f53578bf22e52a78f17c4aa74b80e71bc8a",
+  "gbdk-macos.tar.gz": "490748e5f100ae2421aef38196ac93c76c2af86efc81edf817bc4d0af725ad44",
+  "gbdk-win32.zip": "7ec54f6dcc613472790891a5b7447f30974a7c2c0b6ac03de42f087f15aeb203",
+  "gbdk-win64.zip": "be247b674b81d990fdf50d1017c86c691833d80f539493b44c6b61af1ad21383"
+}

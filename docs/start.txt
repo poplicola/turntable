@@ -1,0 +1,38 @@
+TURNTABLE   /   1.3
+
+Double-click Turntable.html in this folder. You can do the whole thing offline.
+
+Drag the islands in Last Orbit. Try Auto walk to see how the bridges work.
+In Map editor, open Story & radio and change the first message. Shift-click
+a bridge to change the angle that makes it appear. Save JSON to keep your work.
+Build & preview updates the view. Download ROM gives you a .gbc game.
+
+Working with AI? Click Copy AI prompt in Map editor. Paste that into a chat,
+add your idea, then bring the answer back with Paste JSON. For a remix,
+check Include this map before copying. For coding agents, see
+Developer/docs/connector.md and Developer/skills/turntable.
+
+The Games folder has six playable examples and their editable maps.
+Open a .gbc file in a Game Boy Color emulator or on compatible hardware.
+The browser view is a simulation. Play the ROM to feel the actual timing.
+
+   Start           Begin or open help
+   D-pad           Walk
+   B + Left/Right  Turn the island
+   Select          Show directions
+   A               Read on or lock a radio heading.
+   Hold A          Follow the route in games with Auto walk enabled.
+                   Release and hold again at each stop.
+
+Last Orbit       Find four signals, return to your ship and tune the radio.
+Moonfall         Cross the bridges and collect three stars in order.
+Willow Ferry     Take one gem at a time to the gate.
+Northstar        Each star reveals the next one.
+Cinder Lock      Grab all the keys in any order and head for the gate.
+The Brass Hours  Cross the clock hands to collect three keys in order.
+
+Developer/README.md covers the Python tools and source. The original kit
+and example art are MIT licensed. Please keep the copyright notice.
+
+Jay Margalus   /   jaymargalus.com
+Inspired by Benj Edwards' BX3D   /   bxfoundry.com/bx3d/

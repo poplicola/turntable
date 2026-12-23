@@ -1,0 +1,83 @@
+const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url')
+const {chromium}=require('playwright'),assert=require('node:assert/strict')
+async function run(dir,dest){
+ fs.mkdirSync(dest)
+ const browser=await chromium.launch({channel:'chrome'})
+ try{
+ const p=await browser.newPage({offline:true,viewport:{width:1280,height:1024}})
+ const errors=[]
+ p.on('pageerror',e=>{errors.push(String(e));console.error(e)})
+ p.setDefaultTimeout(6500)
+ const click=id=>p.locator('#'+id).click()
+ const val=id=>p.textContent('#'+id)
+ const shot=async name=>{
+  await p.screenshot({path:path.join(dest,name+'.png'),fullPage:true})
+  assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name)
+ }
+ const save=async (id,f)=>{
+  const [dl]=await Promise.all([p.waitForEvent('download'),click(id)])
+  await dl.saveAs(path.join(dest,f))
+ }
+ const w=JSON.parse(fs.readFileSync(path.join(dir,'world.json')))
+ await p.goto(pathToFileURL(path.join(dir,'inspector.html')).href)
+ await p.waitForSelector('#loading',{state:'hidden'})
+ await shot('cam')
+ await click('editor')
+ await p.locator('#storyEditor summary').click()
+ await shot('edit')
+ await p.fill('#frequency','q')
+ assert(await p.isDisabled('#bake'))
+ await p.fill('#frequency',w.frequency.toLowerCase())
+ await p.fill('#storyEnding','NOT ENOUGH')
+ assert(await p.isDisabled('#export'))
+ await p.fill('#storyEnding',w.story.ending.flat().join('\n').toLowerCase())
+ assert(!(await p.isDisabled('#export')))
+ await save('export','world.json')
+ assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dest,'world.json'))),w)
+ await click('paste')
+ for(const bad of [null,1,[],{intro:['only']},{signals:[{}]},{ending:[['ROLE','TWO'],['END','6']]}]){
+  await p.fill('#transferText',JSON.stringify({...w,story:bad}))
+  await click('applyTransfer')
+  assert(await val('transferError'))
+ }
+ await p.fill('#transferText',JSON.stringify(w))
+ await click('applyTransfer')
+ await p.setViewportSize({width:320,height:860})
+ await shot('edit320')
+ await click('bake')
+ await p.waitForSelector('#rom')
+ await save('rom','game.gbc')
+ assert(fs.readFileSync(path.join(dest,'game.gbc')).equals(fs.readFileSync(path.join(dir,'game.gbc'))))
+ console.log('PASS editor, import, byte parity')
+ await click('lcd')
+ await shot('cam320')
+ await click('tour')
+ await p.getByText('TUNE RECEIVER',{exact:true}).waitFor({timeout:32000})
+ await click('tour')
+ await shot('tune320')
+ const letter=()=>p.evaluate(()=>document.querySelector('#radioCopy').textContent.slice(-1))
+ const key=k=>p.keyboard.press(k)
+ for(const c of w.frequency){
+  if(await letter()===c)await click('ccw')
+  await key('a')
+  assert.match(await val('mission'),/Static/)
+  for(let i=0;i<3&&await letter()!==c;i++)await key('e')
+  assert.equal(await letter(),c)
+  await click('ack')
+ }
+ await shot('won320')
+ for(let i=0;i<w.story.ending.length;i++){
+  assert.equal(await val('radioCopy'),w.story.ending[i].join('\n'))
+  await key('a')
+ }
+ assert.match(await val('mission'),/complete/)
+ await key('r')
+ await p.setViewportSize({width:1280,height:920})
+ await click('tour')
+ await p.getByText('Route complete!',{exact:true}).waitFor({timeout:40000})
+ await shot('won')
+ assert.deepEqual(errors,[])
+ console.log('PASS radio, story, controls, auto walk')
+ }finally{await browser.close()}
+}
+run(...process.argv.slice(2)).catch(e=>{console.error(e);process.exitCode=1})

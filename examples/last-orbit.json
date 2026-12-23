@@ -1,0 +1,106 @@
+{
+  "rule": "sequence",
+  "theme": "orbit",
+  "hero": "astronaut",
+  "item": "star",
+  "views": 64,
+  "camera": "perspective",
+  "auto_walk": false,
+  "colors": {},
+  "bridges": [
+    {
+      "x": 7,
+      "z": 3,
+      "bearing": 1
+    },
+    {
+      "x": 11,
+      "z": 7,
+      "bearing": 2
+    },
+    {
+      "x": 7,
+      "z": 11,
+      "bearing": 3
+    },
+    {
+      "x": 3,
+      "z": 7,
+      "bearing": 0
+    }
+  ],
+  "heights": [
+    "000000000000000",
+    "001230000122200",
+    "012222100112320",
+    "011111000012220",
+    "000000000011110",
+    "000000000000000",
+    "000000000000000",
+    "000000000000000",
+    "000011000000000",
+    "000120000000000",
+    "010110000000000",
+    "000000000001110",
+    "000000000111210",
+    "000000000021100",
+    "000000000000000"
+  ],
+  "title": "LAST ORBIT",
+  "map": [
+    "~~~~~~~~~~~~~~~",
+    "~~^..~~~~..T.~~",
+    "~.T.*..~~...*^~",
+    "~...==+++=..=.~",
+    "~~.==.~~.====.~",
+    "~~.=.^~~~..=..~",
+    "~~~+.~~~~~.+^~~",
+    "~~~+~~~~~~~+~~~",
+    "~~.+.^~~~~.+.~~",
+    "~..=T~~~~^.=.~~",
+    "~^.*.~~~.===.~~",
+    "~..===+++..*.T~",
+    "~~.@>.~~.#.=..~",
+    "~~~..~~~~~H..~~",
+    "~~~~~~~~~~~~~~~"
+  ],
+  "frequency": "SWEN",
+  "story": {
+    "intro": [
+      "MAYDAY   POD FALLING",
+      "IS ANYONE THERE"
+    ],
+    "signals": [
+      [
+        "NO FUEL LEFT",
+        "I SEE FOUR LIGHTS"
+      ],
+      [
+        "YOU KNOW THAT VOICE",
+        "IT IS YOUR OWN"
+      ],
+      [
+        "THERE IS A DENT",
+        "IN THE FALLING POD"
+      ],
+      [
+        "YOU MADE THAT DENT",
+        "THIS MORNING"
+      ]
+    ],
+    "ending": [
+      [
+        "THE PILOT IS YOU",
+        "BEFORE THE CRASH"
+      ],
+      [
+        "SEND A MESSAGE",
+        "BACK THROUGH TIME"
+      ],
+      [
+        "I AM HERE",
+        "FOLLOW MY LIGHTS"
+      ]
+    ]
+  }
+}

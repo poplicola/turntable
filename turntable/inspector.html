@@ -1,0 +1,1067 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">
+<!--
+@@LICENSE@@
+-->
+<title>Turntable · World inspector</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#192325;--quiet:#55605f;--edge:#c8cbc0;--paper:#f6f4ea;--cream:#fffef7;--accent:#ea5228;--green:#067255;--mono:ui-monospace,Menlo,Consolas,monospace}
+body{max-width:1112px;margin:auto;padding:0 4vw 34px;background:var(--paper);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+@media(min-width:1112px){body{padding-inline:40px}}
+[hidden]{display:none!important}
+#lockpanel{display:flex;align-items:center;gap:12px;margin:8px 0}#lockangle{color:var(--ink);padding:5px 10px}
+svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;flex:none}
+.row,header,nav,button,.brand,.keys,.bar,.modes{display:flex;align-items:center;gap:8px}
+header,.bar{justify-content:space-between}
+header{padding:23px 0 21px;margin-bottom:28px;border-bottom:2px solid var(--ink)}
+.brand{font-weight:850;font-size:29px;letter-spacing:-1.65px;gap:10px}
+.brand svg{width:44px;height:36px;stroke:none;fill:currentColor}
+.version,.tag,.data,code,output,kbd,button.small{font:600 12px/1.35 var(--mono);letter-spacing:.02em}
+.version{letter-spacing:.08em;font-size:10px;margin-top:5px;color:var(--quiet)}
+button,input,select{font:inherit;color:inherit;accent-color:var(--accent);border-radius:7px;min-width:0}
+button,select,input[type=text]{background:var(--cream);border:1px solid var(--edge);padding:8px 12px}
+button{justify-content:center;font-size:14px;font-weight:600;cursor:pointer;touch-action:manipulation}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:active:not(:disabled){transform:translateY(1px)}
+button:disabled{opacity:.42;cursor:default}
+:focus-visible{outline:3px solid #419ac8;outline-offset:3px}
+nav,.modes{gap:2px;background:#e6e6db;padding:4px;border-radius:10px}
+nav button,.modes button{background:transparent;border:1px solid transparent}
+nav button[aria-pressed=true],button.primary,button[aria-pressed=true]{background:var(--ink);color:var(--cream)}
+button.primary:hover:not(:disabled){background:#2b3e40}
+canvas{display:block;image-rendering:pixelated;max-width:100%}
+main{display:grid;grid-template-columns:minmax(0,1.67fr) minmax(310px,1fr);gap:clamp(22px,4vw,50px);align-items:start}
+main>div,.deck,.board{min-width:0}
+.deck,.board{background:var(--ink);color:var(--cream);padding:16px;border-radius:15px;box-shadow:0 4px 0 #0a1011}
+.deck .modes,.board .modes{background:#0d1717}
+.deck button,.board button{background:transparent;border-color:transparent;color:#bac9c6}
+.deck button:hover:not(:disabled),.board button:hover:not(:disabled){border-color:#809693;color:white}
+.deck button[aria-pressed=true],.board button[aria-pressed=true]{background:#405251;color:white}
+.modes button{padding:5px 9px;font-size:12px}
+.tag{font-size:11px;letter-spacing:.09em;text-transform:uppercase}
+.deck .tag,.board .tag{color:#dae1d7}
+.dot{display:inline-block;width:8px;height:8px;background:#99e0b2;margin-right:7px;border-radius:50%}
+.stage{position:relative;overflow:hidden;display:flex;justify-content:center;margin:13px 0 16px;background:#0a1313;border-radius:5px}
+#view{width:100%;aspect-ratio:8/7;touch-action:pan-y;cursor:grab}
+#view:active{cursor:grabbing}
+#view.lcd{width:calc(35 / 36 * 100%);aspect-ratio:10/9}
+#loading{position:absolute;top:45%;color:white}
+.transport{display:flex;gap:7px;align-items:center}
+.transport button{width:36px;height:36px;flex:none;padding:0;border:1px solid #495959;color:white}
+#play,#play:hover{background:var(--accent);border-color:var(--accent);color:white}
+#dial{flex:1;cursor:ew-resize}
+#angle{text-align:right;width:8ch;flex:none}
+.side{padding:4px 0}
+.side .tag,.muted{color:var(--quiet)}
+.side .kicker{color:var(--green)}
+h1,h2,h3,p{margin:0}
+h1,h2{font-size:clamp(28px,3.4vw,43px);line-height:1.04;letter-spacing:-.055em;overflow-wrap:anywhere;margin:9px 0 15px}
+h3{font-size:17px;letter-spacing:-.035em}
+p{color:var(--quiet);font-size:14px;margin:7px 0}
+.segment{border-top:1px solid var(--edge);margin-top:17px;padding-top:16px}
+.mapbox{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:center;margin:12px 0}
+#mini{width:100%;border-radius:5px;cursor:crosshair}
+.stack{display:grid;gap:9px}
+#mission{font-size:14px;font-weight:600;line-height:1.35}
+#tally{color:var(--green)}
+#stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:9px}
+#stats strong{display:block;font:600 19px/1.2 var(--mono);letter-spacing:-.07em}
+#stats span{font-size:12px;color:var(--quiet)}
+#bars{display:flex;align-items:end;gap:2px;height:42px;margin:5px 0 0}
+#bars button{flex:1;height:100%;border:0;background:transparent;padding:0;align-items:end}
+#bars i{width:100%;background:#849f95;border-radius:2px 2px 0 0}
+#bars button[aria-pressed=true] i,#bars button:hover i{background:var(--accent)}
+.keys{font-size:13px;color:var(--quiet);flex-wrap:wrap;gap:8px 16px;margin-top:19px}
+kbd{display:inline-block;padding:2px 5px;background:var(--cream);border:1px solid var(--edge);border-bottom-width:2px;border-radius:4px;color:var(--ink)}
+footer{border-top:1px solid var(--edge);margin-top:27px;padding-top:15px;display:flex;gap:12px;justify-content:space-between;color:var(--quiet);font-size:12px}
+#grid{width:100%;touch-action:none;cursor:crosshair;margin:14px 0;border-radius:4px}
+.board .bar button{padding:5px 6px}
+.board output{font-size:11px}
+#valid{font-size:13px;line-height:1.4;padding:9px 11px;border-radius:6px;background:#deeadd;color:#154f3a}
+#valid.bad{background:#ffe0ce;color:#912d18}
+#edit .side{padding:0}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:9px 0 13px}
+.fields label{font-size:12px;font-weight:600;color:var(--quiet);min-width:0}
+.fields label:first-child{grid-column:span 2}
+.fields select,.fields input{display:block;width:100%;height:36px;font-size:14px;padding:6px 9px;color:var(--ink);margin-top:3px}
+#brushes{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0}
+#brushes button{flex-direction:column;gap:4px;font-size:12px;padding:6px 2px}
+#brushes canvas{width:28px;border-radius:4px}
+#edit h2{font-size:26px;margin:6px 0 8px}
+#export{background:#ba3716;color:white;padding:10px 16px;flex:1}
+#export:hover:not(:disabled){background:#a22e13}
+#build{font-size:12px;display:block;overflow-wrap:anywhere;padding:9px;background:#e5e5da;border-radius:6px;user-select:all}
+#state{color:#f8b085;white-space:nowrap}
+@media(min-width:851px) and (min-height:760px){#edit>div:first-child{position:sticky;top:12px;align-self:start}}
+#actions{margin-top:11px}
+#info{font-size:13px;line-height:1.35}
+@media(max-width:850px){main{grid-template-columns:1fr}body{max-width:690px}.side{padding:0}.mapbox{grid-template-columns:minmax(125px,185px) 1fr}header{padding:16px 0;margin-bottom:18px}h1{font-size:34px}.board{padding:12px}#edit .fields{grid-template-columns:repeat(4,1fr)}#edit .fields label:first-child{grid-column:1/-1}}
+@media(max-width:570px){body{padding:0 13px 22px}.brand{font-size:22px;letter-spacing:-1.3px;gap:4px}.brand svg{width:32px;height:30px}.version,nav svg,.keys{display:none}nav button{font-size:13px;padding:7px 8px}.deck,.board{padding:10px;border-radius:11px}.deck .tag,.board .tag{font-size:10px}.modes button{padding:6px;font-size:12px}.transport{gap:5px}.transport button{width:33px;height:34px}.transport output{font-size:11px}.stage{margin:10px 0}.mapbox{grid-template-columns:1fr 1fr;gap:12px}#edit .fields{grid-template-columns:1fr 1fr}#grid{margin:8px 0}#edit{gap:16px}footer{flex-direction:column;gap:4px}}
+@media(max-width:370px){.brand svg{display:none}#angle{width:7ch;font-size:10px}.deck .tag,.board .tag{font-size:9px;letter-spacing:0}.board .bar button{padding:5px 3px}}
+
+#origin,#snapshot,#load{font-size:12px;padding:6px 10px;gap:5px}
+#origin svg,#snapshot svg,#load svg{width:15px}
+#problems{font-size:13px;color:#99260c;overflow-wrap:anywhere}
+#import-status{font-size:13px;color:var(--green);overflow-wrap:anywhere}
+details{margin:9px 0 12px;font-size:13px}
+summary{font-weight:650;cursor:pointer}
+#colors{display:grid;grid-template-columns:repeat(3,1fr);margin:8px 0;gap:5px}
+#colors label{display:flex;align-items:center;gap:5px;text-transform:capitalize;min-width:0}
+input[type=color]{border:0;background:transparent;height:30px;width:36px;padding:0;cursor:pointer}
+#editor .dirty{color:#e6532a}
+#viewTools{margin-top:16px}
+#viewTools button{flex:1}
+#stats strong{font-size:18px}
+#brushes button:hover{border-color:#192325}
+#map-tools{display:contents}
+@media(max-width:850px){
+ #edit>div:first-child{display:contents}
+ #edit{gap:11px}
+ #map-tools{display:block}
+ #edit .board{order:1}
+ #edit .side{display:contents}
+ #map-tools{order:2}
+ #valid{order:3}
+ #settings{order:4}
+ #actions{order:5}
+ #edit .keys{display:none}
+ #info{font-size:12px}
+ #edit h2{margin:0}
+ #brushes{grid-template-columns:repeat(6,1fr);gap:4px}
+ #brushes button{font-size:11px;padding:5px 2px}
+ #brushes canvas{width:22px}
+ #brushes.heights{grid-template-columns:repeat(4,1fr)}
+ #brushes button[aria-pressed=true]{outline:2px solid var(--accent)}
+ #settings .kicker{display:none}
+ #edit .side>.row{margin-top:0}
+}
+@media(max-width:385px){
+ #brushes button{font-size:10px;letter-spacing:-.025em;padding:4px 0}
+}
+
+#rombar{margin:16px 0;gap:8px;align-items:center;justify-content:space-between}
+#rom{background:#b93513;color:white;flex:1;min-height:44px;font-weight:700;border:0}
+#rom:hover{background:#86290f}
+#rom #size{font:600 11px var(--mono);color:#fff0d7}
+#stale{margin:10px 0;background:#ffe0c4;color:#78260d;padding:10px 12px;border-radius:7px;font-size:14px}
+#exchange{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+#exchange label{display:flex;align-items:center;gap:6px;width:100%;font-size:13px;cursor:pointer}
+#exchange input{accent-color:#006653;margin:2px}
+#exchange button,#blank{flex:1;font-size:13px;padding:8px 6px;white-space:nowrap}
+#blank{flex:0 0 auto;padding-inline:12px}
+#transfer{width:min(430px,92vw);border:none;border-radius:14px;color:var(--ink);background:var(--cream);padding:18px}
+#transfer::backdrop{background:#19232588}
+#transfer textarea{display:block;box-sizing:border-box;width:100%;font:14px/1.4 var(--mono);padding:10px;margin:10px 0;border-radius:6px;resize:vertical;max-height:40vh}
+#transfer .row{justify-content:end}
+#transferError{color:#99260c;overflow-wrap:anywhere;margin-bottom:8px}
+@media(max-width:570px){#exchange button,#blank,#load{min-height:40px}#edit h2{font-size:21px}#transfer textarea{font-size:16px}}
+#starterbox{display:flex;gap:10px;align-items:center;margin-top:8px;flex-wrap:wrap}
+#starterbox select{flex:1;min-width:120px}
+#bake{display:block;width:100%;margin-top:10px}
+#progress{margin:10px 0;font:600 13px var(--mono)}
+#actions .row{flex-wrap:wrap}
+#actions .row button{flex:1}
+#how{margin-top:12px}
+#how p{margin:7px 0 0}
+#export{background:var(--cream);color:var(--ink)}
+@media(max-width:450px){#rombar{flex-direction:column}#rom{width:100%}}
+#storyEditor label{display:block;margin-top:10px;color:var(--ink);font-weight:650}
+#storyEditor textarea,#frequency{display:block;width:100%;margin-top:3px;background:var(--cream);border:1px solid var(--edge);color:var(--ink);font:15px/1.45 var(--mono);padding:8px;border-radius:7px;resize:vertical;letter-spacing:.03em}
+#storyEditor textarea{background:repeating-linear-gradient(to bottom,#fffef7 0 2.9em,#edf2eb 2.9em 5.8em) content-box,var(--cream);background-attachment:local}
+#storyEditor p{margin:4px 0;font-size:13px}
+#radioPanel{margin:12px 0;background:#101830;color:#fff8dc;padding:12px 14px;border-radius:8px}
+#radioLabel{color:#ffbf40}
+#radioCopy{white-space:pre-wrap;overflow-wrap:anywhere;font:600 15px/1.4 var(--mono);margin:5px 0 0}
+#radioPanel .row{margin-top:9px;flex-wrap:wrap;gap:5px}
+#radioPanel button{padding:6px 10px;color:var(--ink);flex:1;white-space:nowrap;font-size:13px}
+#radioPanel #ack{background:#ffbf40;border-color:#ffbf40}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><svg viewBox="0 0 48 40" aria-hidden="true"><circle cx="19" cy="20" r="19"/><circle cx="19" cy="20" r="10" fill="#ea5228"/><circle cx="19" cy="20" r="3" fill="#f6f4ea"/><path d="M45 5v18L30 34" fill="none" stroke="#f6f4ea" stroke-width="9"/><path d="M45 5v18L30 34" fill="none" stroke="#192325" stroke-width="5"/><path d="M34 23l6 8-10 8-6-8z" fill="#ea5228"/></svg>Turntable <span class="version">V1.3</span></div>
+<nav aria-label="Workspace">
+<button id="camera" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>Camera</button>
+<button id="editor" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21H3zM13 6l5 5"/></svg><span id="editLabel">Map editor</span></button>
+</nav>
+</header>
+<main id="inspect">
+<div>
+<div class="deck">
+<div class="bar">
+<span class="tag"><span class="dot"></span>Packed view</span>
+<div class="modes"><button id="full" aria-pressed="true">Terrain</button><button id="lcd" aria-pressed="false">160 × 144</button></div>
+</div>
+<div class="stage"><canvas id="view" width="256" height="224" aria-label="Rotating terrain. Drag sideways to turn."></canvas><span id="loading">Loading views…</span></div>
+<div class="transport">
+<button id="play" aria-label="Play rotation"><svg viewBox="0 0 24 24"><path id="symbol" d="M6 4v16l14-8z" fill="currentColor"/></svg></button>
+<button id="prev" aria-label="Previous angle"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+<input id="dial" type="range" min="0" value="0" aria-label="View angle">
+<button id="next" aria-label="Next angle"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+<output id="angle">0°</output>
+</div>
+</div>
+<div class="keys">
+<span><kbd>← ↑ ↓ →</kbd> Walk</span><span><kbd>Q</kbd> <kbd>E</kbd> Turn</span><span><kbd>Space</kbd> Spin</span><span><kbd>R</kbd> Reset walk</span>
+</div>
+</div>
+<div class="side">
+<div class="tag kicker" id="subtitle"></div><h1 id="title"></h1>
+<p>Drag the scene to turn. Switch to 160 × 144 to see a screen-sized crop around the player.</p>
+<div id="stale" role="status" hidden>Showing the last build. Open Map editor and build your changes to download the new ROM.</div>
+<div id="rombar" class="row" hidden><button id="rom"><svg viewBox="0 0 24 24"><path d="M12 3v13m-6-6 6 6 6-6M3 16v5h18v-5"/></svg>Download ROM <span id="size"></span></button></div>
+<div class="segment">
+<div class="bar"><h3>Walk the route</h3><output id="tally"></output></div>
+<div id="radioPanel" hidden>
+<div role="status"><div class="tag" id="radioLabel"></div><div id="radioCopy"></div></div>
+<div class="row" id="radioKeys">
+<button id="ccw" aria-label="Turn left">Q ←</button>
+<button id="ack">A · Continue</button>
+<button id="cw" aria-label="Turn right">→ E</button>
+</div></div>
+<div class="mapbox">
+<canvas id="mini" width="240" height="240" aria-label="North-up map. Choose a walkable destination."></canvas>
+<div class="stack"><div id="mission" role="status"></div><button class="primary" id="tour">Auto walk</button><button id="reset">Reset walk</button></div>
+</div>
+<p>Tap the map to walk. Walks snap to quarter turns. Markers show the route over compiled terrain.</p>
+</div>
+<div class="segment">
+<div class="bar"><h3>Tile use</h3><span class="tag">By view</span></div>
+<div id="bars"></div>
+<div id="stats" title="Mean absolute difference per RGB channel from the source art, on a 0 to 255 scale."><div><strong id="count"></strong><span>View</span></div><div><strong id="tiles"></strong><span>Tile patterns</span></div><div><strong id="error"></strong><span>Mean RGB error</span></div></div>
+</div>
+<details id="how"><summary>Play on Game Boy Color</summary><p>Open the .gbc file in a color emulator or load it on your compatible cartridge. Press Start, move with the D-pad and hold B + Left or Right to turn. <span id="followHelp">Hold A to follow the route. Release it at each stop and hold again to continue. </span>Select toggles directions. Start opens help.</p></details>
+<div class="row" id="viewTools">
+<button id="origin"><svg viewBox="0 0 24 24"><path d="M12 3v13m-6-6 6 6 6-6M3 16v5h18v-5"/></svg>Source JSON</button>
+<button id="snapshot"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>Save view</button>
+</div>
+</div>
+</main>
+<main id="edit" hidden>
+<div>
+<div class="board">
+<div class="bar"><span class="tag">15 × 15 <span id="state"></span></span>
+<div class="row"><button id="undo" aria-label="Undo"><svg viewBox="0 0 24 24"><path d="M9 4L3 10l6 6M4 10h10a7 7 0 0 1 7 7v2"/></svg></button>
+<button id="redo" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M15 4l6 6-6 6M20 10H10a7 7 0 0 0-7 7v2"/></svg></button>
+<div class="modes"><button id="terrain" aria-pressed="true">Terrain</button><button id="levels" aria-pressed="false">Height</button></div></div>
+</div>
+<canvas id="grid" width="240" height="240" tabindex="0" aria-label="Map painter. Move with arrow keys and press Space to paint."></canvas>
+<label id="lockpanel" hidden>Bridge visible at<select id="lockangle"><option value="">All angles</option><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select></label>
+<div class="bar"><output id="cell"></output><output id="altitude"></output></div>
+</div>
+<div class="keys"><span><kbd>Drag</kbd> Paint</span><span><kbd>Shift</kbd> + click to sample</span><span><kbd>⌘ / Ctrl Z</kbd> Undo</span></div>
+</div>
+<div class="side">
+<div id="settings">
+<div class="tag kicker">World draft</div>
+<div class="bar"><h2>Paint your map</h2>
+<button id="load"><svg viewBox="0 0 24 24"><path d="M12 15V2M6 8l6-6 6 6M3 14v7h18v-7"/></svg>Import JSON</button>
+<input hidden type="file" id="import" accept=".json,application/json"></div>
+<div role="alert" id="problems"></div><div role="status" id="import-status"></div>
+<div id="starterbox" hidden><button id="blank">Blank map</button><select aria-label="Try a map" id="starter"><option value="">Choose an example</option></select></div>
+<div id="exchange" hidden><button id="prompt">Copy AI prompt</button><button id="paste">Paste JSON</button><label><input type="checkbox" id="remix">Include this map in the next prompt</label></div>
+<dialog id="transfer" aria-labelledby="transferTitle">
+<h2 id="transferTitle">Paste JSON</h2>
+<p id="transferHint"></p>
+<textarea id="transferText" rows="8" spellcheck="false" aria-labelledby="transferTitle"></textarea>
+<div role="alert" id="transferError"></div>
+<div class="row"><button id="cancelTransfer">Cancel</button><button class="primary" id="applyTransfer">Load map</button></div>
+</dialog>
+<p id="intro">Download your edits and rebuild to see them in the camera. Closing this page discards the draft.</p>
+<div class="fields">
+<label>Title<input type="text" id="name" maxlength="16" autocomplete="off" spellcheck="false"></label>
+<label>Theme<select id="theme"><option value="orbit">Orbit</option><option value="meadow">Meadow</option><option value="ember">Ember</option><option value="frost">Frost</option></select></label>
+<label>Camera<select id="projection"><option value="perspective">Perspective</option><option value="orthographic">Orthographic</option></select></label>
+<label>Angles<select id="views"><option>16</option><option>32</option><option>64</option></select></label>
+<label>Goal<select id="rule"><option value="gather">Gather all</option><option value="sequence">In order</option><option value="ferry">Ferry</option></select></label>
+<label>Hold A to follow<select id="auto_walk"><option value="true">Enabled</option><option value="false">Disabled</option></select></label>
+<label>Hero<select id="hero"><option value="astronaut">Astronaut</option><option value="scout">Scout</option><option value="mage">Mage</option><option value="bot">Bot</option></select></label>
+<label>Collectible<select id="item"><option value="gem">Gem</option><option value="star">Star</option><option value="key">Key</option></select></label>
+</div>
+<details id="storyEditor"><summary>Story &amp; radio</summary>
+<p>Optional. Each pair of lines makes one screen. Use up to 20 characters per line with A–Z, spaces and digits 1–5.</p>
+<label>Opening · 1 screen<textarea id="storyIntro" rows="2" spellcheck="false" wrap="off" placeholder="YOUR FIRST LINE&#10;YOUR SECOND LINE"></textarea></label>
+<label>Pickup messages · <span id="pageLimit"></span><textarea id="storySignals" rows="4" spellcheck="false" wrap="off"></textarea></label>
+<p>Messages play in collection order. Start each new pair on the next line.</p>
+<label>Exit radio code<input id="frequency" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. WNES"></label>
+<p>Enter up to five compass letters (N, E, S, W). At the gate, turn with B and Left or Right. Press A to lock each heading.</p>
+<label>Ending · up to 3 screens<textarea id="storyEnding" rows="4" spellcheck="false" wrap="off"></textarea></label>
+</details>
+<details id="custom"><summary>Custom colors</summary>
+<div id="colors"></div>
+<button id="clearColors" class="small">Use theme colors</button>
+</details>
+</div>
+<div id="map-tools">
+<div id="brushes"></div>
+<p id="info"></p>
+</div>
+<div id="valid" role="status"></div>
+<div id="actions"><div class="row"><button id="restore">Reset map</button><button id="export" class="primary"><svg viewBox="0 0 24 24"><path d="M12 3v13m-6-6 6 6 6-6M3 16v5h18v-5"/></svg>Save JSON</button></div>
+<button id="bake" class="primary" hidden>Build &amp; preview →</button><div id="progress" role="status" hidden></div>
+<div id="cliOnly"><p>From the folder with your downloaded map, run</p><code id="build">turntable build world.json -o my-game</code></div></div>
+</div>
+</main>
+<footer><span>Turntable / Game Boy Color</span><span>Offline inspector · Camera shows a simulation. Play the ROM for exact gameplay.</span></footer>
+<script>
+@@MODULES@@
+let {world,views,kit}=@@WORLD@@
+// Pixel symbols from runtime/pixels.h. The inspector uses the neutral animation pose.
+const sprites={"astronaut":[".....oooooo.....", "....o++++++oo...", "...o++oooooo+o..", "...o+oxx+xxxo+o.", "..oo+ox+xxooo+o.", "..ox+oxxooooo+o.", "..oo+ooooooo+o..", ".oo.o+++++++o...", ".o+oooxxxxooo...", ".oxoo++o+++o+o..", ".oxoo+oo+xxo+o..", ".oxoxxo++++oxo..", "..ooooooooooo...", "....o++o.o++o...", "...o+++o.o+++o..", "...ooooo.ooooo.."],"lander":[".......oo.......", "......o++o......", ".....o++++o.....", ".....oxxxxo.....", "....o++++++o....", "....o+oooo+o....", "....o+ox+o+o....", "....o+oxxo+o....", "....o+oooo+o....", "...oo++++++oo...", "..oxo+xxxx+oxo..", "..oxo++++++oxo..", ".oxoooxxxxoooxo.", ".oo..o++++o..oo.", ".o...oooooo...o.", "ooo..........ooo"],"scout":["......ooooo.....","....ooxxxxxoo...","...oxx++++xxxo..","...oxxxxoo+ooo..","..oxxxxo++++++o.","..oxxxo+o+++o+o.","...oxxo+o+++o+o.","..ooooo++++++o..",".oxxxoxoooooo...",".oxxoxxxxxx+xo..",".oxxo++ox++oxo..","..oo+xx+oxxxo...","...oo++o++++o...","....oooooxooo...","....oxxooo+xo...","....oooo.oooo..."],"mage":["........oo......",".......oxxo.....","......oxoxo.....",".....oxxx+xo....","....oxxxxxxxo...","...oo++x++++oo..","..oxxxxxxxxxxxo.","..ooooo+oo+ooo..","....oxo+oo+xo...","...ooxoooooxoo..","...o+oxxx++o+o..","...ooox+x+xxoo..","...oxxxxxxxxo...","..oxxx++++xxxo..","..ooooooxooooo..","....oooo.oooo..."],"bot":[".......oo.......","......o++o......",".......oo.......","...oooooooooo...","..oxxx++++xxxo..","..oxoooooooooo..",".oxxo+oooo+ooxo.",".oxxo+oooo+ooxo.","..oxoooooooooo..","..ooxxxxxxxxo...",".oxxooox+xooxo..",".o++oxxoooxo+o..","..oooxx++xxoo...","....oooooxoo....","...oxxxoo+xxo...","...oooo..oooo..."],"gem":["...oo...","..o++o..",".o++xxo.","o++xxxxo","oxxxx+xo",".oxx+xo.","..oxxo..","...oo..."],"star":["...oo...","...o+o..","..o++o..","oo++++oo",".o++xxo.","..oxxo..",".oxxxxo.",".oo..oo."],"key":["....ooo.","...o++xo","...o+o+o","..o+x+xo",".o+xooo.","o+xxo...","oxoxo...",".oo.o..."],"portal":[".....oooooo.....","...ooxx++xxoo...","..oxxoo++ooxxo..",".ox+o..oo..o+xo.",".o+o........o+o.",".oxo........oxo.",".ooo........ooo.",".o+o........o+o.",".oxo........oxo.",".oxo........oxo.",".ooo........ooo.",".o+o........o+o.",".oxo........oxo.","o+++oooooooo+++o","oxxxxxxxxxxxxxxo","oooooooooooooooo"]}
+const el = id => document.getElementById(id)
+const pressed = (id, selected) => el(id).setAttribute('aria-pressed', String(selected))
+const mod = (x,n) => ((x%n)+n)%n
+const clamp = (x,a,b) => Math.min(b,Math.max(a,x))
+const cellAt = (e,size) => {
+  const r=e.currentTarget.getBoundingClientRect()
+  const x=Math.floor(size*(e.clientX-r.left)/r.width), z=Math.floor(size*(e.clientY-r.top)/r.height)
+  return x<0 || z<0 || x>=size || z>=size ? -1 : z*size+x
+}
+const text = (id,s) => {el(id).textContent=s}
+const fromJson = w => ({story:{},frequency:'',bridges:[],rule:"gather",auto_walk:true,...w, map:[...w.map.join('')], heights:[...w.heights.join('')]})
+const cells = w => w.map.flatMap((t,i)=>t==='*'?[i]:[])
+const walkable = t => t && '.=+@*>'.includes(t)
+const shifts = [1,15,-1,-15]
+function pass(w,i,j) {
+  if(!walkable(w.map[i]) || !walkable(w.map[j]) || Math.abs(i%15-j%15)>1)return false
+  return Math.abs(w.heights[i]-w.heights[j])<=1
+}
+// Up to four neighbors per cell. The predecessor table handles short walks
+// and provides a reachability test for every map edit.
+function paths(w,origin,reverse=false){
+  const prev=new Map()
+  if(origin<0)return prev
+  prev.set(origin,-1)
+  for(const i of prev.keys())for(const d of shifts){
+    const j=reverse?i-d:i+d
+    if(!prev.has(j) && pass(w,i,j))prev.set(j,i)
+  }
+  return prev
+}
+function path(prev,end){
+  const steps=[]
+  if(prev.has(end))for(let i=end;prev.get(i)!==-1;i=prev.get(i))steps.unshift(i)
+  return steps
+}
+function pixel(ctx,x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
+function sprite(ctx,name,x,y,active=true,base=0){
+  const accent={scout:'#ef4939',mage:'#6848c8',bot:'#299ec0',astronaut:'#ffa62a',lander:active?'#60dcf8':'#867899',portal:active?'#60dcf8':'#867899'}
+  const colors={o:'#181830','+':'#fff8ce',x:accent[name]||'#ffb400'}
+  const rows=sprites[name], n=rows.length, tier=(base/14)%3, size=n-tier*n/8
+  const clip=[0,4,6][Math.floor(base/42)], trim=n===8?Math.max(0,clip-4):clip
+  const at=i=>Math.floor((i+.5)*n/size)
+  for(let j=0;j<size-trim;j++)for(let i=0;i<size;i++){
+    const c=rows[at(j)][at(i)]
+    if(c!=='.')pixel(ctx,x+i+Math.floor((n-size)/2),y+j+n-size,1,1,colors[c])
+  }
+}
+const colorNames=['grass','water','path','roof','tree','rock']
+const paintColors={
+  orbit:["#8992bf","#0c0d29","#63f7ed","#ff825f","#262650","#45457c"],
+  meadow:['#93d34c','#208acd','#f0b45b','#f86a3e','#126165','#636285'],
+  ember:['#b26682','#ee4624','#ffb344','#4fe6a7','#3b244b','#544169'],
+  frost:['#c1eefb','#486bc0','#9994ca','#fa5773','#2d5990','#665893']
+}
+const names={'~':'Water','.':'Grass','=':'Trail','+':'Bridge','^':'Pine','#':'Rock',T:'Tower',H:'House','@':'Start','*':'Pickup','>':'Exit'}
+const orbitalNames={'^':'Crystal',T:'Dish',H:'Habitat','>':'Lander'}
+const tileName=(w,t)=>(w.theme==='orbit'&&orbitalNames[t])||names[t]
+function square(ctx,w,t,x,y){
+  const c=w.colors||{},orbit=w.theme==="orbit"
+  const [g,a,p,r,v,f]=paintColors[w.theme],ink='#1c2b3e',light='#fff4c4'
+  const rect=(i,j,b,h,color)=>pixel(ctx,i+x,j+y,b,h,color)
+  rect(0,0,16,16,t==='~'||t==='+'?c.water||a:t==='='?c.path||p:c.grass||g)
+  if(t==='~'){
+    if(orbit){rect(4,5,1,1,'#ffffff85');rect(11,10,1,1,'#ffffff45');return}
+    rect(3,5,6,1,'#ffffff49');rect(10,11,4,1,'#ffffff40')
+  } else if(t==='+'){
+    rect(0,2,16,12,ink);rect(0,3,16,10,c.path||p)
+    for(let i=0;i<16;i+=4)rect(i,3,1,10,'#62311977')
+  } else if(orbit&&t==='^'){
+    for(let j=0;j<12;j++){
+      const span=Math.min(4,Math.floor(j/2),12-j)
+      rect(8-span,j+2,span*2+2,1,ink)
+      if(span){rect(9-span,j+2,span,1,c.path||p);rect(9,j+2,span,1,c.rock||f)}
+    }
+    rect(8,2,1,3,light)
+  } else if(orbit&&t==='T'){
+    rect(4,12,9,3,ink);rect(6,5,4,8,ink);rect(7,6,2,6,light)
+    for(let j=0;j<6;j++){
+      rect(j*2+1,1+j,3,3,ink);rect(j*2+1,1+j,3,1,light)
+      rect(7+j,6-j,1,1,ink)
+    }
+    rect(11,1,3,3,c.roof||r);rect(5,9,6,2,c.roof||r)
+  } else if(orbit&&t==='H'){
+    rect(2,6,12,8,ink);rect(3,7,10,6,light);rect(4,3,8,4,ink)
+    rect(5,4,6,2,light);rect(2,6,12,2,c.roof||r)
+    rect(5,9,6,2,ink);rect(7,11,2,2,ink)
+  } else if(t==='^'){
+    rect(7,11,3,4,ink)
+    for(let j=0;j<3;j++)for(let h=0;h<5;h++){
+      rect(7-h-j,j*3+h+1,2+2*(j+h),2,ink)
+      rect(8-h-j,j*3+h+1,1+2*(j+h),1,c.tree||v)
+      if(h>1)rect(8-h-j,j*3+h+1,2,1,'#ffffff55')
+    }
+  } else if(t==='#'){
+    rect(2,8,12,6,ink);rect(4,4,8,5,ink);rect(3,8,10,4,c.rock||f);rect(5,5,6,6,c.rock||f);rect(5,5,5,2,light)
+  } else if(t==='H'||t==='T'){
+    const tower=t==='T',d=tower?3:1
+    rect(d,7,16-2*d,8,ink);rect(d+1,7,14-2*d,6,light);rect(7,9,3,5,ink)
+    if(tower){rect(3,2,10,5,ink);rect(4,3,8,3,c.rock||f);rect(6,2,4,2,c.grass||g)}
+    else for(let j=0;j<6;j++){rect(5-j,2+j,6+2*j,2,ink);rect(6-j,2+j,4+2*j,1,c.roof||r)}
+  } else if(t==='@')sprite(ctx,w.hero,x,y)
+  else if(t==='>')sprite(ctx,orbit?'lander':'portal',x,y)
+  else if(t==='*')sprite(ctx,w.item,x+4,y+4)
+  else {rect(3,5,3,1,'#30331926');rect(11,11,2,1,'#30331926')}
+}
+let game=fromJson(world), total=views.length, quarter=total/4
+el('followHelp').hidden=!game.auto_walk
+let items=cells(game), start=game.map.indexOf('@'), exit=game.map.indexOf('>')
+let position=start, angle=0, lcd=false, spinner=0, walker=0, drag=null, ready=false
+const taken=new Set()
+let cargo=null
+function active(i){
+  return !taken.has(i) && cargo===null && (game.rule!=='sequence'||i===items[taken.size])
+}
+const compass='NESW'
+let introShown=!!game.story.intro,signalPage=null,endingIndex=0,tuned=0,delayWalk=0
+const atGate=()=>taken.size===items.length && position===exit
+const tuning=()=>atGate()&&tuned<game.frequency.length
+const ending=()=>atGate()&&!tuning()?game.story.ending?.[endingIndex]:null
+const complete=()=>atGate()&&!tuning()&&endingIndex+1>=(game.story.ending?.length||0)
+function transmission(){
+  if(tuning()){
+    const now=compass[Math.round(angle/quarter)%4]
+    return ['TUNE RECEIVER','CODE '+' '.repeat(tuned)+game.frequency.slice(tuned),
+      'NEED '+game.frequency[tuned]+'   NOW '+now,'Lock']
+  }
+  if(ending())return [endingIndex===2?'SIGNAL SENT':'TRANSMISSION',...ending(),complete()?'':endingIndex===1?'Transmit':'Listen']
+  if(signalPage){
+    const number=taken.size+Number(cargo!==null)
+    const band=game.frequency[number-1]
+    const label=band?'SIGNAL '+number+'   BAND '+band:'INCOMING SIGNAL'
+    return [label,...signalPage,'Continue']
+  }
+  if(introShown)return ['OPENING',...game.story.intro,'Start']
+  return null
+}
+function drawRadio(){
+  const page=transmission()
+  el('radioPanel').hidden=!page
+  if(!page)return
+  text('radioLabel',page[0]);text('radioCopy',page.slice(1,3).join('\n'))
+  el('radioKeys').hidden=!page[3]
+  el('ccw').hidden=el('cw').hidden=!tuning()
+  text('ack','A · '+page[3])
+}
+function acknowledge(){
+  let note
+  if(tuning()){
+    snap()
+    if(compass[angle/quarter]===game.frequency[tuned])tuned++
+    else note='Static. Turn with Q or E, then press A to lock.'
+  }else if(signalPage)signalPage=null
+  else if(ending()&&!complete())endingIndex++
+  else introShown=false
+  delayWalk=0
+  drawMap(note)
+}
+function tuneBy(delta){turn((Math.round(angle/quarter)+delta)*quarter)}
+el('ack').onclick=()=>{stop();acknowledge()}
+el('ccw').onclick=()=>tuneBy(-1)
+el('cw').onclick=()=>tuneBy(1)
+let images=views.map(v=>{const i=new Image();i.src='data:image/png;base64,'+v.png;return i})
+function makeBar(v,i){
+  const btn=document.createElement('button'), bar=document.createElement('i')
+  btn.title='View '+(i+1)+' · '+v.tiles+' patterns'
+  btn.setAttribute('aria-label',btn.title)
+  bar.style.height=Math.max(2,100*v.tiles/240)+'%'
+  btn.append(bar);btn.onclick=()=>turn(i)
+  el('bars').append(btn)
+  return btn
+}
+let bars=views.map(makeBar)
+// Keep the simulated handheld crop's bottom 16 pixels separate for instructions.
+const alphabet=[[0,0,0,0,0,0,0],[14,17,17,31,17,17,17],[30,17,17,30,17,17,30],[15,16,16,16,16,16,15],[30,17,17,17,17,17,30],[31,16,16,30,16,16,31],[31,16,16,30,16,16,16],[15,16,16,23,17,17,15],[17,17,17,31,17,17,17],[14,4,4,4,4,4,14],[7,2,2,2,2,18,12],[17,18,20,24,20,18,17],[16,16,16,16,16,16,31],[17,27,21,21,17,17,17],[17,25,21,21,19,17,17],[14,17,17,17,17,17,14],[30,17,17,30,16,16,16],[14,17,17,17,21,18,13],[30,17,17,30,20,18,17],[15,16,16,14,1,1,30],[31,4,4,4,4,4,4],[17,17,17,17,17,17,14],[17,17,17,17,17,10,4],[17,17,17,21,21,21,10],[17,17,10,4,10,17,17],[17,17,10,4,4,4,4],[31,1,2,4,8,16,31],[4,12,4,4,4,4,14],[14,17,1,2,4,8,31],[30,1,1,14,1,1,30],[2,6,10,18,31,2,2],[31,16,16,30,1,1,30],[14,16,16,30,17,17,14],[31,1,2,4,8,8,8],[14,17,17,14,17,17,14],[14,17,17,15,1,1,14],[14,17,19,21,25,17,14]]
+function drawHud(ctx){
+  const page=transmission(),top=page?112:128
+  pixel(ctx,0,top,160,144-top,'#101830')
+  function center(row,line,color){
+    let x=8*Math.floor((20-line.length)/2)+1
+    for(const c of line){
+      const glyph=alphabet[' ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890'.indexOf(c)]
+      if(glyph)glyph.forEach((bits,i)=>{
+        for(let j=0;j<5;j++)if(bits & (16>>j))pixel(ctx,x+j,top+8*row+i,1,1,color)
+      })
+      x+=8
+    }
+  }
+  if(page){
+    center(0,page[0],'#ffbf40')
+    center(1,page[1],'#fff8dc');center(2,page[2],'#fff8dc')
+    center(3,tuning()?'Q E TURN   A LOCK':page[3]?'A TO '+page[3].toUpperCase():'R TO RESET','#ffbf40')
+    return
+  }
+  center(0,complete()?'ROUTE COMPLETE':cargo!==null?(game.theme==='orbit'?'TAKE TO SHIP':'TAKE TO GATE'):taken.size===items.length?(game.theme==='orbit'?'RETURN TO SHIP':'GATE OPEN'):
+    game.item.toUpperCase()+' '+taken.size+' OF '+items.length,'#fff8dc')
+  center(1,complete()?'RESET TO PLAY AGAIN':angle%quarter?'TURNING':'TAP MAP TO WALK','#ffbf40')
+}
+function draw(){
+  const frame=views[angle]
+  if(ready){
+    const surface=el('view'),ctx=surface.getContext('2d')
+    const [px,py]=frame.xy[position]
+    const x=lcd?clamp(px-80,0,96):0,y=lcd?clamp(py-72,0,96):0
+    ctx.drawImage(images[angle],-x,-y)
+    const [ex,ey]=frame.xy[exit]
+    sprite(ctx,game.theme==='orbit'?'lander':'portal',ex-x-8,ey-y-16,cargo!==null||taken.size===items.length,frame.actors?.[exit])
+    for(const item of items)if(active(item)){
+      const [u,v]=frame.xy[item]
+      sprite(ctx,game.item,u-x-4,v-y-12,true,frame.actors?.[item])
+    }
+    sprite(ctx,game.hero,px-x-8,py-y-16,true,frame.actors?.[position])
+    if(cargo!==null)sprite(ctx,game.item,px-x-4,py-y-26)
+    if(lcd)drawHud(ctx)
+  }
+  el('dial').value=angle
+  text('angle',+(angle*360/total).toFixed(2)+'°')
+  text('count',String(angle+1).padStart(2,'0')+'/'+total)
+  text('tiles',frame.tiles+'/240')
+  text('error',frame.error.toFixed(2))
+  bars.forEach((button,i)=>button.setAttribute('aria-pressed',String(angle===i)))
+}
+function crop(on){
+  lcd=on;pressed('full',!lcd);pressed('lcd',lcd)
+  const surface=el('view')
+  surface.width=lcd?160:256;surface.height=lcd?144:224
+  surface.classList.toggle('lcd',lcd)
+  draw()
+}
+function stopSpin(){
+  clearInterval(spinner);spinner=0
+  el('symbol').setAttribute('d','M6 4v16l14-8z')
+  el('play').setAttribute('aria-label','Play rotation')
+}
+function stopWalk(){clearInterval(walker);walker=0;text('tour','Auto walk')}
+function stop(){stopWalk();stopSpin()}
+function turn(i){
+  stop()
+  if(bridgeAt(game,position)){drawMap('Finish crossing before turning.');return}
+  angle=mod(i,total);if(tuning())snap();drawMap()
+}
+function spin(){
+  if(tuning()){drawMap("Turn with Q or E to tune.");return}
+  if(bridgeAt(game,position)){drawMap('Finish crossing before turning.');return}
+  if(spinner){stopSpin();return}
+  stopWalk()
+  el('symbol').setAttribute('d','M6 4h4v16H6zM14 4h4v16h-4z')
+  el('play').setAttribute('aria-label','Pause rotation')
+  spinner=setInterval(()=>{angle=(angle+1)%total;draw()},4000/total)
+}
+function drawMap(message){
+  const ctx=el('mini').getContext('2d')
+  game.map.forEach((tile,i)=>{
+    let t=i===start||(tile==='*'&&!active(i))?'.':tile
+    square(ctx,game,t,16*(i%15),16*Math.floor(i/15))
+  })
+  const x=16*(position%15), y=16*Math.floor(position/15)
+  pixel(ctx,x-2,y-2,20,20,'#fffce8');sprite(ctx,game.hero,x,y)
+  const done=taken.size===items.length
+  text('tally',taken.size+' / '+items.length+' '+game.item.toUpperCase()+(items.length===1?'':'S'))
+  drawRadio()
+  const targetName=game.theme==='orbit'?'ship':'portal'
+  const action=tuning()?'Q or E turns. A locks the heading.':signalPage||ending()&&!complete()?'Press A for the next message.':complete()?'Route complete!':done?'Go to the '+targetName+'.':
+    cargo!==null?'Carry the '+game.item+' to the '+targetName+'.':
+    game.rule==='ferry'?'Ferry each '+game.item+' to the '+targetName+'.':
+    game.rule==='sequence'?'Get '+game.item+' '+(taken.size+1)+' in order.':
+    'Collect '+(items.length===1?'the '+game.item:'all '+items.length+' '+game.item+'s')+'.'
+  text('mission',message||action)
+  draw()
+}
+function step(next){
+  if(signalPage||atGate()&&(transmission()||game.frequency)){drawMap();return}
+  introShown=false
+  if(!pass(game,position,next)){drawMap('Blocked. Choose a path.');return}
+  const gate=bridgeAt(game,next)
+  if(gate && gate.bearing*quarter!==angle){
+    stopWalk();drawMap('Turn to '+gate.bearing*90+'° to reveal the bridge.');return
+  }
+  position=next
+  if(next===exit && cargo!==null){taken.add(cargo);cargo=null}
+  if(game.map[next]==='*' && active(next)){
+    signalPage=game.story.signals?.[taken.size]||null
+    if(game.rule!=='ferry')taken.add(next)
+    else if(cargo===null)cargo=next
+  }
+  drawMap()
+}
+function snap(){angle=mod(Math.round(angle/quarter)*quarter,total)}
+function walk(target){
+  stop();snap()
+  const auto=target===undefined
+  if(auto && complete())reset()
+  if(!auto&&(signalPage||atGate()&&(transmission()||game.frequency))){drawMap();return}
+  introShown=false
+  delayWalk=0
+  function advance(){
+    if(auto&&(signalPage||atGate())){
+      if(complete()){stopWalk();return}
+      if(delayWalk++<8)return
+      if(tuning())angle=compass.indexOf(game.frequency[tuned])*quarter
+      acknowledge()
+      if(complete())stopWalk()
+      return
+    }
+    // The cartridge targets the first outstanding item in reading order
+    // and walks a reverse flood from that target, including tie breaks.
+    const goal=!auto ? target : cargo!==null || taken.size===items.length ? exit :
+      items.find(i=>active(i))
+    const next=auto?paths(game,goal,true).get(position):path(paths(game,position),goal)[0]
+    if(next===undefined){
+      stopWalk()
+      drawMap(goal===position?null:'Choose a reachable spot.')
+      return
+    }
+    const gate=bridgeAt(game,next)
+    if(auto && gate)angle=gate.bearing*quarter
+    step(next)
+    if(complete() || position===target || !auto&&(signalPage||atGate()))stopWalk()
+  }
+  text('tour','Stop walking')
+  walker=setInterval(advance,185)
+  advance()
+}
+function reset(){stop();introShown=!!game.story.intro;signalPage=null;tuned=endingIndex=delayWalk=0;angle=0;position=start;cargo=null;taken.clear();drawMap()}
+el('dial').max=total-1
+el('dial').oninput=e=>turn(Number(e.target.value))
+el('play').onclick=spin
+el('prev').onclick=()=>turn(angle-(tuning()?quarter:1))
+el('next').onclick=()=>turn(angle+(tuning()?quarter:1))
+el('full').onclick=()=>crop(false)
+el('lcd').onclick=()=>crop(true)
+el('tour').onclick=()=>walker?stopWalk():walk()
+el('reset').onclick=reset
+el('mini').onclick=e=>walk(cellAt(e,15))
+el('view').onpointerdown=e=>{
+  stop();el('view').setPointerCapture(e.pointerId);drag=[e.clientX,angle]
+}
+el('view').onpointermove=e=>{
+  if(drag)turn(drag[1]+Math.round((e.clientX-drag[0])*total/el('view').clientWidth))
+}
+el('view').onlostpointercapture=()=>{drag=null}
+text('title',game.title)
+document.title=game.title+' · Turntable'
+text('subtitle',(game.camera||'orthographic')+' / '+total+' views / '+game.rule)
+Promise.all(images.map(i=>i.decode())).then(()=>{
+  ready=true;el('loading').hidden=true;drawMap()
+}).catch(()=>text('loading','Could not load the packed views.'))
+// Map editing operates on a fork. The compiled camera and source never mutate.
+const original=JSON.stringify(fromJson(world))
+let draft=JSON.parse(original), brush='.', heightBrush='1', levels=false
+let cursor=start, paintStroke=null, saved=original, typing=false
+const past=[],future=[]
+const coords=i=>'X '+(i%15)+' / Z '+Math.floor(i/15)
+function describe(i){
+  text('cell',coords(i)+' · '+tileName(draft,draft.map[i]))
+  text('altitude','Level '+draft.heights[i])
+  el('lockpanel').hidden=draft.map[i]!=='+'
+  el('lockangle').value=bridgeAt(draft,i)?.bearing??''
+}
+function bridgeAt(w,i){return (w.bridges||[]).find(a=>15*a.z+a.x===i)}
+function storyIssue(w){
+  if(typeof w.frequency!=='string'||!/^[NESW]{0,5}$/.test(w.frequency))return 'Radio code needs up to five letters from N, E, S and W.'
+  const s=w.story
+  if(!s||typeof s!=='object'||Array.isArray(s)||Object.keys(s).some(k=>!['intro','signals','ending'].includes(k)))return 'Story takes intro, signals and ending only.'
+  const page=p=>Array.isArray(p)&&p.length===2&&p.every(l=>typeof l==='string'&&l.trim()===l&&/^[A-Z1-5 ]{1,20}$/.test(l))
+  for(const [key,label,limit] of [['intro','Opening',1],['signals','Pickup messages',cells(w).length],['ending','Ending',3]]){
+    if(!(key in s))continue
+    const list=key==='intro'?[s[key]]:s[key]
+    if(!Array.isArray(list)||list.length>limit)return label+' can have up to '+limit+' screens.'
+    const bad=list.findIndex(pair=>!page(pair))
+    if(bad>=0){
+      const pair=list[bad],where=label+' screen '+(bad+1)
+      if(Array.isArray(pair)&&pair.length===2){
+        const long=pair.findIndex(s=>typeof s==='string'&&s.length>20)
+        if(long>=0)return where+', line '+(long+1)+' has '+pair[long].length+' characters. The limit is 20.'
+      }
+      return where+' needs two lines of 1–20 characters. Use A–Z, spaces or 1–5.'
+    }
+  }
+}
+function issue(w=draft){
+  const problem=storyIssue(w)
+  if(problem)return problem
+  if(!Array.isArray(w.bridges))return 'Expected a list of bridges.'
+  const used=new Set()
+  for(const a of w.bridges){
+    if(!a || Object.keys(a).sort().join()!=='bearing,x,z' ||
+       ![a.x,a.z,a.bearing].every(Number.isInteger) ||
+       a.x<1||a.x>13||a.z<1||a.z>13||a.bearing<0||a.bearing>3)return 'Use bridge coordinates and a bearing from 0 to 3.'
+    const i=15*a.z+a.x
+    if(w.map[i]!=='+')return 'Place a bridge at '+coords(i)+'.'
+    if([0,1,-1,15,-15].some(k=>used.has(i+k)))return 'Leave a landing between rotating bridges.'
+    used.add(i)
+  }
+  if(!/^[A-Z0-9 ]{1,16}$/.test(w.title.trim()))return 'Use letters, digits and spaces for the title.'
+  if(!w.map.includes('@'))return 'Place the start.'
+  if(!w.map.includes('>'))return 'Place the exit.'
+  const targets=cells(w)
+  if(!targets.length || targets.length>5)return 'Place one to five pickups.'
+  const reachable=paths(w,w.map.indexOf('@'))
+  for(const i of [...targets,w.map.indexOf('>')]){
+    if(!reachable.has(i))return names[w.map[i]]+' at '+coords(i)+' is cut off. Add a path with height changes of one or less.'
+  }
+  return ''
+}
+const levelColors=['#b9d795','#72b795','#387d77','#243f61']
+function tileIcon(ctx,t,w){
+  if(!levels){square(ctx,w,t,0,0);return}
+  pixel(ctx,0,0,16,16,levelColors[+t])
+  ctx.font='bold 11px monospace';ctx.fillStyle=+t>1?'white':'#192325'
+  ctx.fillText(t,5,12)
+}
+function tools(){
+  el('brushes').replaceChildren()
+  el('brushes').classList.toggle('heights',levels)
+  for(const t of levels?'0123':Object.keys(names)){
+    const button=document.createElement('button')
+    const icon=document.createElement('canvas')
+    icon.width=icon.height=16;tileIcon(icon.getContext('2d'),t,draft)
+    icon.setAttribute('aria-hidden','true')
+    button.append(icon,document.createTextNode(levels?'Level '+t:tileName(draft,t)))
+    button.setAttribute('aria-pressed',String(t===(levels?heightBrush:brush)))
+    button.onclick=()=>{
+      if(levels)heightBrush=t;else brush=t
+      for(const other of el('brushes').children)other.setAttribute('aria-pressed',String(button===other))
+      describe(cursor)
+    }
+    el('brushes').append(button)
+  }
+  text('info',levels?'Climb one level at a time. Bridges and water stay at zero.':'The border stays water. Painting a start or exit moves the existing one.')
+  pressed('terrain',!levels);pressed('levels',levels)
+}
+function updateGrid(){
+  const c=el('grid').getContext('2d'),reachable=paths(draft,draft.map.indexOf('@'))
+  draft.map.forEach((t,i)=>{
+    const x=16*(i%15),y=16*Math.floor(i/15)
+    square(c,draft,t,x,y)
+    if(levels && t!=='~'){
+      const value=+draft.heights[i]
+      pixel(c,x,y,16,16,levelColors[value]+'dc')
+      c.font='bold 11px monospace';c.fillStyle=value>1?'white':'#192325'
+      c.fillText(String(value),x+5,y+12)
+    }
+    pixel(c,x,y,16,1,'#12203528');pixel(c,x,y,1,16,'#12203528')
+    if((t==='>' || t==='*') && !reachable.has(i)){
+      c.strokeStyle='#ce1c14';c.lineWidth=2;c.strokeRect(x+1,y+1,14,14)
+    }
+  })
+  const x=16*(cursor%15),y=16*Math.floor(cursor/15)
+  c.lineWidth=2;c.strokeStyle='#152324';c.strokeRect(x+1,y+1,14,14)
+  c.strokeStyle='white';c.strokeRect(x+3,y+3,10,10)
+  describe(cursor)
+}
+const slug=s=>s.trim().toLowerCase().replace(/ +/g,'-')
+function unbuilt(){
+  if(!kit)return false
+  return Object.keys(game).some(key=>{
+    if(key==='story')return JSON.stringify(game.story)!==JSON.stringify(draft.story)
+    if(key==='bridges')return JSON.stringify(game.bridges)!==JSON.stringify(draft.bridges)
+    if(key==='colors')return colorNames.some(k=>draft.colors?.[k]!==game.colors?.[k])
+    if(key==='map'||key==='heights')return draft[key].join('')!==game[key].join('')
+    return draft[key]!==game[key]
+  })
+}
+function buildState(){
+  const changed=!!unbuilt()
+  text('editLabel',changed?'Map editor •':'Map editor')
+  el('stale').hidden=!changed
+  el('rombar').hidden=!kit||changed
+  el('origin').hidden=changed
+}
+function feedback(){
+  const limit=cells(draft).length
+  text('pageLimit','up to '+limit+(limit===1?' screen':' screens'))
+  text('problems','');text('import-status','')
+  const problem=issue()
+  const n=limit
+  const unreachable=problem?0:draft.map.filter(walkable).length-paths(draft,draft.map.indexOf('@')).size
+  const note=unreachable?' · '+unreachable+' isolated ground tile'+(unreachable===1?'':'s'):''
+  text('valid',problem||'Route open · '+n+' pickup'+(n===1?'':'s')+' and exit reachable'+note)
+  el('valid').classList.toggle('bad',!!problem)
+  el('export').disabled=!!problem
+  el('bake').disabled=!!problem
+  el('undo').disabled=!past.length;el('redo').disabled=!future.length
+  const json=JSON.stringify(draft)
+  buildState()
+  text('state',unbuilt()?'· UNBUILT':json===original?'':json===saved?'· EXPORTED':'· EDITED')
+  if(!kit)text('build','turntable build '+(problem?'world':slug(draft.title))+'.json -o my-game')
+  el('restore').disabled=json===original
+}
+function colorFields(){
+  el('colors').replaceChildren()
+  colorNames.forEach((key,j)=>{
+    const label=document.createElement('label'),swatch=document.createElement('input')
+    swatch.type='color'
+    swatch.value=draft.colors?.[key]||paintColors[draft.theme][j]
+    swatch.onchange=()=>{
+      checkpoint()
+      draft.colors={...draft.colors,[key]:swatch.value}
+      el('clearColors').disabled=false
+      updateGrid();tools();feedback()
+    }
+    label.append(swatch,document.createTextNode(key));el('colors').append(label)
+  })
+  el('clearColors').disabled=!Object.keys(draft.colors||{}).length
+}
+el('clearColors').onclick=()=>{checkpoint();draft.colors={};redraw()}
+const storyFields={intro:'storyIntro',signals:'storySignals',ending:'storyEnding'}
+for(const [key,id] of Object.entries({...storyFields,frequency:'frequency'})){
+  const field=el(id)
+  field.oninput=()=>{
+    if(!typing)checkpoint()
+    typing=true
+    const pos=field.selectionStart
+    field.value=field.value.toUpperCase()
+    field.setSelectionRange(pos,pos)
+    const raw=field.value.trim()
+    if(key==='frequency')draft.frequency=raw
+    else if(!raw)delete draft.story[key]
+    else{
+      const lines=raw.split('\n').map(line=>line.trim())
+      const pairs=[]
+      for(let i=0;i<lines.length;i+=2)pairs.push(lines.slice(i,i+2))
+      draft.story[key]=key==='intro'?lines:pairs
+    }
+    feedback()
+  }
+  field.onblur=()=>{typing=false}
+}
+function redraw(){
+  el('frequency').value=draft.frequency
+  for(const [k,id] of Object.entries(storyFields))el(id).value=(draft.story[k]||[]).flat().join('\n')
+  el('name').value=draft.title
+  el('projection').value=draft.camera||'orthographic'
+  for(const key of ['theme','views','hero','item','rule','auto_walk'])el(key).value=draft[key]
+  tools();colorFields();updateGrid();feedback()
+}
+function checkpoint(){
+  const now=JSON.stringify(draft)
+  if(past[past.length-1]!==now)past.push(now)
+  if(past.length>100)past.shift()
+  future.length=0
+}
+function restore(from,to){
+  if(paintStroke || !from.length)return
+  to.push(JSON.stringify(draft));draft=JSON.parse(from.pop());redraw()
+}
+el('undo').onclick=()=>restore(past,future)
+el('redo').onclick=()=>restore(future,past)
+el('restore').onclick=()=>{checkpoint();draft=JSON.parse(original);redraw()}
+el('levels').onclick=()=>{levels=true;tools();updateGrid()}
+el('terrain').onclick=()=>{levels=false;tools();updateGrid()}
+el('name').oninput=e=>{
+  if(!typing)checkpoint()
+  typing=true
+  const pos=e.target.selectionStart
+  draft.title=e.target.value.toUpperCase()
+  e.target.value=draft.title;e.target.setSelectionRange(pos,pos);feedback()
+}
+el('name').onblur=()=>{typing=false}
+el('projection').onchange=e=>{checkpoint();draft.camera=e.target.value;redraw()}
+for(const key of ['theme','views','hero','item','rule','auto_walk'])el(key).onchange=e=>{
+  checkpoint()
+  draft[key]=key==='views'?+e.target.value:key==='auto_walk'?e.target.value==='true':e.target.value
+  redraw()
+}
+function paint(i){
+  const {map,heights}=draft
+  if(i<15||i>=210||i%15===0||i%15===14)return
+  if(levels && ('~+'.includes(map[i]) || heights[i]===heightBrush))return
+  if(!levels && map[i]===brush)return
+  if(!paintStroke || !paintStroke.applied)checkpoint()
+  if(paintStroke)paintStroke.applied=true
+  if(levels)heights[i]=heightBrush
+  else{
+    if(brush==='@'||brush==='>'){
+      const previous=map.indexOf(brush)
+      if(previous!==-1)map[previous]='.'
+    }
+    draft.bridges=draft.bridges.filter(a=>15*a.z+a.x!==i)
+    map[i]=brush
+    if('~+'.includes(brush))heights[i]='0'
+  }
+  feedback()
+}
+el('lockangle').onchange=e=>{
+  checkpoint()
+  draft.bridges=draft.bridges.filter(a=>15*a.z+a.x!==cursor)
+  if(e.target.value!=='')draft.bridges.push({x:cursor%15,z:Math.floor(cursor/15),bearing:+e.target.value})
+  redraw()
+}
+const grid=el('grid')
+grid.onpointerdown=e=>{
+  if(paintStroke || e.button!==0)return
+  const i=cellAt(e,15)
+  if(i<0)return
+  cursor=i
+  if(e.shiftKey){
+    if(levels)heightBrush=draft.heights[i];else brush=draft.map[i]
+    tools()
+  } else {
+    grid.setPointerCapture(e.pointerId)
+    paintStroke={pointer:e.pointerId,applied:false}
+    paint(i)
+  }
+  updateGrid()
+}
+grid.onpointermove=e=>{
+  if(paintStroke && paintStroke.pointer!==e.pointerId)return
+  const i=cellAt(e,15)
+  if(i===cursor || i<0)return
+  if(paintStroke){
+    const dx=i%15-cursor%15,dz=Math.floor(i/15)-Math.floor(cursor/15)
+    const n=Math.max(Math.abs(dx),Math.abs(dz))
+    for(let j=1;j<=n;j++)paint(cursor+Math.round(dx*j/n)+15*Math.round(dz*j/n))
+  }
+  cursor=i;updateGrid()
+}
+grid.onlostpointercapture=()=>{paintStroke=null}
+// Parse untrusted local files with the same shape and limits as world.py.
+// Never insert an imported string as HTML, script or CSS.
+function parseDraft(source){
+  const raw=JSON.parse(source)
+  const check=(ok,message)=>{if(!ok)throw new Error(message)}
+  const record=v=>v!==null && typeof v==='object' && !Array.isArray(v)
+  check(record(raw),'Choose a world JSON object.')
+  // Parsing succeeded, so each quoted key before a colon belongs to
+  // exactly one open object. Reject duplicate or escaped duplicate keys.
+  const stack=[]
+  for(const match of source.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[{}]/g)){
+    const token=match[0]
+    if(token==='{')stack.push(new Set())
+    else if(token==='}')stack.pop()
+    else if(token.endsWith(':')){
+      const key=JSON.parse(token.slice(0,-1))
+      const seen=stack[stack.length-1]
+      check(!seen.has(key),'Duplicate field '+key+'.')
+      seen.add(key)
+    }
+  }
+  const fields=['frequency','story','bridges','camera','title','map','theme','hero','item','views','heights','rule','colors','auto_walk']
+  for(const key of Object.keys(raw))check(fields.includes(key),'Unknown field '+key+'.')
+  const w={camera:'orthographic',theme:'meadow',hero:'scout',item:'gem',views:32,rule:'gather',
+    heights:Array(15).fill('0'.repeat(15)),colors:{},auto_walk:true,...raw}
+  check(typeof w.title==='string' && /^[A-Z0-9 ]{1,16}$/.test(w.title) && w.title.trim()===w.title,
+    'Title needs 1–16 uppercase letters, digits or spaces, trimmed.')
+  for(const key of ['theme','hero','item','rule']){
+    check([...el(key).options].some(o=>o.value===w[key]),'Unknown '+key+'.')
+  }
+  check(['orthographic','perspective'].includes(w.camera),'Choose a camera mode.')
+  check([16,32,64].includes(w.views),'Use 16, 32 or 64 views.')
+  check(typeof w.auto_walk==='boolean','auto_walk must be true or false.')
+  check(record(w.colors),'Colors must be an object.')
+  for(const [k,v] of Object.entries(w.colors)){
+    check(colorNames.includes(k) && typeof v==='string' && /^#[0-9a-fA-F]{6}$/.test(v),'Invalid color '+k+'.')
+  }
+  for(const key of ['map','heights']){
+    check(Array.isArray(w[key]) && w[key].length===15,key+' must contain 15 rows.')
+    w[key].forEach((row,i)=>{
+      check(typeof row==='string' && (key==='map'?/^[~.=+^#TH@*>]{15}$/:/^[0123]{15}$/).test(row),
+        'Invalid '+key+' row '+i+'.')
+    })
+  }
+  const candidate=fromJson(w)
+  for(const [i,t] of candidate.map.entries()){
+    if(i<15 || i>=210 || i%15===0 || i%15===14)check(t==='~','Leave the water border clear at '+coords(i)+'.')
+    if(t==='~'||t==='+')check(candidate.heights[i]==='0','Water and bridges must have height 0 at '+coords(i)+'.')
+  }
+  for(const marker of ['@','>']){
+    check(candidate.map.filter(c=>c===marker).length===1,'Place one '+names[marker].toLowerCase()+'.')
+  }
+  const problem=issue(candidate)
+  check(!problem,problem)
+  return candidate
+}
+el('load').onclick=()=>el('import').click()
+el('import').onchange=async e=>{
+  const file=e.target.files[0]
+  if(!file)return
+  el('load').disabled=true
+  text('problems','');text('import-status','')
+  try{
+    if(file.size>65536)throw new Error('World JSON must be at most 64 KiB.')
+    const next=parseDraft(await file.text())
+    checkpoint();draft=next;cursor=next.map.indexOf('@')
+    redraw()
+    text('import-status','Imported '+file.name+'. Undo to return to the previous draft.')
+  }catch(error){
+    text('problems','Could not import. '+(error instanceof SyntaxError?'Check the JSON syntax.':error.message))
+  }finally{
+    el('import').value=''
+    el('load').disabled=false
+  }
+}
+
+function download(blob,filename){
+  const a=document.createElement('a')
+  a.href=URL.createObjectURL(blob);a.download=filename;document.body.append(a);a.click();a.remove()
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+function jsonFile(output){
+  download(new Blob([JSON.stringify(output,null,2)+'\n'],{type:'application/json'}),slug(output.title)+'.json')
+}
+el('origin').onclick=()=>jsonFile(world)
+el('snapshot').onclick=()=>{
+  if(!ready)return
+  const name=game.title.toLowerCase().replaceAll(' ','-')+'-'+angle+(lcd?'-screen':'')+'.png'
+  el('view').toBlob(blob=>{if(blob)download(blob,name)})
+}
+el('export').onclick=()=>{
+  if(issue())return
+  const rows=arr=>Array.from({length:15},(_,i)=>arr.slice(i*15,i*15+15).join(''))
+  const output={...draft,title:draft.title.trim(),map:rows(draft.map),heights:rows(draft.heights)}
+  jsonFile(output)
+  saved=JSON.stringify(draft);feedback()
+}
+function workspace(edit){
+  stop();pressed('camera',!edit);pressed('editor',edit)
+  el('inspect').hidden=edit;el('edit').hidden=!edit
+  buildState()
+  if(edit)redraw()
+}
+el('camera').onclick=()=>workspace(false)
+el('editor').onclick=()=>workspace(true)
+document.addEventListener('keydown',e=>{
+  const key=e.key.toLowerCase(),d=['arrowright','arrowdown','arrowleft','arrowup'].indexOf(key)
+  if(el('transfer').open || ['SELECT','TEXTAREA'].includes(e.target.tagName) || e.target.type==='text' || e.altKey)return
+  if(el('edit').inert)return
+  if(!el('edit').hidden){
+    if(key==='z' && (e.metaKey||e.ctrlKey)){e.preventDefault();el(e.shiftKey?'redo':'undo').click()}
+    else if(e.target===grid && d>=0){
+      e.preventDefault()
+      const next=cursor+shifts[d]
+      if(next>=0 && next<225 && Math.abs(next%15-cursor%15)<2){cursor=next;updateGrid()}
+    } else if(e.target===grid && key===' '){e.preventDefault();paint(cursor);updateGrid()}
+    return
+  }
+  if(e.metaKey||e.ctrlKey)return
+  if(d>=0 && e.target!==el('dial')){e.preventDefault();stop();snap();step(position+shifts[mod(d-angle/quarter,4)])}
+  if(key==='a'&&!e.repeat&&transmission()&&!complete()){stop();acknowledge()}
+  if(key==='q'||key==='e'){
+    const delta=key==='q'?-1:1
+    if(tuning())tuneBy(delta)
+    else turn(angle+delta*(game.bridges.length?quarter:1))
+  }
+  if(key==='r')reset()
+  if(key===' ' && e.target.tagName!=='BUTTON'){e.preventDefault();if(!e.repeat)spin()}
+})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+@@STUDIO@@
+</script>
+</body>
+</html>

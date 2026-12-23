@@ -1,0 +1,4 @@
+interface:
+  display_name: "Turntable"
+  short_description: "Create and test rotating Game Boy Color adventures"
+  default_prompt: "Use $turntable to make a playable Game Boy Color island adventure and verify it in an emulator."

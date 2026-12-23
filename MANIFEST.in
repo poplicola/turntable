@@ -1,0 +1,9 @@
+include .gitignore
+include README.md LICENSE NOTICE.md
+recursive-include notices *.txt
+recursive-include docs *.md *.json *.txt
+recursive-include skills *.md *.yaml
+recursive-include tests *.py *.c *.cjs *.md
+recursive-include tools *.py
+recursive-include examples *.json
+recursive-include runtime *.c *.h

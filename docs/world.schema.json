@@ -1,0 +1,211 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Turntable island v1",
+  "description": "Run turntable check to validate border, markers, height transitions, connectivity and quest.",
+  "type": "object",
+  "required": [
+    "title",
+    "map"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 16,
+      "pattern": "^[A-Z0-9](?:[A-Z0-9 ]*[A-Z0-9])?$"
+    },
+    "theme": {
+      "enum": [
+        "meadow",
+        "ember",
+        "frost",
+        "orbit"
+      ],
+      "default": "meadow"
+    },
+    "rule": {
+      "enum": [
+        "gather",
+        "sequence",
+        "ferry"
+      ],
+      "default": "gather"
+    },
+    "hero": {
+      "enum": [
+        "scout",
+        "mage",
+        "bot",
+        "astronaut"
+      ],
+      "default": "scout"
+    },
+    "item": {
+      "enum": [
+        "gem",
+        "star",
+        "key"
+      ],
+      "default": "gem"
+    },
+    "views": {
+      "enum": [
+        16,
+        32,
+        64
+      ],
+      "default": 32
+    },
+    "auto_walk": {
+      "type": "boolean",
+      "default": true
+    },
+    "colors": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "grass": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "water": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "roof": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "tree": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "rock": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        }
+      },
+      "default": {}
+    },
+    "map": {
+      "type": "array",
+      "minItems": 15,
+      "maxItems": 15,
+      "items": {
+        "type": "string",
+        "minLength": 15,
+        "maxLength": 15,
+        "pattern": "^[~.=+^#TH@*>]{15}$"
+      }
+    },
+    "heights": {
+      "type": "array",
+      "minItems": 15,
+      "maxItems": 15,
+      "items": {
+        "type": "string",
+        "minLength": 15,
+        "maxLength": 15,
+        "pattern": "^[0-3]{15}$"
+      },
+      "default": [
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000"
+      ]
+    },
+    "camera": {
+      "enum": [
+        "orthographic",
+        "perspective"
+      ],
+      "default": "orthographic"
+    },
+    "bridges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "x",
+          "z",
+          "bearing"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "x": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 13
+          },
+          "z": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 13
+          },
+          "bearing": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3
+          }
+        }
+      }
+    },
+    "frequency": {
+      "type": "string",
+      "pattern": "^[NESW]{0,5}$"
+    },
+    "story": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "intro": {
+          "$ref": "#/$defs/page"
+        },
+        "signals": {
+          "type": "array",
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/page"
+          }
+        },
+        "ending": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/page"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "page": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 20,
+        "pattern": "^[A-Z1-5](?:[A-Z1-5 ]*[A-Z1-5])?$"
+      }
+    }
+  }
+}
