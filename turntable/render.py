@@ -8,6 +8,7 @@ No raster assets or fonts are required.
 
 from functools import lru_cache
 from math import cos, pi, sin
+from typing import NamedTuple
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -134,16 +135,21 @@ def _adjacent(x, z):
 
 @lru_cache(maxsize=4)
 def _texture(grid, heights, theme):
-    """Index textures, cached across bearings. 255 means empty space."""
+    """Cache each texture and its squared radius. 255 means empty space."""
     upper = [[-1 if c in "~+" else int(h) for c, h in zip(row, hr)] for row, hr in zip(grid, heights)]
     surfaces = []
     for level in range(max(map(max, upper)) + 1):
         terrain = Image.new("L", (_SIZE, _SIZE), 255)
         paint = ImageDraw.Draw(terrain)
+        radius2 = 0
+        edge = 13 / _UNIT
         for z, row in enumerate(upper):
             for x, h in enumerate(row):
                 if h < level:
                     continue
+                # Bound each patch by its far corner plus one texture pixel
+                # for rounding. This disk bounds the slice at every bearing.
+                radius2 = max(radius2, (abs(x - 7) + edge) ** 2 + (abs(z - 7) + edge) ** 2)
                 links = [
                     0 <= u < 15 and 0 <= v < 15 and upper[v][u] >= level for u, v in _adjacent(x, z)
                 ]
@@ -217,7 +223,7 @@ def _texture(grid, heights, theme):
                 u, v = x * _UNIT + 12, z * _UNIT + 12
                 extent = {"^": 19, "#": 13, "H": 22, "T": 26}[c]
                 paint.ellipse((u - 9, v - 7, u + extent, v + 13), _SHADE)
-        surfaces.append(np.where(np.asarray(mask) != 255, np.asarray(terrain), 255))
+        surfaces.append((np.where(np.asarray(mask) != 255, np.asarray(terrain), 255), radius2))
     return surfaces
 
 
@@ -237,8 +243,38 @@ def _down(a, count):
     return result
 
 
-def _ground(grid, heights, c, s, theme, perspective=False, shift=0):
-    yy, xx = np.indices((224, 256))
+class _Lens(NamedTuple):
+    distance: float
+    width: float
+    depth: float
+    rise: float
+    baseline: float
+    sky: float
+
+
+# Ground, survey and sky. The camera pulls away, tilts down and sees more
+# of the map. Frame the high view inside the 160 x 128 playfield at (48,32).
+# Keep these projection parameters in sync with terrain.js.
+_LENSES = (
+    _Lens(18, 12, 6, 6, 94, 0),
+    _Lens(25, 9, 5.75, 4.25, 96, 2),
+    _Lens(36, 6.75, 4.875, 2.625, 97, 4),
+)
+
+
+def _lens(level):
+    if not 0 <= level <= 2:
+        raise ValueError("Lens must be between 0 and 2")
+    i = int(level)
+    if i == level:
+        return _LENSES[i]
+    # Interpolate the camera, then reproject terrain and landmarks for each
+    # step of the approach. Interpolating finished pixels loses the parallax.
+    return _Lens(*(a + (b - a) * (level - i) for a, b in zip(_LENSES[i], _LENSES[i + 1])))
+
+
+def _ground(grid, heights, c, s, theme, perspective=False, shift=0, view=_LENSES[0]):
+    yy, xx = np.indices((224, 256), dtype=np.int16)
     pixels = np.full(xx.shape, _WATER, np.uint8)
     # Sparse wavelets use a regular tile rhythm to save background patterns.
     col = (xx + (yy // 16) * 24) % 56
@@ -262,10 +298,10 @@ def _ground(grid, heights, c, s, theme, perspective=False, shift=0):
         pixels[(yy % 32 == 13) & (col == 33)] = _SURF
     if perspective:
         if theme != "orbit":
-            _horizon(pixels, shift)
-        return _relief(grid, heights, c, s, theme, pixels, xx, yy)
+            _horizon(pixels, shift, round(view.sky))
+        return _relief(grid, heights, c, s, theme, pixels, xx, yy, view)
     across = (xx - 128) * 2
-    for h, texture in enumerate(_texture(grid, heights, theme)):
+    for h, (texture, _) in enumerate(_texture(grid, heights, theme)):
         along = (yy - 112 + 4 * h) * 3
         u = np.rint(180 + c * across + s * along).astype(int)
         v = np.rint(180 - s * across + c * along).astype(int)
@@ -365,48 +401,57 @@ def _keels(pixels, land):
             pixels[mask & facet] = _DEEP if k <= 12 else _TREE
 
 
-def _horizon(pixels, shift):
+def _horizon(pixels, shift, lift):
     # The skyline is one continuous strip. Its parallax is independent of the orbit center.
-    pixels[:48] = _INK
+    horizon = 48 - lift
+    pixels[:horizon] = _INK
     for x in range(256):
         i = (x - shift // 2) % 256
-        if i % 17 == 4:
-            pixels[(i * 31) % 35 + 3, x] = _LIGHT
-        if (i - 109) ** 2 < 65:
+        if i % 17 == 4 and (i * 31) % 35 + 3 >= lift:
+            pixels[(i * 31) % 35 + 3 - lift, x] = _LIGHT
+        if lift < 4 and (i - 109) ** 2 < 65:
             for y in range(20, 38):
                 if (i - 109) ** 2 + (y - 29) ** 2 <= 64 and (i - 106) ** 2 + (y - 26) ** 2 > 54:
-                    pixels[y, x] = _LIGHT
+                    pixels[y - lift, x] = _LIGHT
         r = (x - shift) % 128
         ridge = max(1, 14 - abs(r - 22) // 2, 9 - abs(r - 40) // 2, 12 - abs(r - 96) // 3)
-        pixels[48 - ridge : 48, x] = _DEEP
+        pixels[horizon - ridge : horizon, x] = _DEEP
         hill = max(1, 7 - abs(r - 12) // 3, 5 - abs(r - 53) // 4, 8 - abs(r - 83) // 3)
-        pixels[48 - hill : 48, x] = _TREE
+        pixels[horizon - hill : horizon, x] = _TREE
         if r % 24 < 16:
-            pixels[48, x] = _SURF
+            pixels[horizon, x] = _SURF
         if r % 36 < 10:
-            pixels[50, x] = _DEEP
+            pixels[horizon + 2, x] = _DEEP
 
 
-def _relief(grid, heights, c, s, theme, pixels, xx, yy):
+def _relief(grid, heights, c, s, theme, pixels, xx, yy, view):
     """Invert the camera on each horizontal slice. Depth is positive toward the viewer."""
     depth = np.full(pixels.shape, -100.0, float)
-    row = yy[:, 0] - 94
-    for h, texture in enumerate(_texture(grid, heights, theme)):
-        # y = (6*d - 6*h) * 18/(18-d). Scale the vertical faces too.
-        d = (18 * (row + 6 * h) / (108 + row))[:, None]
-        scale = 18 / (18 - d)
-        across = (xx - 128) * 2 / scale
-        along = 24 * d
+    row = yy[:, 0] - view.baseline
+    distance = view.distance
+    for h, (texture, radius2) in enumerate(_texture(grid, heights, theme)):
+        # Invert row = (depth*d - rise*h) * distance/(distance-d).
+        d = (distance * (row + view.rise * h) / (view.depth * distance + row))[:, None]
+        scale = distance / (distance - d)
+        # Cull empty rows and columns before the expensive rotated lookup.
+        valid = d[:, 0] ** 2 <= radius2
+        half = int(view.width * np.max(np.sqrt(radius2 - d[valid] ** 2) * scale[valid])) + 1
+        window = valid, slice(max(0, 128 - half), 129 + half)
+        across = (xx[window] - 128) * (_UNIT / view.width) / scale[valid]
+        along = _UNIT * d[valid]
         u = np.rint(180 + c * across + s * along).astype(int)
         v = np.rint(180 - s * across + c * along).astype(int)
-        top = texture[v.clip(0, _SIZE - 1), u.clip(0, _SIZE - 1)]
-        land = (top != 255) & (u >= 0) & (v >= 0) & (u < _SIZE) & (v < _SIZE)
+        top = np.full_like(pixels, 255)
+        sample = texture[v.clip(0, _SIZE - 1), u.clip(0, _SIZE - 1)]
+        sample[(u < 0) | (v < 0) | (u >= _SIZE) | (v >= _SIZE)] = 255
+        top[window] = sample
+        land = top != 255
         if not h and theme == "orbit":
             _keels(pixels, land)
         # Extend each exposed edge to the layer below at its actual depth.
         iy, ix = np.nonzero(land & ~np.vstack((land[1:], np.zeros((1, 256), bool))))
-        lengths = np.rint(scale[iy, 0] * (6 if h else 3)).astype(int)
-        for offset in range(1, 16 if h else 7):
+        lengths = np.rint(scale[iy, 0] * (view.rise if h else view.rise / 2)).astype(int)
+        for offset in range(1, min(15 if h else 6, lengths.max(initial=0)) + 1):
             mask = (lengths >= offset) & (iy + offset < 224)
             y, x = iy[mask], ix[mask]
             end = y + lengths[mask]
@@ -620,8 +665,9 @@ class _Scene:
         self.base.line((x - 1, j - h + 2, x, j - h), _GRASS)
 
 
-def render(world, angle, actors=None):
-    """Return the RGB panorama and [225,2] screen foot positions."""
+def render(world, angle, actors=None, lens=0):
+    """RGB panorama and [225,2] foot positions at the selected perspective lens."""
+    view = _lens(lens)
     grid = tuple(world["map"])
     heights = tuple(world.get("heights", ["0" * 15] * 15))
     t = angle * 2 * pi / world.get("views", 32)
@@ -635,6 +681,7 @@ def render(world, angle, actors=None):
         world["theme"],
         perspective,
         angle * 512 // world.get("views", 32),
+        view,
     )
     if perspective:
         pixels, depth = pixels
@@ -650,9 +697,9 @@ def render(world, angle, actors=None):
             u = round(128 + 12 * ((x - 7) * c - (z - 7) * s))
             v = round(112 + 8 * along - 4 * h)
             if perspective:
-                scale = 18 / (18 - along)
-                u = round(128 + 12 * ((x - 7) * c - (z - 7) * s) * scale)
-                v = round(94 + (6 * along - 6 * h) * scale)
+                scale = view.distance / (view.distance - along)
+                u = round(128 + view.width * ((x - 7) * c - (z - 7) * s) * scale)
+                v = round(view.baseline + (view.depth * along - view.rise * h) * scale)
                 u, v = max(0, min(u, 255)), max(0, min(v, 223))
             feet.append((u, v))
             if tile == "+" and any(
@@ -689,7 +736,7 @@ def render(world, angle, actors=None):
         elif tile == "H":
             scene.home()
         if perspective:
-            scale = 18 / (18 - along)
+            scale = (view.width / 12) * view.distance / (view.distance - along)
             plane = np.asarray(stamp)
             left = max(0, u - 22)
             right = min(256, u + 23)
@@ -707,7 +754,8 @@ def render(world, angle, actors=None):
         # leave two tiles free for the direction marker, without extra DMA.
         for i, (u, v) in enumerate(feet):
             along = (i % 15 - 7) * s + (i // 15 - 7) * c
-            tier = 2 if along < -2.5 else 1 if along < 1.5 else 0
+            scale = (view.width / 12) * view.distance / (view.distance - along)
+            tier = 2 if scale < 18 / 20.5 else 1 if scale < 18 / 16.5 else 0
             clip = 0
             if 2 <= u < 254 and v >= 6:
                 for j, row in enumerate((v - 2, v - 5), 1):

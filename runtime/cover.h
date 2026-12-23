@@ -59,7 +59,11 @@ static void cover(void) {
             dst+=32;
         }
         for (y=0;y<11;++y) {
+#ifdef TT_CAMERA
+            memcpy(dst,map+32*(SPACE_THEME?3:(grade==8?6:8))+6+(uint16_t)y*32,20);
+#else
             memcpy(dst,map+32*(SPACE_THEME?3:8)+6+(uint16_t)y*32,20);
+#endif
             dst+=32;
         }
         map+=896;

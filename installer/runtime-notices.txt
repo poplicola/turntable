@@ -1,0 +1,40 @@
+Turntable Setup for macOS
+
+The Mac app includes a private Python interpreter and packages for local builds,
+emulation and the Codex connection. The Turntable MIT license covers Turntable's
+own code and assets. Each bundled dependency keeps its own terms.
+
+Look in Contents/Resources inside Turntable Setup.app. The following paths start
+there. Open the app's shortcut menu in Finder and choose Show Package Contents.
+
+  LICENSE, NOTICE.md, notices/
+    Turntable, GBDK and SDCC notices
+
+  runtime/lib/python3.12/LICENSE.txt
+    CPython and bundled notices
+    https://www.python.org/downloads/release/python-31213/
+    https://github.com/astral-sh/python-build-standalone/releases
+
+  requirements-mac.txt
+    Python package versions. Each distribution includes its own license files in
+    runtime/lib/python3.12/site-packages. Find the matching source packages at
+    https://pypi.org/project/<name>/<version>/#files, including
+    https://pypi.org/project/pysdl2-dll/2.32.10/#files and
+    https://pypi.org/project/certifi/2026.11.20/#files.
+
+  runtime/lib/python3.12/site-packages/pyboy-2.9.1.dist-info/licenses/LICENSE.md
+    PyBoy 2.9.1, an independently authored Game Boy emulator distributed under
+    the GNU Lesser General Public License, version 3. Its replacement startup
+    code is included. Turntable calls PyBoy as a separate Python package.
+
+  notices/gpl-3.0.txt
+    GNU General Public License, version 3, incorporated in the LGPL
+
+  notices/pyboy-2.9.1.tar.gz
+    Unmodified PyBoy source distribution, including build instructions
+    https://pypi.org/project/pyboy/2.9.1/#files
+    https://github.com/Baekalfen/PyBoy
+
+You can replace PyBoy in a separate copy of the installed runtime and run that
+copy's bin/python3.12 with -I -B -m turntable. Setup leaves local edits alone
+and will ask you to move edited files aside before an update or removal.

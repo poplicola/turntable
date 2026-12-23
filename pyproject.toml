@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "turntable-gbc"
-version = "1.3.0"
+version = "1.4.0"
 description = "Turn a grid of terrain into a rotating Game Boy Color adventure."
 readme = "README.md"
 authors = [{name = "Jay Margalus"}]

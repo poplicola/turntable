@@ -1,5 +1,5 @@
 /* 5 x 7 uppercase type. Blank, A-Z, 1-5 have permanent slots.
- * The remaining digits need slots only while the title is visible. */
+ * The remaining digits are used by the title and sprite clock. */
 static const uint8_t alphabet[][7] = {
     {0,0,0,0,0,0,0},
     {14,17,17,31,17,17,17},

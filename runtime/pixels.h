@@ -94,7 +94,6 @@ static const char tokens[][65] = {
     "oxoxo..."
     ".oo.o..."
 };
-static const char *const names[]={"GEM","STAR","KEY"};
 
 static const char exit_art[] =
     ".....oooooo....."

@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "turntable": {
+      "type": "stdio",
+      "cwd": ".",
+      "command": "uv",
+      "args": ["run", "--no-project", "--no-config", "--python", "3.12", "--with", "./turntable_gbc-1.4.0-py3-none-any.whl[mcp]", "--", "python", "-I", "-B", "start.py"],
+      "startup_timeout_sec": 150,
+      "tool_timeout_sec": 180
+    }
+  }
+}

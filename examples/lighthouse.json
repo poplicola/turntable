@@ -1,0 +1,123 @@
+{
+  "rule": "gather",
+  "theme": "meadow",
+  "hero": "scout",
+  "item": "star",
+  "views": 64,
+  "camera": "perspective",
+  "auto_walk": false,
+  "colors": {},
+  "bridges": [
+    {
+      "x": 11,
+      "z": 8,
+      "bearing": 1
+    },
+    {
+      "x": 8,
+      "z": 4,
+      "bearing": 3
+    }
+  ],
+  "story": {
+    "intro": [
+      "THE FOG IS RISING",
+      "LIGHT THE COAST"
+    ],
+    "signals": [
+      [
+        "GLIDER UNLOCKED",
+        "B AND A TO FLY"
+      ],
+      [
+        "A SHIP IN THE MIST",
+        "ONE LIGHT LEFT"
+      ],
+      [
+        "ALL BEACONS LIT",
+        "HEAD FOR HOME"
+      ]
+    ],
+    "ending": [
+      [
+        "A HORN IN THE DARK",
+        "THE FOG LIFTS"
+      ],
+      [
+        "THE MISSING FLEET",
+        "IS COMING HOME"
+      ],
+      [
+        "ON THE FIRST BOAT",
+        "YOUR FATHER WAVES"
+      ]
+    ]
+  },
+  "frequency": "",
+  "heights": [
+    "000000000000000",
+    "001233210000000",
+    "012332211000110",
+    "012222110001220",
+    "001211000001110",
+    "000111100001110",
+    "000000000001110",
+    "000000111000000",
+    "000111321000000",
+    "001112211100000",
+    "011111000000100",
+    "000100011000000",
+    "000000000000000",
+    "000000000000000",
+    "000000000000000"
+  ],
+  "title": "BEACON ISLE",
+  "map": [
+    "~~~~~~~~~~~~~~~",
+    "~~...#..~~~~~~~",
+    "~..T.....~~~..~",
+    "~...*==..~..T.~",
+    "~~..^.==++==*.~",
+    "~~~....~~..=..~",
+    "~~~~~~~~~~.=^.~",
+    "~~~~~~...~.+~~~",
+    "~~~...#..~.+~~~",
+    "~~..^.....==..~",
+    "~..H.====*=.^.~",
+    "~....=.^.....~~",
+    "~~~.>@..~~~..~~",
+    "~~~~..~~~~~~~~~",
+    "~~~~~~~~~~~~~~~"
+  ],
+  "cinema": {
+    "zoom": true,
+    "flight": 1,
+    "shots": [
+      {
+        "x": 7,
+        "z": 7,
+        "lens": 2,
+        "frames": 145
+      },
+      {
+        "x": 3,
+        "z": 2,
+        "lens": 1,
+        "frames": 65
+      },
+      {
+        "x": 12,
+        "z": 3,
+        "lens": 0,
+        "frames": 68
+      },
+      {
+        "x": 8,
+        "z": 9,
+        "lens": 1,
+        "frames": 65
+      }
+    ],
+    "orbit": true
+  }
+}

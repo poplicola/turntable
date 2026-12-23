@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tempfile import TemporaryDirectory
 
 from turntable.build import dump
+from turntable.cinema import lenses
 from turntable.kernel import MAGIC, SIZE, assemble, configuration, templates
 from turntable.pack import pack_view
 from turntable.playtest import test_build
@@ -22,7 +23,7 @@ for f in sorted(root.glob("*.gbc")):
     (folder / "game.gbc").write_bytes(rom)
     offset = rom.index(MAGIC)
     assert rom[offset : offset + SIZE] == configuration(w)
-    banks = [pack_view(w, a)[0] for a in range(w["views"])]
+    banks = [pack_view(w, a, lens)[0] for a, lens in lenses(w)]
     with TemporaryDirectory() as tmp:
         assemble(w, banks, Path(tmp), templates())
         expected = (Path(tmp) / "game.gbc").read_bytes()

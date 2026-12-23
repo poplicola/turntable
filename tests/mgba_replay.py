@@ -55,12 +55,14 @@ def replay(probe, folder):
     stages = []
     turns = []
     count = world["views"]
+    quick = "seconds" in world and expected.get("skipped_camera_checks")
+    full_laps = 0 if quick else 2 * count
     expected_turns = []
     for c in commands:
         if c["buttons"] in ("b right", "b left"):
             direction = 1 if c["buttons"] == "b right" else -1
             expected_turns.extend(
-                [direction] * (count // 4 if len(expected_turns) >= 2 * count else count)
+                [direction] * (count // 4 if len(expected_turns) >= full_laps else count)
             )
     locks = {a["z"] * 15 + a["x"]: a["bearing"] for a in world.get("bridges", [])}
     previous = 0
@@ -83,11 +85,12 @@ def replay(probe, folder):
             require(cell == frames[t - 1][2], "A turn moved the player")
             turns.append(t)
             previous = angle
-    require(stages == [0, 1, 3, 1, 2, 0], f"Unexpected scenes {stages}")
-    require(len(turns) == len(expected_turns) >= 2 * count, "Incomplete camera turn")
-    gaps = Counter(
-        b - a for lap in [turns[:count], turns[count : 2 * count]] for a, b in itertools.pairwise(lap)
-    )
+    opening = [4] if world.get("cinema", {}).get("shots") else []
+    help_check = [] if quick else [3, 1]
+    require(stages == [0, *opening, 1, *help_check, 2, 0], f"Unexpected scenes {stages}")
+    require(len(turns) == len(expected_turns) >= full_laps, "Incomplete camera turn")
+    laps = [] if quick else [turns[:count], turns[count : 2 * count]]
+    gaps = Counter(b - a for lap in laps for a, b in itertools.pairwise(lap))
     require(
         win[2] == grid.index(">") and win[4] == (1 << grid.count("*")) - 1 and win[13] == 0,
         "Win condition disagrees with world",

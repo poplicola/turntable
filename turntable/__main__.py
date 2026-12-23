@@ -40,6 +40,26 @@ def parser():
     new.add_argument("--camera", choices=("perspective", "orthographic"))
     new.add_argument("--views", type=int, choices=(16, 32, 64))
     new.add_argument("--count", type=int, help="Number of items on a seeded island, 1–5.")
+    new.add_argument(
+        "--zoom", action=argparse.BooleanOptionalAction, help="Enable or disable manual camera zoom."
+    )
+    new.add_argument(
+        "--fly-after", type=int, metavar="N", help="Unlock flight after N pickups (0 for immediate)."
+    )
+    new.add_argument(
+        "--orbit",
+        action=argparse.BooleanOptionalAction,
+        help="Orbit during the opening sky shot. A default shot is added if needed.",
+    )
+    new.add_argument(
+        "--shot",
+        type=int,
+        nargs=4,
+        action="append",
+        metavar=("X", "Z", "LENS", "FRAMES"),
+        help="Opening shot. Repeat up to eight times. Lenses 0–2, 12–240 ticks.",
+    )
+    new.add_argument("--seconds", type=int, help="Time to reach the exit, 1–255 seconds.")
     new.add_argument("--no-auto-walk", action="store_true")
     for name, help in (
         ("check", "Check the map and solve the quest without building."),
@@ -122,11 +142,27 @@ def run(args):
             if args.seed is None
             else generate(args.seed, count=3 if args.count is None else args.count)
         )
-        for k in ("title", "theme", "rule", "hero", "item", "views", "camera"):
+        for k in ("title", "theme", "rule", "hero", "item", "views", "camera", "seconds"):
             if getattr(args, k) is not None:
                 w[k] = getattr(args, k)
         if args.no_auto_walk:
             w["auto_walk"] = False
+        if args.shot or args.fly_after is not None or args.zoom is not None or args.orbit is not None:
+            if args.camera is None:
+                w["camera"] = "perspective"
+            scene = w.setdefault("cinema", {})
+            if args.shot:
+                scene["shots"] = [
+                    dict(zip(("x", "z", "lens", "frames"), shot, strict=True)) for shot in args.shot
+                ]
+            if args.orbit is not None:
+                scene["orbit"] = args.orbit
+                if args.orbit and not scene.get("shots"):
+                    scene["shots"] = [{"x": 7, "z": 7, "lens": 2, "frames": 145}]
+            if args.zoom is not None:
+                scene["zoom"] = args.zoom
+            if args.fly_after is not None:
+                scene["flight"] = args.fly_after
         doc = validate(w)
         args.file.parent.mkdir(parents=True, exist_ok=True)
         with args.file.open("x", encoding="utf-8") as handle:

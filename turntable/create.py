@@ -6,7 +6,7 @@ from math import hypot
 from .cartridge import resources
 from .world import STEPS, WALK, WorldError, directions, load, validate
 
-EXAMPLES = ("moonfall", "willow", "north", "cinder", "last-orbit")
+EXAMPLES = ("moonfall", "willow", "north", "cinder", "last-orbit", "lighthouse")
 
 
 def example(name):

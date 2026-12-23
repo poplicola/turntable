@@ -27,6 +27,13 @@ async function test(browser, file) {
     await p.waitForSelector('#loading', {state:'hidden'})
     const source = JSON.parse(await download('#origin'))
     assert.equal(await p.textContent('#title'), source.title)
+    if(source.art){
+      const rom = require('node:path').join(require('node:path').dirname(file),'game.gbc')
+      if(existsSync(rom)){
+        assert(await p.isVisible('#rom'), 'Custom art incorrectly marked the document as edited')
+        assert(readFileSync(rom).equals(await download('#rom')), 'Custom sprites lost in browser ROM')
+      }
+    }
     await click('#prev')
     assert.equal(Number(await p.inputValue('#dial')), source.views - 1)
     await click('#next')

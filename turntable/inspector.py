@@ -8,7 +8,9 @@ from pathlib import Path
 
 def write_inspector(path, world, frames, stats, pages=None, cores=None):
     """Write a portable HTML document, with no server or adjacent files needed."""
-    if not len(frames) == len(stats) == world["views"]:
+    from .cinema import lenses, track
+
+    if not len(frames) == len(stats) == sum(1 for _ in lenses(world)):
         raise ValueError("Inspector requires one image and report per view")
     views = []
     for (frame, positions), info in zip(frames, stats, strict=True):
@@ -45,7 +47,12 @@ def write_inspector(path, world, frames, stats, pages=None, cores=None):
             for name in ("terrain.js", "pack.js", "export.js")
         ]
     payload = json.dumps(
-        {"world": world, "views": views, "kit": kit},
+        {
+            "world": world,
+            "views": views,
+            "kit": kit,
+            "film": list(track(world, pages)) if pages else [],
+        },
         separators=(",", ":"),
         ensure_ascii=True,
         allow_nan=False,

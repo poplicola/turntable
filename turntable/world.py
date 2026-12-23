@@ -82,6 +82,34 @@ def directions(world, goal):
     return result
 
 
+def packed_directions(world, goal):
+    """Four 2-bit moves per byte. The guide never steps from an unreachable square."""
+    row = bytearray(57)
+    for cell, direction in enumerate(directions(world, goal)):
+        row[cell // 4] |= (direction & 3) << (2 * (cell % 4))
+    return row
+
+
+def obstruction(world, goal):
+    """Identify the first steep step on a shortest land route, if one exists."""
+    flat = {**world, "heights": DEFAULTS["heights"]}
+    grid = cells(world)
+    guide = directions(flat, goal)
+    pos = grid.index("@")
+    heights = "".join(world["heights"])
+    while pos != goal:
+        if guide[pos] == 255:
+            return "Connect it to the start by land or bridge. Flight is optional."
+        other = pos + STEPS[guide[pos]]
+        if abs(int(heights[other]) - int(heights[pos])) > 1:
+            return (
+                f"Steep step on a land route from {coord(pos)} height {heights[pos]} "
+                f"to {coord(other)} height {heights[other]}. Change height by at most 1 per step."
+            )
+        pos = other
+    return "Connect it to the start."
+
+
 def route(world):
     """Find a shortest button solution through (position, items, carrying)."""
     terrain = cells(world)
@@ -124,10 +152,34 @@ def route(world):
 def validate(value):
     if not isinstance(value, dict):
         raise WorldError("Expected one JSON object")
-    extra = value.keys() - DEFAULTS.keys() - {"map", "title"}
+    extra = value.keys() - DEFAULTS.keys() - {"map", "title", "cinema", "art", "seconds"}
     if extra:
         raise WorldError(f"Unknown field(s): {', '.join(sorted(extra))}")
     w = {**DEFAULTS, **value}
+    art = w.get("art", {})
+    if not isinstance(art, dict) or art.keys() - {"hero", "item", "wing", "goal"}:
+        raise WorldError("art accepts hero, item, wing and goal")
+    if "goal" in art:
+        goal = art["goal"]
+        if (
+            not isinstance(goal, str)
+            or not re.fullmatch("[A-Z1-5 ]{1,20}", goal)
+            or goal != goal.strip()
+        ):
+            raise WorldError("art.goal needs 1-20 uppercase letters, spaces or digits 1-5, trimmed")
+    for role, width in SPRITES:
+        if role not in art:
+            continue
+        rows = art[role]
+        if not isinstance(rows, list) or len(rows) != width:
+            raise WorldError(f"art.{role} needs {width} rows")
+        for y, row in enumerate(rows, 1):
+            if not isinstance(row, str) or len(row) != width or set(row) - set(".o+x"):
+                raise WorldError(f"art.{role} row {y} needs {width} pixels using . o + x")
+        if not "".join(rows).strip("."):
+            raise WorldError(f"art.{role} needs visible pixels")
+    if "wing" in art and (not isinstance(w.get("cinema"), dict) or w["cinema"].get("flight") is None):
+        raise WorldError("art.wing needs flight enabled in cinema")
     if (
         not isinstance(w.get("title"), str)
         or not re.fullmatch("[A-Z0-9 ]{1,16}", w["title"])
@@ -145,6 +197,8 @@ def validate(value):
             raise WorldError(f"{key} must be one of {', '.join(opts)}")
     if type(w["views"]) is not int or w["views"] not in (16, 32, 64):
         raise WorldError("views must be 16, 32 or 64")
+    if "seconds" in w and (type(w["seconds"]) is not int or not 1 <= w["seconds"] <= 255):
+        raise WorldError("seconds must be an integer from 1 to 255. Omit it for untimed play.")
     if not isinstance(w["auto_walk"], bool):
         raise WorldError("auto_walk must be true or false")
     if not isinstance(w["colors"], dict):
@@ -215,9 +269,13 @@ def validate(value):
     reach = directions(w, grid.index("@"))
     for goal in targets(w):
         if reach[goal] == 255:
-            raise WorldError(
-                f"Unreachable {grid[goal]} at {coord(goal)}. Connect it by land or bridge with height changes of at most 1"
-            )
+            raise WorldError(f"Unreachable {grid[goal]} at {coord(goal)}. {obstruction(w, goal)}")
+    if "cinema" in w:
+        from .cinema import settings
+
+        if w["camera"] != "perspective":
+            raise WorldError("Camera shots, zoom and flight need perspective")
+        w["cinema"] = settings(w["cinema"], grid.count("*"), w["views"])
     return json.loads(json.dumps(w))
 
 
@@ -227,6 +285,20 @@ def encoded_heights(w):
     for a in w.get("bridges", []):
         heights[15 * a["z"] + a["x"]] = 4 + a["bearing"]
     return heights
+
+
+SPRITES = (("hero", 16), ("item", 8), ("wing", 16))
+ART_MAGIC = b"TTART001"
+ART_SIZE = len(ART_MAGIC) + 21 + sum(width * width for _, width in SPRITES)
+
+
+def art_bytes(world):
+    """Fixed-size art record in bank zero, readable even during camera setup."""
+    art = world.get("art", {})
+    buf = bytearray(ART_MAGIC + art.get("goal", "").encode("ascii").ljust(21, b"\0"))
+    for role, width in SPRITES:
+        buf.extend("".join(art.get(role, [])).encode("ascii").ljust(width * width, b"\0"))
+    return bytes(buf)
 
 
 def story_bytes(world):

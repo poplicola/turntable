@@ -10,3 +10,8 @@ dist/
 *.sav
 *.gbc
 .DS_Store
+
+# AI starter builds
+/Games/
+/.turntable-env/
+/.turntable-python/

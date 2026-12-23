@@ -1,6 +1,6 @@
 ---
 name: turntable
-description: Build, remix, inspect and playtest original rotating island games for Game Boy Color and ModRetro Chromatic with Turntable. Use for Turntable map JSON, terrain art, game ROM exports and camera comparisons. Ordinary GB Studio projects and hardware flashing use their own tools.
+description: Build, remix, inspect and playtest original rotating island games for Game Boy Color and ModRetro Chromatic with Turntable. Use for Turntable maps, terrain art, scripted flyovers, perspective zoom, glider flight, ROM exports and camera comparisons. Ordinary GB Studio projects and hardware flashing use their own tools.
 ---
 
 # Turntable
@@ -21,6 +21,18 @@ Intro is one page. Signals is a list of up to one page for each pickup, in colle
 
 For a rotation puzzle, design crossings that matter along the route (see Rotation puzzles). An optional `frequency` string like `"WSEN"` makes the gate a receiver. Use one to five letters from NESW. Turn with B and Left or Right, then press A to lock each letter. The last lock triggers the ending. The controller test verifies the code and the story. Inspect the extra story image returned by build_rom.
 
+## Direct an opening
+
+For a Hollow Mountain-style approach, start with `create_world(template="lighthouse")` or `turntable new island.json --example lighthouse`. Customize the geography, goal and shots. Give the first view a landmark the player can find again on foot. Use a wide orbit to establish where the shore is, then show where to go. The camera returns to the player automatically.
+
+```json
+{"camera":"perspective","cinema":{"zoom":true,"orbit":true,"flight":1,"shots":[{"x":7,"z":7,"lens":2,"frames":145},{"x":3,"z":2,"lens":1,"frames":65}]}}
+```
+
+The whole `cinema` field is optional. A shot needs integer x,z (0–14), lens (0 ground, 1 survey, 2 whole island), frames (12–240). Use up to eight shots. For an orbit, start at lens 2 and set the first duration to at least twice the view count plus one. Omit orbit for a still opening. Omit shots for no intro. Flight unlocks after the chosen pickup count. Use 0 to start unlocked or null to disable it. Pickups, bridges and gates aren't landing sites. Give each destination an empty, reachable landing and keep the walking route solvable.
+
+Inspect `camera_proof` as well as the victory proof. Use `["start","a"]` to skip a scripted opening. Try `["b up","b down"]` from spawn. Use `"b a"` to take off and `"a"` to land. Branch from the flight checkpoint if listed. Test a denied water landing and a safe landing. Check the returned flying flag and lens. A level with flight can bypass bridges, so put the unlock after the first required bridge if it matters.
+
 ## Choose one route
 
 - With the Turntable MCP connector, call `describe_kit`, then `create_world`. Submit whole marker moves together in `edit_world`. Use `check_world`, `preview_world` and `build_rom` with verification on. Use `press_buttons` on the build id with actions `["start","b right"]`. Pass the returned play id as from_id to branch from that spot. Inspect the returned screens and test a premise-specific constraint. Keep the returned paths. Compare two runs by id with `compare_builds`.
@@ -31,7 +43,7 @@ Run `turntable doctor` first when using the CLI. If it says `ready: true`, skip 
 
 ## Build and improve
 
-For an island like Hollow Mountain, start with `moonfall`. Set `"camera":"perspective"` and sculpt the heights. Place a # on level 3 for a peak. Step down to bridges a level at a time. Check the view from the start and both ends of each crossing. Existing maps without a camera field open in orthographic mode.
+For a rotating island without a scripted opening, start with `moonfall`. Set `"camera":"perspective"` and sculpt the heights. Place a # on level 3 for a peak. Step down to bridges a level at a time. Check the view from the start and both ends of each crossing. Existing maps without a camera field open in orthographic mode.
 
 Pick an appropriate example (`willow` deliveries, `north` ordered stars, `cinder` free choice) or use a seed. These commands write to fresh paths.
 

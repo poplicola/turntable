@@ -1,0 +1,43 @@
+TURNTABLE   /   CODEX PLUGIN   /   1.4
+
+This adds the Turntable skill and nine game tools to Codex. Use this
+route if you have the Codex CLI and uv on your PATH. You can skip it
+if you've already used Turntable Setup on a Mac.
+
+The first launch needs internet access. uv gets Python 3.12 if needed
+and downloads the libraries for the game engine and emulator. Turntable
+itself comes from the wheel in this folder.
+
+Unzip the folder and keep it somewhere permanent. Open it as a project
+in Codex. Paste this request into a chat.
+
+    Install the Turntable plugin from this folder for my local Codex.
+    Check for an existing Turntable plugin, skill or MCP server first.
+    If one exists, leave it alone and tell me. Otherwise, check that
+    uv and the Codex CLI are available, run codex plugin marketplace
+    add . from this folder and then codex plugin add turntable@turntable-kit.
+    Confirm the installation with codex plugin list.
+
+Or run these two commands yourself from this folder.
+
+    codex plugin marketplace add .
+    codex plugin add turntable@turntable-kit
+
+Restart Codex, then open a fresh chat and try this.
+
+    Use Turntable to make a Game Boy Color island about a stranded
+    lighthouse keeper. Open with a wide orbit, zoom in on a landmark
+    and unlock a glider with the first star. Show me the opening,
+    build the ROM and play it through to the end.
+
+Look for the ROM, editable JSON and playtest pictures in Turntable Games
+in your home folder. The plugin doesn't write to your cartridge.
+
+To uninstall this plugin and remove its local catalog, run
+
+    codex plugin remove turntable@turntable-kit
+    codex plugin marketplace remove turntable-kit
+
+Your games stay in Turntable Games.
+
+Jay Margalus   /   jaymargalus.com

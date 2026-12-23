@@ -57,6 +57,12 @@
       ],
       "default": 32
     },
+    "seconds": {
+      "description": "Time to reach the exit. Omit for untimed play.",
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 255
+    },
     "auto_walk": {
       "type": "boolean",
       "default": true
@@ -193,6 +199,118 @@
           }
         }
       }
+    },
+    "cinema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "zoom": {
+          "type": "boolean",
+          "default": true
+        },
+        "flight": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Number of pickups needed to unlock flight. Zero starts unlocked. Null disables flight."
+        },
+        "shots": {
+          "type": "array",
+          "default": [],
+          "maxItems": 8,
+          "items": {
+            "type": "object",
+            "required": [
+              "x",
+              "z",
+              "lens",
+              "frames"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 14
+              },
+              "z": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 14
+              },
+              "lens": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2
+              },
+              "frames": {
+                "type": "integer",
+                "minimum": 12,
+                "maximum": 240
+              }
+            }
+          }
+        },
+        "orbit": {
+          "type": "boolean",
+          "default": false,
+          "description": "Orbit during the first shot. Set its lens to 2 and allow at least 2 × views + 1 frames."
+        }
+      }
+    },
+    "art": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "goal": {
+          "type": "string",
+          "pattern": "^[A-Z1-5](?:[A-Z1-5 ]{0,18}[A-Z1-5])?$"
+        },
+        "hero": {
+          "type": "array",
+          "minItems": 16,
+          "maxItems": 16,
+          "items": {
+            "type": "string",
+            "pattern": "^[.o+x]{16}$"
+          },
+          "contains": {
+            "pattern": "[o+x]"
+          }
+        },
+        "item": {
+          "type": "array",
+          "minItems": 8,
+          "maxItems": 8,
+          "items": {
+            "type": "string",
+            "pattern": "^[.o+x]{8}$"
+          },
+          "contains": {
+            "pattern": "[o+x]"
+          }
+        },
+        "wing": {
+          "type": "array",
+          "minItems": 16,
+          "maxItems": 16,
+          "items": {
+            "type": "string",
+            "pattern": "^[.o+x]{16}$"
+          },
+          "contains": {
+            "pattern": "[o+x]"
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -207,5 +325,24 @@
         "pattern": "^[A-Z1-5](?:[A-Z1-5 ]*[A-Z1-5])?$"
       }
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "required": [
+          "cinema"
+        ]
+      },
+      "then": {
+        "required": [
+          "camera"
+        ],
+        "properties": {
+          "camera": {
+            "const": "perspective"
+          }
+        }
+      }
+    }
+  ]
 }

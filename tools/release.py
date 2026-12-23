@@ -22,11 +22,14 @@ from turntable.create import EXAMPLES, example
 from turntable.kernel import templates
 from turntable.world import load
 
-FOLDER = "Turntable-v" + __version__.rsplit(".",1)[0]
+FOLDER = "Turntable-v" + __version__.rsplit(".", 1)[0]
 PATTERNS = (
     ".gitignore",
     "LICENSE",
     "README.md",
+    "SKILL.md",
+    "Start Here.txt",
+    "make.py",
     "NOTICE.md",
     "pyproject.toml",
     "MANIFEST.in",
@@ -47,6 +50,15 @@ PATTERNS = (
     "tests/*.cjs",
     "tests/*.md",
     "tools/*.py",
+    "installer/*.py",
+    "installer/*.swift",
+    "installer/*.txt",
+    "codex/Start Here.txt",
+    "codex/.agents/plugins/marketplace.json",
+    "codex/plugins/turntable/.codex-plugin/plugin.json",
+    "codex/plugins/turntable/.mcp.json",
+    "codex/plugins/turntable/start.py",
+    "codex/plugins/turntable/assets/record.png",
     "skills/turntable/SKILL.md",
     "skills/turntable/agents/openai.yaml",
 )
@@ -123,9 +135,15 @@ def make(dest):
             ("test/proof.png", "Playtest.png"),
         ]:
             shutil.copyfile(src / path, folder / filename)
-        if name == "last-orbit":
+        if name == "lighthouse":
+            shutil.copyfile(src / "test/camera.png", folder / "Camera.png")
             shutil.copyfile(src / "inspector.html", base / "Turntable.html")
         print(name, info["rom"]["sha256"], flush=True)
+    # Keep the CLI plugin separate from the offline editor. The two
+    # distribution formats share the exact same audited wheel.
+    from plugin import package
+
+    package(wheel, dest / "Codex")
     checksums(base)
     archive = dest / (FOLDER + ".zip")
     with ZipFile(archive, "x", compression=ZIP_DEFLATED, compresslevel=9) as z:

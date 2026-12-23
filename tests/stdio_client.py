@@ -79,6 +79,25 @@ async def main(root):
         )
         await call("press_buttons", build_id=tag, from_id=tag, actions=[], negative=True)
         await call("press_buttons", build_id=tag, actions=["up down"], negative=True)
+        assert "lighthouse" in info["examples"] and "cinema" in info["settings"]
+        isle = await call("create_world", template="lighthouse")
+        classic = await call("edit_world", world=isle, settings={"cinema": None})
+        assert "cinema" not in classic
+        isle = await call("edit_world", world=isle, settings={"views": 16})
+        film = await call("build_rom", world=isle)
+        assert film["test"]["camera"]["landed"] and Path(film["camera_proof"]).is_file()
+        intro = await call("press_buttons", build_id=film["id"], actions=["start"])
+        assert intro["scene"] == "opening" and intro["lens"] == 2
+        overview = await call(
+            "press_buttons", build_id=film["id"], from_id=intro["id"], actions=["a", "b up", "b up"]
+        )
+        assert overview["lens"] == 2 and overview["scene"] == "play"
+        flight = await call(
+            "press_buttons", build_id=film["id"], checkpoint="flight", actions=["b up", "b right"]
+        )
+        assert flight["flying"] and flight["angle"] == 90 and flight["lens"] == 2
+        landed = await call("press_buttons", build_id=film["id"], from_id=flight["id"], actions=["a"])
+        assert not landed["flying"] and landed["lens"] == 0
         assert tested == tools, tools - tested
         print("PASS", len(tested), "tools")
 

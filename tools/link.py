@@ -12,13 +12,20 @@ from base64 import b64encode
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from turntable import cinema, toolchain
 from turntable import kernel as k
-from turntable import toolchain
 
 
 def link(root, destination):
-    pages = {}
-    for n in (16, 32, 64):
+    from concurrent.futures import ThreadPoolExecutor
+    from itertools import product
+
+    views, shots = {}, {}
+
+    def compile_one(job):
+        camera, n = job
+        pages = shots if camera else views
+        count = cinema.banks({"views": n, "cinema": {}}) if camera else 4
         with tempfile.TemporaryDirectory() as d:
             for p in k.resources("runtime").glob("*.[ch]"):
                 shutil.copyfile(p, Path(d) / p.name)
@@ -27,7 +34,8 @@ def link(root, destination):
                     str(root / "bin" / toolchain.EXE),
                     "-DTT_TEMPLATE",
                     f"-DVIEWS={n}",
-                    "-Wm-yo4",
+                    f"-Wm-yo{count}",
+                    *(["-DTT_CAMERA"] if camera else []),
                     "-Wm-yC",
                     "-Wm-yt0x19",
                     "-Wm-ynTURNTABLE",
@@ -35,6 +43,7 @@ def link(root, destination):
                     "-o",
                     "core.gbc",
                     "main.c",
+                    *(["director.c"] if camera else []),
                 ],
                 cwd=d,
                 env={**os.environ, "GBDK_HOME": str(root) + os.sep},
@@ -49,14 +58,44 @@ def link(root, destination):
                 or bank.index(k.MAGIC) + k.SIZE > k.BANK
             ):
                 raise ValueError("World section misaligned")
-            if any(v not in (0, 255) for v in data[k.BANK :]):
+            driver = data[-2 * k.BANK : -k.BANK] if camera else b""
+            tail = data[k.BANK : -2 * k.BANK] + data[-k.BANK :] if camera else data[k.BANK :]
+            if camera and (
+                len(data) != k.BANK * count
+                or driver.count(cinema.MAGIC) != 1
+                or driver.index(cinema.MAGIC) + cinema.SIZE > k.BANK
+            ):
+                raise ValueError("Director section misaligned")
+            if any(v not in (0, 255) for v in tail):
                 raise ValueError("Runtime spilled into a switchable bank")
             digest = hashlib.sha256(bank).hexdigest()
             pages[str(n)] = {"sha256": digest, "base64": b64encode(bank).decode("ascii")}
-            print(n, bank.index(k.MAGIC), digest)
+            if camera:
+                pages[str(n)].update(
+                    director=b64encode(driver).decode("ascii"),
+                    director_sha256=hashlib.sha256(driver).hexdigest(),
+                )
+            print(
+                n,
+                "cinema" if camera else "classic",
+                k.BANK - len(bank.rstrip(b"\xff\0")),
+                "bytes free",
+                digest,
+                flush=True,
+            )
+
+    with ThreadPoolExecutor(max_workers=4) as workers:
+        list(workers.map(compile_one, product((False, True), (16, 32, 64))))
     out = (
         json.dumps(
-            {"gbdk": toolchain.version(root), "runtime": k.runtime_sha(), "views": pages}, indent=2
+            {
+                "gbdk": toolchain.version(root),
+                "runtime": k.runtime_sha(),
+                "views": views,
+                "cinema": shots,
+            },
+            indent=2,
+            sort_keys=True,
         )
         + "\n"
     )

@@ -1,0 +1,24 @@
+{
+  "name": "turntable",
+  "version": "1.4.0",
+  "description": "Build, play and test original Game Boy Color island adventures locally.",
+  "author": {"name": "Jay Margalus"},
+  "license": "MIT",
+  "homepage": "https://jaymargalus.com/",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Turntable",
+    "shortDescription": "Make a Game Boy Color island you can rotate and fly over.",
+    "longDescription": "Draw an island, direct the opening camera and build a playable Game Boy Color ROM. Ask Codex to play it in an emulator and show you what happened. Requires uv. The first launch downloads Python dependencies.",
+    "category": "Creativity",
+    "brandColor": "#C93D19",
+    "logo": "./assets/record.png",
+    "composerIcon": "./assets/record.png",
+    "capabilities": ["Game Development", "Interactive"],
+    "defaultPrompt": [
+      "Start with Beacon Isle. Circle the island, fly toward the lighthouse and show me the glider in flight.",
+      "Make a new Game Boy Color treasure hunt on a snowy island. Build the game and test the ending."
+    ]
+  }
+}

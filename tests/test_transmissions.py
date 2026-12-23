@@ -7,7 +7,7 @@ import jsonschema
 import pytest
 
 from turntable.build import build
-from turntable.kernel import configuration
+from turntable.kernel import BASE_SIZE, configuration
 from turntable.playtest import Controller
 from turntable.world import WorldError, story_bytes, validate
 
@@ -72,7 +72,7 @@ def test_layout():
     assert data[7:28] == b"ALONE".ljust(21, b"\0")
     assert data[49:70] == b"A" * 20 + b"\0"
     assert data[7 + 42 * 6 :].startswith(b"FIRST\0")
-    assert configuration(world)[1613:] == data
+    assert configuration(world)[BASE_SIZE:] == data
     assert configuration(world)[8:12] == bytes([16, 0, 3, 1])
 
 

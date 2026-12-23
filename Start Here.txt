@@ -1,0 +1,30 @@
+TURNTABLE
+Make a Game Boy Color game with AI
+
+Open this folder in Codex or Claude Code. Paste this into a new chat and
+change the last sentence to describe your game.
+
+    Read SKILL.md and use Turntable to make my game. Build it, play it,
+    fix anything confusing and show me the gameplay and ROM.
+    Make a lighthouse keeper who earns a glider and flies across a
+    flooded island to bring the last fishing boat home.
+
+For a timed challenge, try this last sentence instead.
+
+    Give me 45 seconds to collect three signal flags and reach the
+    rescue boat. Make me steer. Show me what happens if I run out of time.
+
+Your game goes in Games. Open inspector.html to explore the island.
+Keep world.json to make changes. Play game.gbc in a Game Boy Color
+emulator or on compatible hardware. Watch playthrough.gif for a replay.
+
+The AI needs file and terminal access. First use can download a few
+Python packages. Use uv or Python 3.12 with pip. On Windows choose x64
+Python. No separate Turntable app, plugin or account is required.
+
+If your AI can't download packages, open a terminal in this folder and
+run python3 make.py prepare once while online. Then retry your prompt.
+
+The ROM plays a looping tune automatically. Orbit games get a different
+melody. Open game.gbc in an emulator with sound on to hear it. The GIF
+and map preview are silent.

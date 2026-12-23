@@ -17,7 +17,7 @@ def font():
     patterns = re.findall(r"\{([\d,]+)\}", glyphs)
     return {
         bytes(int(n) << 2 for n in row.split(",")): ch
-        for ch, row in zip(" " + ascii_uppercase + "12345", patterns)
+        for ch, row in zip(" " + ascii_uppercase + "1234567890", patterns)
     }
 
 
@@ -29,6 +29,8 @@ def hud(p, alphabet):
 
 def decide(lines):
     _, _, progress, prompt = lines
+    if prompt == "A OR START TO SKIP" and progress == "ISLAND APPROACH":
+        return "a"
     # The two-row guide leaves scenery above it. Check every text cell
     # when the four-row window opens, including the body of a message.
     if (
@@ -43,7 +45,7 @@ def decide(lines):
         raise ValueError(lines)
     if prompt == "START TO PLAY AGAIN":
         return "won"
-    if prompt == "PRESS START" or (progress == "PRESS START" and not prompt):
+    if re.fullmatch(r"(?:[0-9]+S +)?PRESS START", prompt or progress):
         return "start"
     if prompt.startswith("A "):
         return "a"
@@ -54,9 +56,13 @@ def decide(lines):
         goal, heading = match.groups()
         angle = ("NESW".index(goal) - "NESW".index(heading)) % 4
         return ["a", "b right", "b right", "b left"][angle]
-    if "SELECT GUIDE" in progress:
+    if "SELECT GUIDE" in progress or progress.endswith(" SELECT"):
         return "select"
-    if "BRIDGE GAP" in progress or prompt.startswith(("B LEFT FOR", "B RIGHT")):
+    if (
+        "BRIDGE GAP" in progress
+        or progress.endswith(" BRIDGE")
+        or prompt.startswith(("B LEFT FOR", "B RIGHT"))
+    ):
         if "B LEFT" in prompt:
             return "b left"
         if "B RIGHT" in prompt:
@@ -67,13 +73,16 @@ def decide(lines):
     raise ValueError(lines)
 
 
-def tap(p, key):
+def tap(p, key, timed=False):
     for k in key.split():
         p.button_press(k)
     p.tick(3)
     for k in key.split():
         p.button_release(k)
-    p.tick(52 if key.startswith("b ") or key in ("start", "a") else 20)
+    if timed and not key.startswith("b "):
+        p.tick(12 if key in ("left", "right", "up", "down") else 5)
+    else:
+        p.tick(52 if key.startswith("b ") or key in ("start", "a") else 20)
 
 
 def follow(rom, out, turns=0):
@@ -92,6 +101,7 @@ def follow(rom, out, turns=0):
     log = []
     try:
         p.tick(180)
+        timed = bool(re.match(r"[0-9]+S +PRESS START", hud(p, alphabet)[-1]))
         remaining = turns
         while len(log) < 1600:
             lines = hud(p, alphabet)
@@ -99,6 +109,10 @@ def follow(rom, out, turns=0):
                 key = decide(lines)
             except ValueError as exc:
                 log.append(["stuck", lines])
+                if lines[-1] == "START TO RETRY":
+                    raise ValueError(
+                        f"The guide ran out of time. Increase seconds. See {out}"
+                    ) from exc
                 raise ValueError(f"Cannot follow LCD text {lines}. See {out}") from exc
             if key == "won":
                 p.screen.image.save(out / "end.png")
@@ -111,7 +125,7 @@ def follow(rom, out, turns=0):
                 }
             if key == "start" and log:
                 raise ValueError(f"Unexpected return to title. See {out}")
-            if remaining and log:
+            if remaining and log and key != "a":
                 key = "b right"
                 remaining -= 1
             if key in ("up", "down", "left", "right", "select") or "BRIDGE GAP" in lines[2]:
@@ -123,7 +137,9 @@ def follow(rom, out, turns=0):
                 and all(row[0] in ("select", "b left", "b right") for row in log[-4:])
             ):
                 raise ValueError(f"Guide repeated without a step. See {out}")
-            tap(p, key)
+            # Ending pages have an input delay. Only accelerate active play.
+            fast = timed and lines[0] not in ("TRANSMISSION", "SIGNAL SENT")
+            tap(p, key, fast)
         raise ValueError(f"Guide exceeded 1600 inputs. See {out}")
     except Exception:
         p.screen.image.save(out / "stuck.png")

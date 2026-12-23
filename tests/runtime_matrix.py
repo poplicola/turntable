@@ -64,6 +64,9 @@ def exercise(folder, world, count):
         r.snap().save(folder / "title.png")
         r.act(5, "start")
         r.act(35)
+        if m[0xC500] == 4:
+            r.act(4, "a")
+            r.act(26)
         for sign in (1, -1):
             for n in range(1, 5):
                 quarter(sign, (n * sign) % 4)

@@ -60,10 +60,24 @@ def mission(i):
 
 
 def run(job):
-    i, dest, probe = job
+    i, dest, probe, cinema = job
     root = Path(tempfile.mkdtemp(dir=dest))
     try:
         world = mission(i)
+        if cinema:
+            shots = [
+                {"x": 7, "z": 7, "lens": 2, "frames": 2 * world["views"] + 1},
+                {"x": i % 15, "z": 5, "lens": 0, "frames": 12},
+                {"x": 9, "z": 1, "lens": i % 3, "frames": 33},
+            ]
+            world["camera"] = "perspective"
+            world["cinema"] = {
+                "shots": shots if i % 4 else [],
+                "orbit": bool(i % 4 and i % 3),
+                "flight": [None, 0, 1, i % 5 + 1][(i // 2) % 4],
+                "zoom": bool(i % 2),
+            }
+            world = validate(world)
         folder = root / "build"
         result = build(world, folder, verify=True)
         qa = result["gameplay"]
@@ -105,11 +119,15 @@ if __name__ == "__main__":
     p.add_argument("--count", type=int, default=360)
     p.add_argument("--start", type=int, default=0)
     p.add_argument("--probe", type=Path)
+    p.add_argument("--cinema", action="store_true")
     args = p.parse_args()
     args.output.mkdir(parents=True, exist_ok=False)
     failed = 0
     with ProcessPoolExecutor(args.jobs) as pool, (args.output / "trials.jsonl").open("x") as f:
-        jobs = ((i, args.output, args.probe) for i in range(args.start, args.start + args.count))
+        jobs = (
+            (i, args.output, args.probe, args.cinema)
+            for i in range(args.start, args.start + args.count)
+        )
         for n, r in enumerate(pool.map(run, jobs), 1):
             print(json.dumps(r), file=f, flush=True)
             if "error" in r:

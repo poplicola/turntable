@@ -1,13 +1,15 @@
-/* Turntable. All game code runs from fixed ROM. Each orbit frame
+/* Turntable. The input and display loop runs from fixed ROM. Each orbit frame
  * occupies its own switchable bank; only the inactive page is updated. */
 #include <gb/gb.h>
 #include <gb/cgb.h>
 #include <stdint.h>
 #include <string.h>
 #include "definition.h"
+#ifndef TT_CAMERA
 #include "pixels.h"
+#endif
 #include "glyphs.h"
-#include "cover.h"
+
 
 #ifndef VIEW_BANK
 #define VIEW_BANK 1
@@ -35,6 +37,7 @@
 #define PLAY 1
 #define WON 2
 #define HELP 3
+#define TIMEOUT 5
 #define STEP_TIME 10
 
 /* Scalar choices are read once. Use the same game logic for compiled
@@ -59,6 +62,8 @@ volatile int8_t __at(0xc50b) turn;
 volatile uint8_t __at(0xc50c) carrying;
 volatile uint8_t __at(0xc50d) radio; /* 1..5 = pickup, 6..8 = ending */
 volatile uint8_t __at(0xc50e) dial;  /* next compass letter, one based */
+volatile uint8_t __at(0xc515) seconds_left;
+static uint8_t frames_left,last_frame,clock_dirty;
 static const char compass[]="NESW";
 
 static uint8_t px,py,cam_x,cam_y;
@@ -72,13 +77,6 @@ static uint8_t locked(uint8_t at) {
     return h>=4 && h<8 && h!=4+bearing/QUARTER;
 }
 static uint8_t line[4][20], attr[4][20];
-static const palette_color_t objects[] = {
-    RGB(0,0,0), RGB(3,3,6), RGB(31,31,25),
-    RGB(30,9,7),
-    RGB(0,0,0), RGB(5,3,5), RGB(31,31,26), RGB(31,22,0),
-    RGB(0,0,0), RGB(3,2,6), RGB(25,23,25), RGB(16,15,19),
-    RGB(0,0,0), RGB(3,2,6), RGB(31,31,22), RGB(12,27,31)
-};
 static void tone(uint16_t period, uint8_t envelope) {
     NR11_REG=0x80;
     NR12_REG=envelope;
@@ -86,8 +84,7 @@ static void tone(uint16_t period, uint8_t envelope) {
     NR14_REG=0x80 | (uint8_t)(period>>8);
 }
 
-/* Sparse E minor pentatonic theme. Channel two leaves action cues
- * on channel one. Positions are game ticks, not audio sample times. */
+/* Pulse 1 stays free for movement and interaction sounds. */
 static void chime(uint8_t note, uint8_t envelope) {
     static const uint16_t pitch[] = {0,1253,1517,1650,1714,1750,1783,1825,1849,1881};
     uint16_t period=pitch[note];
@@ -96,111 +93,59 @@ static void chime(uint8_t note, uint8_t envelope) {
     NR23_REG=(uint8_t)period;
     NR24_REG=0x80 | (uint8_t)(period>>8);
 }
+/* Two eight-bar tunes over Em, C, G and D. Clock the sequencer in
+ * VBlanks so a two-frame terrain upload doesn't slow down the song. */
+static uint8_t song_step, song_time;
+static void start_music(void) {
+    static const uint8_t triangle[16]={
+        0x01,0x23,0x45,0x67,0x89,0xab,0xcd,0xef,
+        0xfe,0xdc,0xba,0x98,0x76,0x54,0x32,0x10};
+    uint8_t i;
+    NR30_REG=0;
+    for (i=0;i<16;i++) ((volatile uint8_t *)0xff30)[i]=triangle[i];
+    NR30_REG=0x80;
+    NR32_REG=0x40;
+    song_time=(uint8_t)sys_time-12;
+}
 static void music(void) {
-    /* First the opening call, then its answer from the returning ship. */
-    static const uint8_t call[16]={1,3,6,0,7,6,4,0,2,5,6,9,8,6,0,0};
-    static const uint8_t reply[8]={3,6,7,8,6,4,3,0};
-    uint8_t n;
-    if (scene==SPAWN && !(tick&15)) {
-        n=call[tick>>4];
-        if (n) chime(n,0x53);
-    } else if (scene==WON && radio==8 && !(tick&15) && tick<128) {
-        n=reply[tick>>4];
-        if (n) chime(n,0x65);
+    static const uint8_t coast[64]={
+        3,0,5,6,0,5,3,0,  4,0,3,0,2,0,3,4,
+        5,0,6,0,8,0,6,5,  7,0,0,5,4,0,2,0,
+        3,0,5,6,0,8,9,0,  8,0,6,0,5,4,3,0,
+        2,0,3,5,0,6,5,0,  4,0,2,0,3,0,0,0};
+    static const uint8_t orbit[64]={
+        1,3,6,0,7,6,4,0,  2,5,6,0,9,8,6,0,
+        2,0,5,6,8,0,5,0,  4,0,7,0,5,4,2,0,
+        1,3,6,0,7,6,9,0,  8,0,6,5,3,0,5,0,
+        2,5,8,0,6,0,5,0,  7,0,4,0,2,3,0,0};
+    /* Wave periods for root, fifth, octave, fifth. */
+    static const uint16_t bass[16]={
+        1253,1517,1650,1517, 1046,1379,1547,1379,
+        1379,1602,1714,1602, 1155,1452,1602,1452};
+    uint8_t step,n;
+    uint16_t period;
+    if ((uint8_t)(sys_time-song_time)<12) return;
+    song_time+=12;
+    step=song_step++ & 63;
+    n=SPACE_THEME ? orbit[step] : coast[step];
+    if (n) chime(n,(step&1)?0x43:0x65);
+    if (!(step&1)) {
+        period=bass[(step>>1)&15];
+        NR33_REG=(uint8_t)period;
+        NR34_REG=0x80 | (uint8_t)(period>>8);
+    } else {
+        NR42_REG=0x21;
+        NR43_REG=(step&2)?0x34:0x12;
+        NR44_REG=0x80;
     }
 }
-/* Generate three scales on boot. Each 16x16 pair stays centered at the
- * same foot position. 255 is transparent padding in the sample maps. */
-static const uint8_t sample[][16]={
-    {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15},
-    {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15},
-    {255,0,1,2,4,5,6,7,8,9,10,12,13,14,15,255},
-    {255,255,0,1,2,4,5,6,7,8,9,10,12,13,14,15},
-    {255,255,0,2,3,4,6,7,8,10,11,12,14,15,255,255},
-    {255,255,255,255,0,2,3,4,6,7,8,10,11,12,14,15},
-    {0,1,2,3,4,5,6,7},
-    {0,1,2,3,4,5,6,7},
-    {0,1,2,4,5,6,7,255},
-    {255,0,1,2,4,5,6,7},
-    {255,0,2,3,4,6,7,255},
-    {255,255,0,2,3,4,6,7},
-};
-static void pattern(uint8_t id,const char *art,uint8_t offset,uint8_t stride,uint8_t walk,uint8_t map) {
-    uint8_t x,y,lo,hi,c;
-    uint8_t *out=(uint8_t *)0x8000 + (uint16_t)id*16;
-    const uint8_t *xs=sample[map]+offset;
-    const uint8_t *ys=sample[map+1];
-    for (y=0;y<16;++y) {
-        lo=hi=0;
-        if (y<stride && ys[y]!=255) {
-            const char *p=art+(uint16_t)ys[y]*stride;
-            for (x=0;x<8;++x) {
-                int8_t u=xs[x];
-                if (walk && ys[y]>=14 && u>=0) u+=(offset? -1:1);
-                c=(u<0 || (uint8_t)u>=stride) ? '.' : p[u];
-                lo=(lo<<1) | (c=='o' || c=='x');
-                hi=(hi<<1) | (c=='+' || c=='x');
-            }
-        }
-        *out++=lo; *out++=hi;
-    }
-}
+#ifdef TT_CAMERA
+#include "director.h"
+#else
+#include "tiles.h"
+#endif
 
-static void tiles(void) {
-    uint8_t i,y,base,map;
-    const char *hero_art=avatars[HERO];
-    const char *token_art=tokens[ITEM];
-    const char *gate=SPACE_THEME?lander_art:exit_art;
-    static const palette_color_t accent[] = {RGB(30,9,7),RGB(13,9,25),RGB(5,19,24),RGB(31,20,4)};
-    VBK_REG=0;
-    for(base=0,map=0;base<42;base+=14,map+=2){
-        pattern(base+STAND,hero_art,0,16,0,map);
-        pattern(base+STAND+2,hero_art,8,16,0,map);
-        pattern(base+STRIDE,hero_art,0,16,1,map);
-        pattern(base+STRIDE+2,hero_art,8,16,1,map);
-        pattern(base+TOKEN,token_art,0,8,0,map+6);
-        pattern(base+PORTAL,gate,0,16,0,map);
-        pattern(base+PORTAL+2,gate,8,16,0,map);
-    }
-    /* Truncate four or six rows when a landmark covers the feet.
-     * The floating token is four pixels above the ground. */
-    for(i=0;i<42;i+=2) {
-        uint8_t *src=(uint8_t *)0x8000 + (uint16_t)i*16;
-        uint8_t cut=(i%14==TOKEN) ? 16:24;
-        memcpy(src+42*16,src,cut);
-        memset(src+42*16+cut,0,32-cut);
-        memcpy(src+84*16,src,cut-4);
-        memset(src+84*16+cut-4,0,36-cut);
-    }
-    pattern(MARK,pointer_art,0,8,0,6);
-    if (SPACE_THEME) {
-        VBK_REG=1;
-        pattern(0,capsule_art,0,16,0,0);
-        pattern(2,capsule_art,8,16,0,0);
-        pattern(4,pulse_art,0,8,0,6);
-        VBK_REG=0;
-    }
-    set_sprite_palette(0,4,objects);
-    set_sprite_palette_entry(0,3,accent[HERO]);
-    if (SPACE_THEME) {
-        set_sprite_palette(4,1,objects);
-        set_sprite_palette_entry(4,3,RGB(31,12,6));
-    }
-    for (i=0;i<32;++i) {
-        /* Signed BG indices 112..127 map to 9700..97ff in each
-         * VRAM bank. */
-        uint8_t *dst=(uint8_t *)0x9700+(i&15)*16;
-        VBK_REG=(i>=16);
-        for (y=0;y<7;++y) {
-            uint8_t mask=alphabet[i][y]<<2;
-            *dst++=mask;
-            *dst++=(y==6 || (i>=27 && y>=4))?mask:0;
-        }
-        *dst++=0; *dst=0;
-    }
-    VBK_REG=0;
-}
-
+#include "cover.h"
 static void write_at(uint8_t row,uint8_t col,const char *s) {
     while (*s && col<20) {
         char c=*s++;
@@ -212,8 +157,10 @@ static void write_at(uint8_t row,uint8_t col,const char *s) {
 static void center(uint8_t row,const char *s) {
     write_at(row,(20-strlen(s))>>1,s);
 }
+static const char *const names[]={"GEM","STAR","KEY"};
 static void goal(uint8_t row) {
     char text[18]="GET 0 ";
+    if (custom_art[8]) {center(row,(const char *)custom_art+8);return;}
     strcpy(text+6,names[ITEM]);
     text[4]='0'+ITEM_COUNT;
     if (ITEM_COUNT>1) text[strlen(text)]='S';
@@ -242,22 +189,61 @@ static void receiver(void) {
     center(3,"B TURN   A LOCK");
 }
 /* Sprite clipping and window position must agree when a message opens. */
+#ifdef TT_CAMERA
+#define SHORT_HUD ((scene==PLAY && !radio && !dial) || scene==OPENING)
+#else
 #define SHORT_HUD (scene==PLAY && !radio && !dial)
+#endif
 #define HUD_TOP (SHORT_HUD ? 128:112)
 static uint8_t clip_bottom;
+static void clock_digits(void) {
+    uint8_t i,value=seconds_left;
+    uint8_t visible=(scene==PLAY || scene==SPAWN || scene==WON) && !radio && !dial;
+    for(i=0;i<3;++i) {
+        if (value && visible) {
+            set_sprite_tile(10+i,12+2*(value%10));
+            set_sprite_prop(10+i,scene==PLAY && seconds_left<=5 ? 14 : 9);
+            move_sprite(10+i,24-8*i,scene==SPAWN?152:144);
+            value/=10;
+        } else move_sprite(10+i,0,0);
+    }
+}
 static void hud(void) {
     uint8_t i,rows=SHORT_HUD ? 2:4;
     char sofar[]="0 OF 0";
     clip_bottom=scene==SPAWN ? (*PAGE(0) ? 112:120) : (rows==2 ? 128:112);
     for (i=0;i<rows;i++) write_at(i,0,"                    ");
-    if (scene==SPAWN && *PAGE(0)) {
-        speech(0,0);goal(2);center(3,"PRESS START");
+#ifdef TT_CAMERA
+    if (scene==OPENING) {
+        center(0,"ISLAND APPROACH");center(1,"A OR START TO SKIP");
+    } else if (scene==HELP && !dial) {
+        center(0,airborne?"PAD FLY   B LR TURN":"PAD WALK  B LR TURN");
+        center(1,can_zoom || airborne?"B UP DOWN ZOOM":"B LEFT RIGHT TURN");
+        if (launch_at==255) center(2,gates?"TURN FOR BRIDGES":"SELECT FOR GUIDE");
+        else if (airborne) center(2,"A TO LAND ON PATH");
+        else if (total>=launch_at) center(2,"B AND A TO FLY");
+        else {
+            char tip[]="FLY AFTER 1 PICKUPS";
+            tip[10]='0'+launch_at;
+            if (launch_at==1)tip[18]=0;
+            center(2,tip);
+        }
+        center(3,"START TO RETURN");
+    } else
+#endif
+    if (scene==TIMEOUT) {
+        center(0,"TIME UP");
+        center(1,SPACE_THEME?"BOARD THE SHIP":"REACH THE GATE");
+        center(3,"START TO RETRY");
+    } else if (scene==SPAWN && *PAGE(0)) {
+        speech(0,0);goal(2);
+        if (!TIME_LIMIT) center(3,"PRESS START");
     } else if (scene==SPAWN) {
         goal(0);
         if (active_rule==SEQUENCE) center(1,SPACE_THEME?"IN ORDER THEN SHIP":"IN ORDER THEN GATE");
         else if (active_rule==FERRY) center(1,SPACE_THEME?"TAKE EACH TO SHIP":"TAKE EACH TO GATE");
         else center(1,SPACE_THEME?"THEN BOARD THE SHIP":"THEN ENTER THE GATE");
-        center(2,"PRESS START");
+        if (!TIME_LIMIT) center(2,"PRESS START");
     } else if (scene==HELP && dial) {
         center(0,"MATCH EACH BAND");
         center(1,"B LEFT OR B RIGHT");
@@ -281,35 +267,62 @@ static void hud(void) {
         else center(3,"START TO PLAY AGAIN");
     } else if (dial) {
         receiver();
+#ifdef TT_CAMERA
+    } else if (airborne) {
+        if (seconds_left) write_at(0,6,grade>4?"HIGH FLIGHT":"LOW FLIGHT");
+        else center(0,grade>4?"HIGH FLIGHT":"LOW FLIGHT");
+        if (blocked) center(1,"FIND A CLEAR PATH");
+        else if (turn) center(1,"RELEASE TO STOP");
+        else center(1,landing[cell]==2?"A LAND  B UP DOWN":"FLY TO A CLEAR PATH");
+#endif
     } else if (scene==WON) {
         center(0,"YOU MADE IT");
         center(1,active_rule==FERRY ? "CARGO DELIVERED" : (SPACE_THEME?"SHIP ONLINE":"GATE CLEARED"));
         center(3,"START TO PLAY AGAIN");
     } else if (turn) {
-        center(0,turn>0 ? "TURNING RIGHT" : "TURNING LEFT");
+        if (seconds_left) write_at(0,6,turn>0 ? "TURNING RIGHT" : "TURNING LEFT");
+        else center(0,turn>0 ? "TURNING RIGHT" : "TURNING LEFT");
         center(1,"RELEASE TO STOP");
     } else {
-        if (carrying) write_at(0,0,SPACE_THEME?"TO SHIP":"TO GATE");
+        uint8_t start=seconds_left?5:0;
+        if (carrying) write_at(0,start,seconds_left?"CARGO":SPACE_THEME?"TO SHIP":"TO GATE");
         else if (total<ITEM_COUNT) {
             sofar[0]='0'+total;sofar[5]='0'+ITEM_COUNT;
-            write_at(0,0,sofar);
-        } else write_at(0,0,SPACE_THEME?"SHIP":"GATE");
-        if (hint && bridge_hint) write_at(0,9,"BRIDGE GAP");
+            write_at(0,start,sofar);
+        } else write_at(0,start,SPACE_THEME?"SHIP":"GATE");
+        if (hint && bridge_hint) write_at(0,seconds_left?13:9,seconds_left?"BRIDGE":"BRIDGE GAP");
         else if (hint && guide_key) {
             for (i=0;i<4;++i) if (guide_key==buttons[i]) break;
-            write_at(0,10,"GO");write_at(0,13,words[i]);
-        } else write_at(0,8,"SELECT GUIDE");
+            write_at(0,seconds_left?12:10,"GO");write_at(0,seconds_left?15:13,words[i]);
+        } else if (seconds_left) write_at(0,14,"SELECT");
+        else write_at(0,8,"SELECT GUIDE");
         if (bridge_hint && (hint || blocked || !CODE[0])) {
             if (bridge_hint==2) center(1,"B RIGHT TWICE");
             else center(1,bridge_hint==3?"B LEFT FOR BRIDGE":"B RIGHT FOR BRIDGE");
         }
         else if (bridge_hint) center(1,"B AND LEFT OR RIGHT");
         else if (heights[cell]>=4) center(1,"CROSS BEFORE TURN");
+#ifdef TT_CAMERA
+        else if (blocked && flight_hint) center(1,"COLLECT MORE TO FLY");
+#endif
         else if (blocked) center(1,"TRY ANOTHER WAY");
         else if (auto_walk && hold_a) center(1,"RELEASE A");
         else if (auto_walk && hint) center(1,"HOLD A TO FOLLOW");
+#ifdef TT_CAMERA
+
+        else if (SPACE_THEME && (total==ITEM_COUNT || carrying) && total<launch_at) center(1,"RETURN TO SHIP");
+        else if (total>=launch_at) center(1,"B A FLY  START HELP");
+        else if (can_zoom) center(1,"B UP DOWN ZOOM");
+#else
         else if (SPACE_THEME && (total==ITEM_COUNT || carrying)) center(1,"RETURN TO SHIP");
+#endif
         else center(1,"B TURN   START HELP");
+    }
+    if (TIME_LIMIT) {
+        clock_digits();
+        if (scene==SPAWN) write_at(*PAGE(0)?3:2,3,"S  PRESS START");
+        else if (scene==WON && !radio) write_at(2,3,"S LEFT");
+        else if (scene==PLAY && !radio && !dial) write_at(0,3,"S");
     }
     for (i=0;i<rows;++i) {
         VBK_REG=1; set_tiles(0,i,20,1,(uint8_t *)0x9800,attr[i]);
@@ -331,10 +344,30 @@ static void drain(void) {
     while (!(HDMA5_REG & 0x80)) {}
 }
 static void upload(uint8_t angle) {
+#ifdef TT_CAMERA
+    uint8_t page=angle&1;
+    uint8_t bank=VIEW_BANK+angle;
+    if (grade) {
+        if (!(grade&3)) bank+=grade==4?VIEWS:2*VIEWS;
+        else {
+            uint8_t slot=grade-(grade<4?1:2);
+            bank=VIEW_BANK+3*VIEWS+4*slot+angle/QUARTER;
+            page=grade&1;
+        }
+    }
+    display_page=page;
+    uint16_t map=page ? 0x9c80 : 0x9880;
+#else
     uint16_t map=(angle&1) ? 0x9c80 : 0x9880;
+#endif
     uint8_t active=LCDC_REG & 0x80;
+#ifdef TT_CAMERA
+    SWITCH_ROM_MBC5(bank);
+    VBK_REG=page;
+#else
     SWITCH_ROM_MBC5(VIEW_BANK+angle);
     VBK_REG=angle&1;
+#endif
     /* At CGB double speed all 352 blocks fit in two display frames.
      * Each VBlank has 4560 dots. 48/64 blocks use 1536/2048 dots
      * plus startup. Leave time for OAM, reading input and flipping pages.
@@ -356,6 +389,12 @@ static void obj(int16_t x,int16_t y,uint8_t id,uint8_t flags) {
     if (nobj>=10 || x<=-8 || x>=160 || y<=-16 || y>=128) return;
     /* Bounds above make the biased bottom fit in a single byte. */
     if (scene==SPAWN && y<32) return;
+#ifdef TT_CAMERA
+    /* Only the top four rows of the glider shadow contain ink. */
+    if (flags==13 && id==10) {
+        if (y+4>clip_bottom) return;
+    } else
+#endif
     if ((uint8_t)(y+16)>clip_bottom+((flags==1 || id==MARK)?8:0)) return;
     move_sprite(nobj,x+8,y+16);
     set_sprite_tile(nobj,id);
@@ -415,9 +454,21 @@ static void capsule(void) {
 static void actors(void) {
     uint8_t i,pose=step>=3 && step<=7;
     const uint8_t *p;
+    if (clock_dirty) {clock_dirty=0;clock_digits();}
     nobj=0;
     cam_x=scroll(px,80);
     cam_y=scroll(py,72);
+#ifdef TT_CAMERA
+    if (scene==OPENING) {
+        cam_x=shot_x;cam_y=shot_y;
+    } else if (grade==8) {
+        cam_x=48;cam_y=32;
+    } else if (grade>4) {
+        uint8_t mix=grade-4;
+        cam_x=((uint16_t)cam_x*(4-mix)+48*mix+2)>>2;
+        cam_y=((uint16_t)cam_y*(4-mix)+32*mix+2)>>2;
+    }
+#endif
     if (SPACE_THEME && (scene==SPAWN || (scene==WON && radio))) {
         capsule();
         while (nobj<10) {move_sprite(nobj,0,0);++nobj;}
@@ -430,6 +481,14 @@ static void actors(void) {
             obj(133,134,MARK,1);
         }
     }
+#ifdef TT_CAMERA
+    if (airborne) {
+        int16_t x=(int16_t)px-cam_x;
+        int16_t y=(int16_t)py-cam_y;
+        pair(x,y-8-((tick>>3)&1),6,13|flipped);
+        obj(x-4,y-3,10,13);
+    } else if (scene!=OPENING || reel+48>=film_length)
+#endif
     if (scene!=SPAWN) {
         pair((int16_t)px-cam_x,(int16_t)py-cam_y-pose,ACTORS[cell]+(pose?STRIDE:STAND),flipped);
         if (carrying)
@@ -462,7 +521,11 @@ static void present(void) {
     }
     SCX_REG=cam_x; SCY_REG=cam_y+32;
     WY_REG=HUD_TOP;
+#ifdef TT_CAMERA
+    LCDC_REG=NORMAL | (display_page ? LCDCF_BG9C00:0);
+#else
     LCDC_REG=NORMAL | ((bearing&1) ? LCDCF_BG9C00:0);
+#endif
 }
 static void route(void) {
     next_goal=0;
@@ -481,14 +544,27 @@ static void restart(void) {
     DISPLAY_OFF;
     uint8_t k;
     gates=radio=dial=0;
+    seconds_left=TIME_LIMIT;frames_left=60;
     for (k=0;k<225;k++) if (heights[k]>=4 && heights[k]<8) gates=1;
     active_rule=RULE; auto_walk=AUTO_WALK;
     scene=SPAWN;
     collected=total=step=busy=bearing=turn=hold_a=blocked=flipped=pending=tick=carrying=0;
     hint=(AUTO_WALK && RULE==SEQUENCE);
     cell=START_CELL;
+#ifdef TT_CAMERA
+    film_angle=flight_hint=grade=airborne=target_grade=0;
+    reel=0;
+#endif
+#ifdef TT_CAMERA
+    prepare_film(HERO,ITEM,SPACE_THEME);
+    /* Share the first projection with the cover. This avoids a white
+     * LCD frame and leaves both tile pages intact on Start. */
+    if (film_length) {read_shot(0);grade=shot_lens;}
+#endif
     upload(0);
+#ifndef TT_CAMERA
     tiles();
+#endif
     cover();
     set_bkg_palette(0,8,INKS);
     route();hud();anchor();actors();
@@ -541,13 +617,28 @@ static void arrive(void) {
     }
     route();
 }
+#ifdef TT_CAMERA
+#include "fly.h"
+#endif
 static void walk(uint8_t key) {
     uint8_t i,to,face;
     for (i=0;i<4;i++) if (buttons[i]&key) break;
     if (i>=4) return;
+#ifdef TT_CAMERA
+    flight_hint=0;
+#endif
     if (i==0 || i==2) flipped=i==2?S_FLIPX:0;
     face=(i-bearing/QUARTER)&3;
     to=cell+delta[face];
+#ifdef TT_CAMERA
+    if (airborne) {
+        if (to>=225 || (face==0 && cell%15==14) || (face==2 && cell%15==0)) return;
+        blocked=0;
+        from_x=px; from_y=py;
+        cell=to;step=STEP_TIME;
+        return;
+    }
+#endif
     if (to>=225 || (face==0 && cell%15==14) || (face==2 && cell%15==0) ||
         heights[to]==255 || (heights[to]>=4?0:heights[to])>(heights[cell]>=4?0:heights[cell])+1 ||
         (heights[cell]>=4?0:heights[cell])>(heights[to]>=4?0:heights[to])+1 || locked(to)) {
@@ -579,37 +670,101 @@ static void orbit(void) {
     vsync();
     bearing=next;
     present();
+#ifdef TT_CAMERA
+    if (!turn && airborne) dirty=1;
+    else
+#endif
     if (!turn) route();
     busy=0;
 }
+/* sys_time advances once per VBlank, even inside multi-frame camera transfers.
+ * Subtract modulo 256 so crossing an 8-bit boundary costs nothing extra. */
+static void countdown(void) {
+    uint8_t now=(uint8_t)sys_time;
+    uint8_t elapsed=now-last_frame;
+    last_frame=now;
+    if (scene!=PLAY || radio || dial) return;
+    if (elapsed>=frames_left) {
+        frames_left+=60;
+        if (!--seconds_left) {
+            dirty=1;
+            scene=TIMEOUT;
+            turn=step=busy=0;
+#ifdef TT_CAMERA
+            target_grade=grade;
+#endif
+            tone(980,0xc6);
+        } else {
+            /* Defer the division and OAM writes until after terrain DMA.
+             * Doing that work before upload misses the VBlank deadline. */
+            clock_dirty=1;
+            if (seconds_left<=5) tone(1600,0x62);
+        }
+    }
+    frames_left-=elapsed;
+}
+
 void main(void) {
     uint8_t keys,press;
     cpu_fast();
     NR52_REG=0x80;
     NR50_REG=0x66;
-    NR51_REG=SPACE_THEME?0x33:0x11;
+    NR51_REG=0xff;
     restart();
+    start_music();
     prev=joypad();
     while(1) {
         keys=joypad();
         press=keys&~prev;
         prev=keys;
         ++tick;
-        if (SPACE_THEME) music();
+        if (TIME_LIMIT) countdown();
+        music();
         if (hold_a && !(keys&J_A)) {
             hold_a=0;
             dirty=1;
         }
         if (scene==SPAWN) {
             if (press&(J_START|J_A)) {
-                if (SPACE_THEME) NR22_REG=0;
+#ifdef TT_CAMERA
+                if (film_length) {
+                    scene=OPENING; tick=0;
+                    if (TIME_LIMIT) clock_digits();
+                    next_shot();
+                    hud();
+                    continue;
+                }
+#endif
                 scene=PLAY; tick=0; hold_a=prev&J_A;
                 tone(1798,0x92);route();
                 /* The cover still uses the old window until VBlank.
                  * Present the new camera first, then write the two HUD
                  * rows before the LCD reaches the bottom of the frame. */
+                if (TIME_LIMIT) clock_digits();
                 actors();vsync();present();hud();continue;
             }
+#ifdef TT_CAMERA
+        } else if (scene==OPENING) {
+            if (reel>=film_length || (press&(J_A|J_B|J_START))) {
+                /* Skip from an even page via an odd projection. Never
+                 * replace the terrain the LCD is still reading. */
+                film_angle=0;
+                if (grade && !display_page) {
+                    --grade;upload(0);anchor();actors();vsync();present();
+                }
+                if (grade) {grade=0;upload(0);anchor();}
+                scene=PLAY;tick=0;hold_a=prev&J_A;route();
+                if (TIME_LIMIT) clock_digits();
+                actors();vsync();present();hud();
+            } else next_shot();
+            continue;
+        } else if (target_grade!=grade) {
+            if (press&J_START) pending=J_START;
+            lens_step();
+            continue;
+#endif
+        } else if (scene==TIMEOUT) {
+            if (press&J_START) {restart();continue;}
         } else if (scene==WON) {
             if (tick==255) tick=254;
             if (tick==12) tone(1849,0xb3);
@@ -629,19 +784,37 @@ void main(void) {
         } else if (scene==HELP) {
             if (press&(J_START|J_B)) {scene=PLAY;dirty=1;}
         } else {
-            if (blocked && !--blocked) route();
+            if (blocked && !--blocked) {
+#ifdef TT_CAMERA
+                if (airborne) dirty=1;
+                else
+#endif
+                route();
+            }
             pending|=press&J_START;
             if (press&J_SELECT) {hint^=1;dirty=1;}
             if (!step && !turn) {
                 if (pending) {
                     pending=0; scene=HELP;dirty=1;
+#ifdef TT_CAMERA
+                } else if (!dial && camera_buttons(keys,press)) {
+                    /* Keep tap combinations from falling through into auto walk. */
+#endif
                 } else if ((keys&J_B) && (keys&(J_LEFT|J_RIGHT))) {
-                    if (heights[cell]<4) turn=(keys&J_RIGHT)?1:-1;
+#ifdef TT_CAMERA
+                    if (airborne || heights[cell]<4) turn=
+#else
+                    if (heights[cell]<4) turn=
+#endif
+                        (keys&J_RIGHT)?1:-1;
                     blocked=0;dirty=1;
                 }
                 else if (dial) {
                     if (press&J_A) lock_heading();
                 }
+#ifdef TT_CAMERA
+                else if (airborne) {if (!(keys&J_B))walk(keys&15);}
+#endif
                 else if (auto_walk && (keys&J_A) && !hold_a) walk(guide_key);
                 else if (!(keys&J_B)) walk(keys&15);
             }
@@ -649,7 +822,13 @@ void main(void) {
                 const uint8_t *p=point(cell);
                 --step;
                 px=between(from_x,p[0]);py=between(from_y,p[1]);
-                if (!step) arrive();
+                if (!step) {
+#ifdef TT_CAMERA
+                    if (airborne) dirty=1;
+                    else
+#endif
+                    arrive();
+                }
             }
         }
         if (dirty) hud();

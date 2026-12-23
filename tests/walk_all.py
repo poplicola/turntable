@@ -46,6 +46,9 @@ def walk_all(folder):
             r.act(180)
             r.act(5, "start")
             r.act(26)
+            if r.m[0xC500] == 4:
+                r.act(4, "a")
+                r.act(26)
 
             def face(target, r=r):
                 for _ in range(2):

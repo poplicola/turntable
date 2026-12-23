@@ -69,6 +69,8 @@ p{color:var(--quiet);font-size:14px;margin:7px 0}
 .stack{display:grid;gap:9px}
 #mission{font-size:14px;font-weight:600;line-height:1.35}
 #tally{color:var(--green)}
+#raceTime{margin:8px 0;font-size:13px;color:var(--green)}
+#raceTime.urgent{color:#b4250c}
 #stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:9px}
 #stats strong{display:block;font:600 19px/1.2 var(--mono);letter-spacing:-.07em}
 #stats span{font-size:12px;color:var(--quiet)}
@@ -180,11 +182,89 @@ input[type=color]{border:0;background:transparent;height:30px;width:36px;padding
 #radioPanel .row{margin-top:9px;flex-wrap:wrap;gap:5px}
 #radioPanel button{padding:6px 10px;color:var(--ink);flex:1;white-space:nowrap;font-size:13px}
 #radioPanel #ack{background:#ffbf40;border-color:#ffbf40}
+
+/* Camera transport. The preview and editor use the same three lens names. */
+#filmStrip{margin-top:13px;padding-top:12px;border-top:1px solid #495959}
+#filmKeys{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#filmKeys button{padding:7px 10px;font-size:13px;border:1px solid #50615f;gap:5px;color:var(--cream)}
+#filmKeys button:hover:not(:disabled){border-color:#a2cabe}
+#filmKeys button[aria-pressed=true]{background:#d5f9dc;color:#192325;border-color:#d5f9dc}
+#filmKeys button:focus-visible{outline-color:#e3cf5f}
+#filmKeys button svg{height:15px;width:15px}
+#lensKeys{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+#filmKeys #opening{background:#405251}
+#filmKeys #opening.start{background:#ffbf40;color:#152324;font-weight:720;border-color:#ffbf40}
+#filmKeys #opening.start:hover{background:#ffd071}
+#filmKeys #opening:focus-visible{outline-color:white}
+#filmKeys #opening[aria-pressed=true]{background:#ffcf78;color:#192325;border-color:#ffcf78}
+#filmKeys #flight{margin-left:auto}
+#filmKeys #flight:disabled{opacity:.7}
+#cameraState{font-size:13px;line-height:1.4;color:#d2dfdc;margin-top:9px}
+#cameraState:empty{display:none}
+#stageProgress{position:absolute;bottom:0;left:0;height:4px;background:#ffbf40;pointer-events:none}
+#filmSetup{margin:8px 0 0;padding:0;font-size:13px;font-weight:650;text-decoration:underline;text-underline-offset:3px;color:var(--green);border:0;background:none}
+#cinemaEditor{border:1px solid var(--edge);border-radius:9px;padding:10px 12px;background:#eeeee4}
+#cinemaEditor summary{font-size:14px;font-weight:690}
+#cinemaEditor[open] summary{margin-bottom:8px}
+#cinemaSummary{display:block;margin:3px 0 0;color:var(--green);font:600 11px/1.4 var(--mono);letter-spacing:.03em}
+#cinemaEditor p{font-size:13px;line-height:1.4}
+#cinemaEditor label{display:block;color:var(--ink);font-weight:600;min-width:0}
+#cinemaEditor label.check{display:flex;align-items:center;font-size:14px;gap:7px;margin:10px 0}
+#cinemaEditor input[type=checkbox]{accent-color:var(--green);width:16px;height:16px;margin:0}
+#cinemaEditor button{line-height:1.2;font-size:13px;padding:8px}
+#cinemaEditor input[type=number],#cinemaEditor select{display:block;margin-top:4px;font:14px/1.25 var(--mono);background:var(--cream);border:1px solid var(--edge);width:100%;min-height:35px;min-width:0;padding:6px}
+#cinemaEditor select{font-family:inherit}
+#cinemaEditor input:invalid{border-color:#b93513}
+#cinemaEditor #cameraProblem{color:#a83410;font-weight:620}
+#cameraProblem:empty{display:none}
+#cinemaEditor button:disabled{cursor:default}
+#shotControls{border:0;margin:0;padding:0;min-width:0}
+#cinemaEditor .bar{gap:6px;flex-wrap:wrap;margin:10px 0 8px}
+#shotControls .bar{margin:8px 0}
+#cinemaEditor .bar strong{font-size:14px}
+#shotTools{display:flex;gap:6px;flex-wrap:wrap}
+#shotTools button{flex:1}
+#shotTools #target{flex:1.6}
+#arrange{gap:5px}
+#arrange button{padding:7px 9px}
+#arrange button svg{width:15px;height:15px}
+#timeline{display:grid;grid-template-columns:repeat(auto-fit,minmax(54px,1fr));gap:4px}
+#timeline button{display:block;padding:6px 3px;font-size:12px}
+#timeline small{display:block;font:500 11px/1.5 var(--mono)}
+#shotFields{display:grid;grid-template-columns:1.5fr 1.2fr 1fr 1fr;gap:6px;margin-top:10px}
+#shotFields label{font-size:12px}
+#shotFields input{appearance:textfield}
+#cameraPlan{border-top:1px solid var(--edge);margin-top:12px}
+#openPreview{width:100%;margin-top:4px}
+#pickShot{display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:7px;background:#ffcf78;color:#192325;padding:7px 10px;margin-top:10px;font-weight:630;font-size:14px}
+#pickShot button{background:#192325;padding:6px 10px;color:white}
+#grid.picking{cursor:crosshair;outline:3px solid #ffcf78}
+@media(max-width:570px){
+ #filmKeys{gap:5px}#filmKeys button{padding:8px;font-size:12px;min-height:36px}
+ #lensKeys{order:2;width:100%}#lensKeys button{flex:1}
+ #cameraState{font-size:12px}
+ #shotFields input,#cinemaEditor select,#cinemaEditor input[type=number]{font-size:16px}
+ #cinemaEditor{padding:10px}
+}
+@media(max-width:370px){#shotFields{grid-template-columns:1fr 1fr}#filmKeys #flight{margin-left:0;flex:1}}
+#reel{background:var(--ink);color:var(--cream);width:min(440px,94vw);border:none;border-radius:14px;padding:16px}
+#reel::backdrop{background:#111d22b8}
+#reel .tag{color:#a6e5c4}
+#reel canvas{width:100%;aspect-ratio:10/9;background:#080b14;border-radius:6px;margin:14px 0}
+#reel button{background:#405251;color:white;border:1px solid #5b7370;font-size:13px}
+#reelPlay{min-width:76px}
+#reelDial{flex:1}
+#reelNotice{font:500 13px/1.45 var(--mono);margin-top:9px;overflow-wrap:anywhere}
+@media(max-height:540px) and (min-width:570px){
+ #reel[open]{width:min(660px,94vw);display:grid;grid-template-columns:minmax(0,1fr) 1fr;gap:8px 18px;align-items:center}
+ #reel canvas{grid-column:1;grid-row:1/4;max-height:80vh;object-fit:contain;margin:0}
+ #reel .row,#reel .bar,#reelNotice{grid-column:2}
+}
 </style>
 </head>
 <body>
 <header>
-<div class="brand"><svg viewBox="0 0 48 40" aria-hidden="true"><circle cx="19" cy="20" r="19"/><circle cx="19" cy="20" r="10" fill="#ea5228"/><circle cx="19" cy="20" r="3" fill="#f6f4ea"/><path d="M45 5v18L30 34" fill="none" stroke="#f6f4ea" stroke-width="9"/><path d="M45 5v18L30 34" fill="none" stroke="#192325" stroke-width="5"/><path d="M34 23l6 8-10 8-6-8z" fill="#ea5228"/></svg>Turntable <span class="version">V1.3</span></div>
+<div class="brand"><svg viewBox="0 0 48 40" aria-hidden="true"><circle cx="19" cy="20" r="19"/><circle cx="19" cy="20" r="10" fill="#ea5228"/><circle cx="19" cy="20" r="3" fill="#f6f4ea"/><path d="M45 5v18L30 34" fill="none" stroke="#f6f4ea" stroke-width="9"/><path d="M45 5v18L30 34" fill="none" stroke="#192325" stroke-width="5"/><path d="M34 23l6 8-10 8-6-8z" fill="#ea5228"/></svg>Turntable <span class="version">V1.4</span></div>
 <nav aria-label="Workspace">
 <button id="camera" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>Camera</button>
 <button id="editor" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21H3zM13 6l5 5"/></svg><span id="editLabel">Map editor</span></button>
@@ -197,26 +277,38 @@ input[type=color]{border:0;background:transparent;height:30px;width:36px;padding
 <span class="tag"><span class="dot"></span>Packed view</span>
 <div class="modes"><button id="full" aria-pressed="true">Terrain</button><button id="lcd" aria-pressed="false">160 × 144</button></div>
 </div>
-<div class="stage"><canvas id="view" width="256" height="224" aria-label="Rotating terrain. Drag sideways to turn."></canvas><span id="loading">Loading views…</span></div>
+<div class="stage"><canvas id="view" width="256" height="224" aria-label="Rotating terrain. Drag sideways to turn."></canvas><span id="loading">Loading views…</span><span id="stageProgress" hidden></span></div>
 <div class="transport">
-<button id="play" aria-label="Play rotation"><svg viewBox="0 0 24 24"><path id="symbol" d="M6 4v16l14-8z" fill="currentColor"/></svg></button>
+<button id="play" aria-label="Play rotation" title="Spin the island"><svg viewBox="0 0 24 24"><path id="symbol" d="M20 5v5h-5m5 0a8 8 0 1 0-1 7"/></svg></button>
 <button id="prev" aria-label="Previous angle"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
 <input id="dial" type="range" min="0" value="0" aria-label="View angle">
 <button id="next" aria-label="Next angle"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
 <output id="angle">0°</output>
 </div>
+<div id="filmStrip" hidden>
+<div id="filmKeys">
+<button id="opening" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 5h13v14H2zM15 10l7-4v12l-7-4z"/></svg><span id="openingLabel">Play opening</span></button>
+<div id="lensKeys" role="group" aria-label="Camera distance">
+<button id="ground" aria-pressed="true">Ground</button><button id="survey" aria-pressed="false">Survey</button><button id="sky" aria-pressed="false">Sky</button>
+</div>
+<button id="flight"><svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8-9-3zM12 8v10M8 21l4-3 4 3"/></svg><span id="flightLabel">Take off</span></button>
+</div>
+<div id="cameraState" role="status"></div>
+</div>
 </div>
 <div class="keys">
-<span><kbd>← ↑ ↓ →</kbd> Walk</span><span><kbd>Q</kbd> <kbd>E</kbd> Turn</span><span><kbd>Space</kbd> Spin</span><span><kbd>R</kbd> Reset walk</span>
+<span><kbd>← ↑ ↓ →</kbd> <span id="moveVerb">Walk</span></span><span><kbd>Q</kbd> <kbd>E</kbd> Turn</span><span><kbd>Space</kbd> Spin</span><span><kbd>R</kbd> Reset walk</span>
 </div>
 </div>
 <div class="side">
 <div class="tag kicker" id="subtitle"></div><h1 id="title"></h1>
-<p>Drag the scene to turn. Switch to 160 × 144 to see a screen-sized crop around the player.</p>
+<p id="viewHelp">Drag the scene to turn. Switch to 160 × 144 to see a screen-sized crop around the player.</p>
+<button id="filmSetup">Edit camera moves</button>
 <div id="stale" role="status" hidden>Showing the last build. Open Map editor and build your changes to download the new ROM.</div>
 <div id="rombar" class="row" hidden><button id="rom"><svg viewBox="0 0 24 24"><path d="M12 3v13m-6-6 6 6 6-6M3 16v5h18v-5"/></svg>Download ROM <span id="size"></span></button></div>
 <div class="segment">
-<div class="bar"><h3>Walk the route</h3><output id="tally"></output></div>
+<div class="bar"><h3 id="walkLabel">Walk the route</h3><output id="tally"></output></div>
+<div id="raceTime" class="tag" hidden></div>
 <div id="radioPanel" hidden>
 <div role="status"><div class="tag" id="radioLabel"></div><div id="radioCopy"></div></div>
 <div class="row" id="radioKeys">
@@ -228,14 +320,14 @@ input[type=color]{border:0;background:transparent;height:30px;width:36px;padding
 <canvas id="mini" width="240" height="240" aria-label="North-up map. Choose a walkable destination."></canvas>
 <div class="stack"><div id="mission" role="status"></div><button class="primary" id="tour">Auto walk</button><button id="reset">Reset walk</button></div>
 </div>
-<p>Tap the map to walk. Walks snap to quarter turns. Markers show the route over compiled terrain.</p>
+<p id="mapHelp">Tap the map to walk. Walks snap to quarter turns. Markers show the route over compiled terrain.</p>
 </div>
 <div class="segment">
 <div class="bar"><h3>Tile use</h3><span class="tag">By view</span></div>
 <div id="bars"></div>
 <div id="stats" title="Mean absolute difference per RGB channel from the source art, on a 0 to 255 scale."><div><strong id="count"></strong><span>View</span></div><div><strong id="tiles"></strong><span>Tile patterns</span></div><div><strong id="error"></strong><span>Mean RGB error</span></div></div>
 </div>
-<details id="how"><summary>Play on Game Boy Color</summary><p>Open the .gbc file in a color emulator or load it on your compatible cartridge. Press Start, move with the D-pad and hold B + Left or Right to turn. <span id="followHelp">Hold A to follow the route. Release it at each stop and hold again to continue. </span>Select toggles directions. Start opens help.</p></details>
+<details id="how"><summary>Play on Game Boy Color</summary><p>Open the .gbc file in a color emulator or load it on your compatible cartridge. Press Start, move with the D-pad and hold B + Left or Right to turn. <span id="followHelp">Hold A to follow the route. Release it at each stop and hold again to continue. </span>Select toggles directions. Start opens help. <span id="cartCamera"></span></p></details>
 <div class="row" id="viewTools">
 <button id="origin"><svg viewBox="0 0 24 24"><path d="M12 3v13m-6-6 6 6 6-6M3 16v5h18v-5"/></svg>Source JSON</button>
 <button id="snapshot"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>Save view</button>
@@ -250,6 +342,7 @@ input[type=color]{border:0;background:transparent;height:30px;width:36px;padding
 <button id="redo" aria-label="Redo"><svg viewBox="0 0 24 24"><path d="M15 4l6 6-6 6M20 10H10a7 7 0 0 0-7 7v2"/></svg></button>
 <div class="modes"><button id="terrain" aria-pressed="true">Terrain</button><button id="levels" aria-pressed="false">Height</button></div></div>
 </div>
+<div id="pickShot" hidden><span id="pickLabel">Tap the map to aim.</span><button id="cancelPick">Cancel</button></div>
 <canvas id="grid" width="240" height="240" tabindex="0" aria-label="Map painter. Move with arrow keys and press Space to paint."></canvas>
 <label id="lockpanel" hidden>Bridge visible at<select id="lockangle"><option value="">All angles</option><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select></label>
 <div class="bar"><output id="cell"></output><output id="altitude"></output></div>
@@ -280,9 +373,43 @@ input[type=color]{border:0;background:transparent;height:30px;width:36px;padding
 <label>Angles<select id="views"><option>16</option><option>32</option><option>64</option></select></label>
 <label>Goal<select id="rule"><option value="gather">Gather all</option><option value="sequence">In order</option><option value="ferry">Ferry</option></select></label>
 <label>Hold A to follow<select id="auto_walk"><option value="true">Enabled</option><option value="false">Disabled</option></select></label>
+<label>Time limit (seconds)<input id="seconds" type="number" inputmode="numeric" min="1" max="255" placeholder="Untimed"></label>
 <label>Hero<select id="hero"><option value="astronaut">Astronaut</option><option value="scout">Scout</option><option value="mage">Mage</option><option value="bot">Bot</option></select></label>
 <label>Collectible<select id="item"><option value="gem">Gem</option><option value="star">Star</option><option value="key">Key</option></select></label>
 </div>
+<details id="cinemaEditor">
+<summary>Camera moves <span id="cinemaSummary">Opening · zoom · flight</span></summary>
+<p>Use three distances, from ground level to a view of the entire island. Camera moves use perspective.</p>
+<label class="check"><input type="checkbox" id="enableCamera">Enable camera moves</label>
+<div id="cameraOptions" hidden>
+<label class="check"><input type="checkbox" id="zoom">Let players zoom while walking</label>
+<label for="unlocks">Unlock flight</label>
+<select id="unlocks" aria-describedby="flightNote"></select>
+<p id="flightNote">Players can fly over water and land on open paths.</p>
+<div id="cameraPlan">
+<div class="bar"><strong>Opening shots</strong><button id="preset">Use island fly-in</button></div>
+<label class="check"><input type="checkbox" id="orbit">Orbit the island in the first shot</label>
+<p id="shotInfo">Add up to eight shots. The camera returns to the player at the end.</p>
+<div id="timeline" role="group" aria-label="Opening shots"></div>
+<fieldset id="shotControls" aria-labelledby="shotTitle" hidden>
+<div class="bar"><strong id="shotTitle">Shot 1</strong><div class="row" id="arrange">
+<button id="earlier" title="Move earlier" aria-label="Move earlier"><svg viewBox="0 0 24 24"><path d="M14 5l-7 7 7 7"/></svg></button>
+<button id="later" title="Move later" aria-label="Move later"><svg viewBox="0 0 24 24"><path d="M10 5l7 7-7 7"/></svg></button>
+<button id="removeShot">Remove</button></div></div>
+<div id="shotFields">
+<label>Lens<select id="shotLens"><option value="0">Ground</option><option value="1">Survey</option><option value="2">Sky</option></select></label>
+<label>Frames<input type="number" id="shotFrames" min="12" max="240" step="1" inputmode="numeric"></label>
+<label>Map X<input type="number" id="shotX" min="0" max="14" step="1" inputmode="numeric"></label>
+<label>Map Z<input type="number" id="shotZ" min="0" max="14" step="1" inputmode="numeric"></label>
+</div>
+<p id="shotHint"></p>
+</fieldset>
+<div id="shotTools"><button id="target">Aim on map</button><button id="addShot">+ Shot</button></div>
+<p id="duration"></p><p id="cameraProblem" role="status"></p>
+<button class="primary" id="openPreview" hidden>Preview opening</button>
+</div>
+</div>
+</details>
 <details id="storyEditor"><summary>Story &amp; radio</summary>
 <p>Optional. Each pair of lines makes one screen. Use up to 20 characters per line with A–Z, spaces and digits 1–5.</p>
 <label>Opening · 1 screen<textarea id="storyIntro" rows="2" spellcheck="false" wrap="off" placeholder="YOUR FIRST LINE&#10;YOUR SECOND LINE"></textarea></label>
@@ -307,10 +434,16 @@ input[type=color]{border:0;background:transparent;height:30px;width:36px;padding
 <div id="cliOnly"><p>From the folder with your downloaded map, run</p><code id="build">turntable build world.json -o my-game</code></div></div>
 </div>
 </main>
+<dialog id="reel" aria-labelledby="reelTitle">
+<div class="bar"><span class="tag" id="reelTitle">Opening preview</span><button id="reelDone">Done</button></div>
+<canvas width="160" height="144" id="reelScreen" aria-label="Handheld preview of the opening camera moves"></canvas>
+<div class="row"><button id="reelPlay">Pause</button><input id="reelDial" type="range" aria-label="Preview frame" min="0" value="0"><output id="reelTime"></output></div>
+<div id="reelNotice" role="status"></div>
+</dialog>
 <footer><span>Turntable / Game Boy Color</span><span>Offline inspector · Camera shows a simulation. Play the ROM for exact gameplay.</span></footer>
 <script>
 @@MODULES@@
-let {world,views,kit}=@@WORLD@@
+let {world,views,kit,film}=@@WORLD@@
 // Pixel symbols from runtime/pixels.h. The inspector uses the neutral animation pose.
 const sprites={"astronaut":[".....oooooo.....", "....o++++++oo...", "...o++oooooo+o..", "...o+oxx+xxxo+o.", "..oo+ox+xxooo+o.", "..ox+oxxooooo+o.", "..oo+ooooooo+o..", ".oo.o+++++++o...", ".o+oooxxxxooo...", ".oxoo++o+++o+o..", ".oxoo+oo+xxo+o..", ".oxoxxo++++oxo..", "..ooooooooooo...", "....o++o.o++o...", "...o+++o.o+++o..", "...ooooo.ooooo.."],"lander":[".......oo.......", "......o++o......", ".....o++++o.....", ".....oxxxxo.....", "....o++++++o....", "....o+oooo+o....", "....o+ox+o+o....", "....o+oxxo+o....", "....o+oooo+o....", "...oo++++++oo...", "..oxo+xxxx+oxo..", "..oxo++++++oxo..", ".oxoooxxxxoooxo.", ".oo..o++++o..oo.", ".o...oooooo...o.", "ooo..........ooo"],"scout":["......ooooo.....","....ooxxxxxoo...","...oxx++++xxxo..","...oxxxxoo+ooo..","..oxxxxo++++++o.","..oxxxo+o+++o+o.","...oxxo+o+++o+o.","..ooooo++++++o..",".oxxxoxoooooo...",".oxxoxxxxxx+xo..",".oxxo++ox++oxo..","..oo+xx+oxxxo...","...oo++o++++o...","....oooooxooo...","....oxxooo+xo...","....oooo.oooo..."],"mage":["........oo......",".......oxxo.....","......oxoxo.....",".....oxxx+xo....","....oxxxxxxxo...","...oo++x++++oo..","..oxxxxxxxxxxxo.","..ooooo+oo+ooo..","....oxo+oo+xo...","...ooxoooooxoo..","...o+oxxx++o+o..","...ooox+x+xxoo..","...oxxxxxxxxo...","..oxxx++++xxxo..","..ooooooxooooo..","....oooo.oooo..."],"bot":[".......oo.......","......o++o......",".......oo.......","...oooooooooo...","..oxxx++++xxxo..","..oxoooooooooo..",".oxxo+oooo+ooxo.",".oxxo+oooo+ooxo.","..oxoooooooooo..","..ooxxxxxxxxo...",".oxxooox+xooxo..",".o++oxxoooxo+o..","..oooxx++xxoo...","....oooooxoo....","...oxxxoo+xxo...","...oooo..oooo..."],"gem":["...oo...","..o++o..",".o++xxo.","o++xxxxo","oxxxx+xo",".oxx+xo.","..oxxo..","...oo..."],"star":["...oo...","...o+o..","..o++o..","oo++++oo",".o++xxo.","..oxxo..",".oxxxxo.",".oo..oo."],"key":["....ooo.","...o++xo","...o+o+o","..o+x+xo",".o+xooo.","o+xxo...","oxoxo...",".oo.o..."],"portal":[".....oooooo.....","...ooxx++xxoo...","..oxxoo++ooxxo..",".ox+o..oo..o+xo.",".o+o........o+o.",".oxo........oxo.",".ooo........ooo.",".o+o........o+o.",".oxo........oxo.",".oxo........oxo.",".ooo........ooo.",".o+o........o+o.",".oxo........oxo.","o+++oooooooo+++o","oxxxxxxxxxxxxxxo","oooooooooooooooo"]}
 const el = id => document.getElementById(id)
@@ -323,7 +456,7 @@ const cellAt = (e,size) => {
   return x<0 || z<0 || x>=size || z>=size ? -1 : z*size+x
 }
 const text = (id,s) => {el(id).textContent=s}
-const fromJson = w => ({story:{},frequency:'',bridges:[],rule:"gather",auto_walk:true,...w, map:[...w.map.join('')], heights:[...w.heights.join('')]})
+const fromJson = w => ({story:{},frequency:'',bridges:[],rule:"gather",auto_walk:true,...JSON.parse(JSON.stringify(w)), map:[...w.map.join('')], heights:[...w.heights.join('')]})
 const cells = w => w.map.flatMap((t,i)=>t==='*'?[i]:[])
 const walkable = t => t && '.=+@*>'.includes(t)
 const shifts = [1,15,-1,-15]
@@ -349,15 +482,25 @@ function path(prev,end){
   return steps
 }
 function pixel(ctx,x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
-function sprite(ctx,name,x,y,active=true,base=0){
-  const accent={scout:'#ef4939',mage:'#6848c8',bot:'#299ec0',astronaut:'#ffa62a',lander:active?'#60dcf8':'#867899',portal:active?'#60dcf8':'#867899'}
-  const colors={o:'#181830','+':'#fff8ce',x:accent[name]||'#ffb400'}
-  const rows=sprites[name], n=rows.length, tier=(base/14)%3, size=n-tier*n/8
-  const clip=[0,4,6][Math.floor(base/42)], trim=n===8?Math.max(0,clip-4):clip
-  const at=i=>Math.floor((i+.5)*n/size)
-  for(let j=0;j<size-trim;j++)for(let i=0;i<size;i++){
-    const c=rows[at(j)][at(i)]
-    if(c!=='.')pixel(ctx,x+i+Math.floor((n-size)/2),y+j+n-size,1,1,colors[c])
+// The cartridge samples individual source pixels at three distances.
+// Match the exact crop and foot alignment in runtime/tiles.h.
+const samples={
+  8:[null,[[0,1,2,4,5,6,7,-1],[-1,0,1,2,4,5,6,7]],
+    [[-1,0,2,3,4,6,7,-1],[-1,-1,0,2,3,4,6,7]]],
+  16:[null,[[-1,0,1,2,4,5,6,7,8,9,10,12,13,14,15,-1],[-1,-1,0,1,2,4,5,6,7,8,9,10,12,13,14,15]],
+    [[-1,-1,0,2,3,4,6,7,8,10,11,12,14,15,-1,-1],[-1,-1,-1,-1,0,2,3,4,6,7,8,10,11,12,14,15]]]
+}
+function sprite(ctx,name,x,y,active=true,base=0,w=game){
+  const accent={scout:'#f04838',mage:'#6808c8',bot:'#2898c0',astronaut:'#f8a020'}
+  const colors=name===w.hero?{o:'#181830','+':'#f8f8c8',x:accent[name]}:
+    name===w.item?{o:'#281828','+':'#f8f8d0',x:'#f8b000'}:
+    active?{o:'#181830','+':'#f8f8b0',x:'#60d8f8'}:{o:'#181030','+':'#c8b8c8',x:'#807898'}
+  const rows=(name===w.hero?w.art?.hero:name===w.item?w.art?.item:null)||sprites[name]
+  const n=rows.length,scale=samples[n][(base/14)%3]
+  const clip=[0,4,6][Math.floor(base/42)],trim=n===8?Math.max(0,clip-4):clip
+  for(let j=0;j<n-trim;j++)for(let i=0;i<n;i++){
+    const c=rows[scale?scale[1][j]:j]?.[scale?scale[0][i]:i]
+    if(c&&c!=='.')pixel(ctx,x+i,y+j,1,1,colors[c])
   }
 }
 const colorNames=['grass','water','path','roof','tree','rock']
@@ -413,12 +556,12 @@ function square(ctx,w,t,x,y){
     rect(d,7,16-2*d,8,ink);rect(d+1,7,14-2*d,6,light);rect(7,9,3,5,ink)
     if(tower){rect(3,2,10,5,ink);rect(4,3,8,3,c.rock||f);rect(6,2,4,2,c.grass||g)}
     else for(let j=0;j<6;j++){rect(5-j,2+j,6+2*j,2,ink);rect(6-j,2+j,4+2*j,1,c.roof||r)}
-  } else if(t==='@')sprite(ctx,w.hero,x,y)
+  } else if(t==='@')sprite(ctx,w.hero,x,y,true,0,w)
   else if(t==='>')sprite(ctx,orbit?'lander':'portal',x,y)
-  else if(t==='*')sprite(ctx,w.item,x+4,y+4)
+  else if(t==='*')sprite(ctx,w.item,x+4,y+4,true,0,w)
   else {rect(3,5,3,1,'#30331926');rect(11,11,2,1,'#30331926')}
 }
-let game=fromJson(world), total=views.length, quarter=total/4
+let game=fromJson(world), total=world.views, quarter=total/4
 el('followHelp').hidden=!game.auto_walk
 let items=cells(game), start=game.map.indexOf('@'), exit=game.map.indexOf('>')
 let position=start, angle=0, lcd=false, spinner=0, walker=0, drag=null, ready=false
@@ -428,12 +571,33 @@ function active(i){
   return !taken.has(i) && cargo===null && (game.rule!=='sequence'||i===items[taken.size])
 }
 const compass='NESW'
-let introShown=!!game.story.intro,signalPage=null,endingIndex=0,tuned=0,delayWalk=0
-const atGate=()=>taken.size===items.length && position===exit
+let introShown=false,signalPage=null,endingIndex=0,tuned=0,delayWalk=0
+const atGate=()=>!airborne&&taken.size===items.length && position===exit
 const tuning=()=>atGate()&&tuned<game.frequency.length
 const ending=()=>atGate()&&!tuning()?game.story.ending?.[endingIndex]:null
 const complete=()=>atGate()&&!tuning()&&endingIndex+1>=(game.story.ending?.length||0)
+// Pause while reading text or editing. Only the ROM uses hardware frame timing.
+let raceLeft=null,raceTick=null,raceTimer=0
+const expired=()=>raceLeft===0
+const raceSeconds=()=>Math.ceil(raceLeft/1000)
+function syncClock(){
+  if(raceLeft===null)return
+  const now=performance.now(),before=raceSeconds()
+  if(raceTick!==null)raceLeft=Math.max(0,raceLeft-(now-raceTick))
+  raceTick=expired()||introShown||showing||signalPage||atGate()||!el('edit').hidden||document.hidden?null:now
+  const seconds=raceSeconds()
+  el('raceTime').classList.toggle('urgent',seconds<=5&&!atGate()&&!introShown)
+  const prefix=atGate()?'Finished with ':introShown?'Time limit · ':seconds<=5?'Hurry · ':''
+  text('raceTime',expired()?'Time up':prefix+seconds+(seconds===1?' second':' seconds')+(introShown?'':' left'))
+  if(before===raceSeconds())return
+  if(expired()){
+    clearInterval(raceTimer)
+    stop()
+    drawMap()
+  }else if(lcd&&!showing)draw()
+}
 function transmission(){
+  if(expired())return ['TIME UP','REACH THE EXIT','BEFORE TIME RUNS OUT','Retry']
   if(tuning()){
     const now=compass[Math.round(angle/quarter)%4]
     return ['TUNE RECEIVER','CODE '+' '.repeat(tuned)+game.frequency.slice(tuned),
@@ -446,7 +610,7 @@ function transmission(){
     const label=band?'SIGNAL '+number+'   BAND '+band:'INCOMING SIGNAL'
     return [label,...signalPage,'Continue']
   }
-  if(introShown)return ['OPENING',...game.story.intro,'Start']
+  if(introShown)return ['OPENING',...(game.story.intro||[game.title,goal()]),'Start']
   return null
 }
 function drawRadio(){
@@ -459,6 +623,8 @@ function drawRadio(){
   text('ack','A · '+page[3])
 }
 function acknowledge(){
+  if(expired()){reset();return}
+  if(introShown&&hasOpening()){playOpening();return}
   let note
   if(tuning()){
     snap()
@@ -484,11 +650,35 @@ function makeBar(v,i){
   el('bars').append(btn)
   return btn
 }
-let bars=views.map(makeBar)
+let bars=views.slice(0,total).map(makeBar),barLens=0
 // Keep the simulated handheld crop's bottom 16 pixels separate for instructions.
 const alphabet=[[0,0,0,0,0,0,0],[14,17,17,31,17,17,17],[30,17,17,30,17,17,30],[15,16,16,16,16,16,15],[30,17,17,17,17,17,30],[31,16,16,30,16,16,31],[31,16,16,30,16,16,16],[15,16,16,23,17,17,15],[17,17,17,31,17,17,17],[14,4,4,4,4,4,14],[7,2,2,2,2,18,12],[17,18,20,24,20,18,17],[16,16,16,16,16,16,31],[17,27,21,21,17,17,17],[17,25,21,21,19,17,17],[14,17,17,17,17,17,14],[30,17,17,30,16,16,16],[14,17,17,17,21,18,13],[30,17,17,30,20,18,17],[15,16,16,14,1,1,30],[31,4,4,4,4,4,4],[17,17,17,17,17,17,14],[17,17,17,17,17,10,4],[17,17,17,21,21,21,10],[17,17,10,4,10,17,17],[17,17,10,4,4,4,4],[31,1,2,4,8,16,31],[4,12,4,4,4,4,14],[14,17,1,2,4,8,31],[30,1,1,14,1,1,30],[2,6,10,18,31,2,2],[31,16,16,30,1,1,30],[14,16,16,30,17,17,14],[31,1,2,4,8,8,8],[14,17,17,14,17,17,14],[14,17,17,15,1,1,14],[14,17,19,21,25,17,14]]
-function drawHud(ctx){
-  const page=transmission(),top=page?112:128
+function goal(){
+  if(game.art?.goal)return game.art.goal
+  return 'GET '+items.length+' '+game.item.toUpperCase()+(items.length===1?'':'S')
+}
+// Mirror the title's two-pixel glyphs above the first projection.
+function masthead(ctx){
+  const title=game.title,width=title.length<=13?12:9
+  pixel(ctx,0,0,160,32,'#101830')
+  for(const y of [3,26])for(let x=4;x<156;x+=8)pixel(ctx,x,y,2,1,'#be582e')
+  const stripes=['#be582e','#fff8dc','#ffbf40']
+  stripes.forEach((color,i)=>pixel(ctx,0,29+i,160,1,color))
+  for(const offset of [1,0]){
+    let x=Math.floor((162-title.length*width)/2)+offset
+    for(const ch of title){
+      const glyph=alphabet[' ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890'.indexOf(ch)]
+      glyph.forEach((bits,i)=>{
+        const color=offset?stripes[0]:i<2?stripes[1]:stripes[2]
+        for(let j=0;j<5;j++)if(bits & (16>>j))pixel(ctx,x+Math.floor(j*(width===12?2:1.5)),7+2*i+offset,2,2,color)
+      })
+      x+=width
+    }
+  }
+}
+function drawHud(ctx,opening=false){
+  const page=!opening&&transmission(),title=!opening&&introShown&&(hasOpening()||game.seconds)
+  const top=title&&!game.story.intro?120:page?112:128
   pixel(ctx,0,top,160,144-top,'#101830')
   function center(row,line,color){
     let x=8*Math.floor((20-line.length)/2)+1
@@ -500,32 +690,232 @@ function drawHud(ctx){
       x+=8
     }
   }
+  if(opening){
+    center(0,'ISLAND APPROACH','#fff8dc')
+    center(1,'A OR START TO SKIP','#ffbf40')
+    return
+  }
+  const time=game.seconds?raceSeconds()+'S  ':''
+  if(title){
+    if(game.story.intro){
+      center(0,page[1],'#fff8dc');center(1,page[2],'#fff8dc')
+      center(2,goal(),'#ffbf40')
+      center(3,time+'PRESS START','#fff8dc')
+    }else{
+      const dest=game.theme==='orbit'?'SHIP':'GATE'
+      center(0,goal(),'#fff8dc')
+      center(1,(game.rule==='sequence'?'IN ORDER THEN ':game.rule==='ferry'?'TAKE EACH TO ':'THEN ENTER THE ')+dest,'#ffbf40')
+      center(2,time+'PRESS START','#fff8dc')
+    }
+    return
+  }
+  const statusInk=game.seconds&&raceSeconds()<=5&&!atGate()?'#ff7353':'#fff8dc'
+  if(airborne&&!expired()){
+    center(0,time+(lens>1?'HIGH FLIGHT':'LOW FLIGHT'),statusInk)
+    center(1,canLand()?'A LAND  B UP DOWN':'FLY TO A CLEAR PATH','#ffbf40')
+    return
+  }
   if(page){
     center(0,page[0],'#ffbf40')
     center(1,page[1],'#fff8dc');center(2,page[2],'#fff8dc')
     center(3,tuning()?'Q E TURN   A LOCK':page[3]?'A TO '+page[3].toUpperCase():'R TO RESET','#ffbf40')
     return
   }
-  center(0,complete()?'ROUTE COMPLETE':cargo!==null?(game.theme==='orbit'?'TAKE TO SHIP':'TAKE TO GATE'):taken.size===items.length?(game.theme==='orbit'?'RETURN TO SHIP':'GATE OPEN'):
-    game.item.toUpperCase()+' '+taken.size+' OF '+items.length,'#fff8dc')
-  center(1,complete()?'RESET TO PLAY AGAIN':angle%quarter?'TURNING':'TAP MAP TO WALK','#ffbf40')
+  center(0,complete()?time+'ROUTE COMPLETE':time+(cargo!==null?(game.theme==='orbit'?'TAKE TO SHIP':'TAKE TO GATE'):taken.size===items.length?(game.theme==='orbit'?'RETURN TO SHIP':'GATE OPEN'):
+    (game.art?.item?'':game.item.toUpperCase()+' ')+taken.size+' OF '+items.length),statusInk)
+  center(1,complete()?'RESET TO PLAY AGAIN':angle%quarter?'TURNING':flightReady()?'B A FLY  START HELP':canZoom()?'B UP DOWN ZOOM':'TAP MAP TO WALK','#ffbf40')
+}
+// Views are grouped by lens, with intermediate distances at the four compass
+// points. The director reads the very same grade and crop bytes as the ROM.
+let lens=0, airborne=false, showing=false, openingRequest=0
+let zoomRequest=0, hoverTimer=0, heldB=false, originX=0, originY=0
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
+const hasOpening=()=>!!film?.length
+const lockedBridge=()=>!airborne&&bridgeAt(game,position)
+const canZoom=()=>airborne||!!game.cinema?.zoom
+const flightReady=()=>game.cinema?.flight!=null&&taken.size+Number(cargo!==null)>=game.cinema.flight
+const canLand=()=>'.=@'.includes(game.map[position])&&paths(game,exit).has(position)
+const lenses=['ground','survey','sky']
+function drawControls(){
+  const c=game.cinema
+  el('filmStrip').hidden=!c||!canZoom()&&!hasOpening()&&c.flight==null
+  text('moveVerb',airborne?'Fly':'Walk')
+  el('mini').setAttribute('aria-label',airborne?'North-up map. Choose a flight destination.':'North-up map. Choose a walkable destination.')
+  text('walkLabel',airborne?'Fly the island':'Walk the route')
+  text('mapHelp',airborne?'Tap the map or use the arrow keys to fly. Land on connected grass, trail or the start.':'Tap the map to walk. Walks snap to quarter turns. Markers show the route over compiled terrain.')
+  text('cartCamera',!c?'':[
+    c.shots.length?'Press A or Start to skip the opening.':'',
+    c.zoom?'Hold B and press Up or Down to zoom.':'',
+    c.flight!=null?'Hold B and press A to fly. Press A to land on clear ground.':''
+  ].filter(Boolean).join(' '))
+  el('stageProgress').hidden=!showing
+  el('tour').disabled=airborne||showing||expired()
+  el('opening').hidden=!hasOpening()
+  pressed('opening',showing)
+  el('opening').classList.toggle('start',introShown&&!showing)
+  text('openingLabel',showing?'Skip opening':'Play opening')
+  el('lensKeys').hidden=!canZoom()
+  lenses.forEach((id,n)=>{
+    el(id).disabled=showing||!!lockedBridge()||airborne&&n===0
+    pressed(id,lens===n&&!showing)
+  })
+  el('flight').hidden=c?.flight==null
+  text('flightLabel',airborne?'Land':'Take off')
+  el('flight').disabled=expired()||showing||!airborne&&(!flightReady()||!!transmission()||complete()||game.map[position]==='+')
+  pressed('flight',airborne)
+  let hint=''
+  if(showing)hint='Tap the screen or press A to skip.'
+  else if(introShown&&hasOpening())hint='Tap the screen or press A to start.'
+  else if(transmission()&&!complete())hint=tuning()?'Turn with Q or E. Tap the screen to lock.':'Tap the screen or press A to continue.'
+  else if(airborne)hint=canLand()?'Tap Land or press A to land here.':'Keep flying. Land on grass or a trail connected to the start.'
+  else if(c?.flight!=null&&!flightReady())hint='Flight unlocks after '+c.flight+(c.flight===1?' pickup.':' pickups.')
+  else if(lockedBridge()||c?.flight!=null&&game.map[position]==='+')hint='Cross the bridge first.'
+  else if(c)hint=[c.zoom?'− / + to zoom':'',flightReady()&&!complete()?'F to fly':''].filter(Boolean).join(' · ')
+  text('cameraState',hint)
+  const move=airborne?'fly':'walk'
+  const help=showing?'This is the opening from your camera plan. Skip it to take control.':
+    introShown&&hasOpening()?'Play the opening to follow the camera down to the player. Drag the island to turn it.':
+    'Drag the island to turn. Tap the scene or map to '+move+'. '+(lcd?'Terrain shows the whole scene.':'Try 160 × 144 for the handheld view.')
+  text('viewHelp',help)
+  el('view').setAttribute('aria-label',help)
+}
+function changeLens(next){
+  if(showing||!canZoom()||lockedBridge())return
+  stop();snap()
+  travelTo(clamp(next,airborne?1:0,2))
+}
+function fly(){
+  if(showing||el('flight').disabled)return
+  stop();snap()
+  if(airborne){
+    if(!canLand()){drawMap('Cannot land here. Find clear ground.');return}
+    airborne=false
+    clearInterval(hoverTimer)
+    travelTo(0)
+  }else{
+    airborne=true
+    travelTo(Math.max(1,lens))
+    hoverTimer=setInterval(()=>{
+      if(!document.hidden&&el('edit').hidden&&!reducedMotion.matches&&!showing&&!zoomRequest&&!spinner&&!walker)renderGame(lens*4)
+    },134)
+  }
+}
+lenses.forEach((id,i)=>el(id).onclick=()=>changeLens(i))
+el('flight').onclick=fly
+const wingArt=['................', '.......oo.......', '.....oo++oo.....', '...oo+x++x+oo...', '.oo++x+xx+x++oo.', 'o+++x++xx++x+++o', 'oo+xooxxxxoox+oo', '..oo..oxxo..oo..', '....o.oooo.o....', '.....o+xx+o.....', '......oooo......', '......oxxo......', '.......oo.......', '................', '................', '................']
+// Advance through the cartridge's intermediate views, never a CSS scale.
+function travelTo(target){
+  const from=lens*4,to=target*4
+  lens=target
+  if(!lcd)crop(true)
+  drawMap()
+  if(from===to||reducedMotion.matches)return
+  const started=performance.now(),steps=Math.abs(to-from)
+  function tick(now){
+    const step=clamp(1+Math.floor((now-started)/55),1,steps)
+    renderGame(from+Math.sign(to-from)*step)
+    zoomRequest=step===steps?0:requestAnimationFrame(tick)
+  }
+  tick(started)
+}
+function glide(ctx,x,y,icon=false){
+  if(!icon){
+    pixel(ctx,x-2,y-2,4,3,'#201848')
+    pixel(ctx,x-3,y-1,6,1,'#201848')
+    if(!reducedMotion.matches)y-=Math.floor(performance.now()/134)%2
+  }
+  const ink={o:'#201848',x:'#f86018','+':'#f8f0b8'}
+  const wings=game.art?.wing||wingArt
+  wings.forEach((row,j)=>{
+    for(let i=0;i<16;i++)if(row[i]!=='.')pixel(ctx,x+i-8,y+j-24,1,1,ink[row[i]])
+  })
+}
+function renderScene(ctx,w,frame,image,x,y,actor,gate,pickups,opening,showHero=true){
+  ctx.drawImage(image,-x,-y)
+  const [ex,ey]=frame.xy[gate]
+  sprite(ctx,w.theme==='orbit'?'lander':'portal',ex-x-8,ey-y-16,!opening&&(cargo!==null||taken.size===items.length),frame.actors?.[gate],w)
+  for(const item of pickups)if(opening?w.rule!=='sequence'||item===pickups[0]:active(item)){
+    const [u,v]=frame.xy[item]
+    sprite(ctx,w.item,u-x-4,v-y-12,true,frame.actors?.[item],w)
+  }
+  const [px,py]=frame.xy[actor],base=frame.actors?.[actor]||0,air=!opening&&airborne
+  if(air)glide(ctx,px-x,py-y)
+  else if(showHero)sprite(ctx,w.hero,px-x-8,py-y-16,true,base,w)
+  if(!opening&&!air&&cargo!==null)sprite(ctx,w.item,px-x-4,py-y-26,true,0,w)
+  if(opening||lcd)drawHud(ctx,opening)
+}
+const rate=59.7275
+function northPage(n,grade){
+  return grade%4===0?n*grade/4:3*n+4*[1,2,3,5,6,7].indexOf(grade)
+}
+function showFrame(screen,w,track,frame,frames,pictures){
+  const offset=frame*3,grade=track[offset]
+  const index=grade>=8?2*w.views+grade-8:northPage(w.views,grade)
+  renderScene(screen.getContext('2d'),w,frames[index],pictures[index],track[offset+1],track[offset+2],
+    w.map.indexOf('@'),w.map.indexOf('>'),cells(w),true,frame+49>=track.length/3)
+}
+function finishOpening(){
+  if(!showing)return
+  cancelAnimationFrame(openingRequest)
+  showing=false
+  drawMap()
+}
+function playOpening(){
+  if(!ready||!hasOpening())return
+  if(showing){finishOpening();return}
+  stop()
+  // Replaying never rewinds the route or discards pickups.
+  if(introShown){angle=lens=0;introShown=false}
+  showing=true
+  crop(true)
+  drawMap()
+  const started=performance.now()
+  let previous=-1
+  function tick(now){
+    const frame=Math.max(0,Math.floor((now-started)*rate/1000))
+    if(frame>=film.length/3){finishOpening();return}
+    showFrame(el('view'),game,film,frame,views,images)
+    const grade=film[frame*3],depth=Math.round(Math.min(grade,8)/4)
+    if(previous!==grade){
+      displayStats(Math.max(0,grade-8),depth)
+      lenses.forEach((id,i)=>pressed(id,depth===i))
+      previous=grade
+    }
+    el('stageProgress').style.width=(100*(frame+1)/(film.length/3))+'%'
+    openingRequest=requestAnimationFrame(tick)
+  }
+  tick(started)
+}
+el('opening').onclick=playOpening
+
+function renderGame(grade){
+  if(!ready||showing)return
+  const fractional=grade%4!==0
+  const index=northPage(total,grade)+(fractional?angle/quarter:angle)
+  const frame=views[index],[px,py]=frame.xy[position]
+  if(lcd&&introShown&&hasOpening()&&grade===film[0]){
+    const ctx=el('view').getContext('2d')
+    ctx.drawImage(images[index],-48,game.theme==='orbit'?8:grade===8?-16:-32)
+    masthead(ctx)
+    drawHud(ctx)
+    return
+  }
+  const k=Math.max(0,grade-4)
+  const x=lcd?Math.round((clamp(px-80,0,96)*(4-k)+48*k)/4):0
+  const y=lcd?Math.round((clamp(py-72,0,96)*(4-k)+32*k)/4):0
+  originX=x;originY=y
+  renderScene(el('view').getContext('2d'),game,frame,images[index],x,y,position,exit,items,false)
 }
 function draw(){
-  const frame=views[angle]
-  if(ready){
-    const surface=el('view'),ctx=surface.getContext('2d')
-    const [px,py]=frame.xy[position]
-    const x=lcd?clamp(px-80,0,96):0,y=lcd?clamp(py-72,0,96):0
-    ctx.drawImage(images[angle],-x,-y)
-    const [ex,ey]=frame.xy[exit]
-    sprite(ctx,game.theme==='orbit'?'lander':'portal',ex-x-8,ey-y-16,cargo!==null||taken.size===items.length,frame.actors?.[exit])
-    for(const item of items)if(active(item)){
-      const [u,v]=frame.xy[item]
-      sprite(ctx,game.item,u-x-4,v-y-12,true,frame.actors?.[item])
-    }
-    sprite(ctx,game.hero,px-x-8,py-y-16,true,frame.actors?.[position])
-    if(cargo!==null)sprite(ctx,game.item,px-x-4,py-y-26)
-    if(lcd)drawHud(ctx)
+  renderGame(lens*4)
+  displayStats(angle,lens)
+}
+function displayStats(angle,lens){
+  const frame=views[lens*total+angle]
+  if(barLens!==lens){
+    barLens=lens
+    el('bars').replaceChildren()
+    bars=views.slice(lens*total,(lens+1)*total).map(makeBar)
   }
   el('dial').value=angle
   text('angle',+(angle*360/total).toFixed(2)+'°')
@@ -536,6 +926,7 @@ function draw(){
 }
 function crop(on){
   lcd=on;pressed('full',!lcd);pressed('lcd',lcd)
+  drawControls()
   const surface=el('view')
   surface.width=lcd?160:256;surface.height=lcd?144:224
   surface.classList.toggle('lcd',lcd)
@@ -543,48 +934,75 @@ function crop(on){
 }
 function stopSpin(){
   clearInterval(spinner);spinner=0
-  el('symbol').setAttribute('d','M6 4v16l14-8z')
+  el('play').title='Spin the island'
+  el('symbol').setAttribute('d','M20 5v5h-5m5 0a8 8 0 1 0-1 7')
   el('play').setAttribute('aria-label','Play rotation')
 }
 function stopWalk(){clearInterval(walker);walker=0;text('tour','Auto walk')}
-function stop(){stopWalk();stopSpin()}
+function stopZoom(){
+  if(!zoomRequest)return
+  cancelAnimationFrame(zoomRequest)
+  zoomRequest=0
+  renderGame(lens*4)
+}
+function stop(){stopWalk();stopSpin();finishOpening();stopZoom()}
 function turn(i){
   stop()
-  if(bridgeAt(game,position)){drawMap('Finish crossing before turning.');return}
+  if(lockedBridge()){drawMap('Finish crossing before turning.');return}
   angle=mod(i,total);if(tuning())snap();drawMap()
 }
 function spin(){
+  finishOpening();stopZoom()
   if(tuning()){drawMap("Turn with Q or E to tune.");return}
-  if(bridgeAt(game,position)){drawMap('Finish crossing before turning.');return}
+  if(lockedBridge()){drawMap('Finish crossing before turning.');return}
   if(spinner){stopSpin();return}
   stopWalk()
-  el('symbol').setAttribute('d','M6 4h4v16H6zM14 4h4v16h-4z')
+  el('play').title='Pause rotation'
+  el('symbol').setAttribute('d','M7 5v14m1-14v14m8-14v14m1-14v14')
   el('play').setAttribute('aria-label','Pause rotation')
   spinner=setInterval(()=>{angle=(angle+1)%total;draw()},4000/total)
 }
 function drawMap(message){
+  syncClock()
   const ctx=el('mini').getContext('2d')
   game.map.forEach((tile,i)=>{
     let t=i===start||(tile==='*'&&!active(i))?'.':tile
     square(ctx,game,t,16*(i%15),16*Math.floor(i/15))
   })
   const x=16*(position%15), y=16*Math.floor(position/15)
-  pixel(ctx,x-2,y-2,20,20,'#fffce8');sprite(ctx,game.hero,x,y)
+  pixel(ctx,x-2,y-2,20,20,'#fffce8')
+  if(airborne)glide(ctx,x+8,y+26,true)
+  else sprite(ctx,game.hero,x,y)
   const done=taken.size===items.length
-  text('tally',taken.size+' / '+items.length+' '+game.item.toUpperCase()+(items.length===1?'':'S'))
+  const noun=game.art?.item?'pickup':game.item
+  text('tally',taken.size+' / '+items.length+' '+noun.toUpperCase()+(items.length===1?'':'S'))
   drawRadio()
+  drawControls()
   const targetName=game.theme==='orbit'?'ship':'portal'
-  const action=tuning()?'Q or E turns. A locks the heading.':signalPage||ending()&&!complete()?'Press A for the next message.':complete()?'Route complete!':done?'Go to the '+targetName+'.':
-    cargo!==null?'Carry the '+game.item+' to the '+targetName+'.':
-    game.rule==='ferry'?'Ferry each '+game.item+' to the '+targetName+'.':
-    game.rule==='sequence'?'Get '+game.item+' '+(taken.size+1)+' in order.':
-    'Collect '+(items.length===1?'the '+game.item:'all '+items.length+' '+game.item+'s')+'.'
-  text('mission',message||action)
+  const action=airborne?'Land on a path to interact.':tuning()?'Q or E turns. A locks the heading.':signalPage||ending()&&!complete()?'Press A for the next message.':complete()?'Route complete!':done?'Go to the '+targetName+'.':
+    cargo!==null&&game.art?.item?'Return to the '+targetName+'.':
+    cargo!==null?'Carry the '+noun+' to the '+targetName+'.':
+    game.art?.goal?game.art.goal:
+    game.rule==='ferry'?'Ferry each '+noun+' to the '+targetName+'.':
+    game.rule==='sequence'?'Get '+noun+' '+(taken.size+1)+' in order.':
+    'Collect '+(items.length===1?'the '+noun:'all '+items.length+' '+noun+'s')+'.'
+  text('mission',expired()?'Time up. Press R to try again.':message||action)
   draw()
 }
-function step(next){
-  if(signalPage||atGate()&&(transmission()||game.frequency)){drawMap();return}
+function startWalking(){
+  if(introShown&&hasOpening())lens=0
   introShown=false
+}
+function step(next){
+  syncClock()
+  if(expired())return
+  if(airborne){
+    if(next<0||next>=225||Math.abs(next%15-position%15)>1){stopWalk();drawMap('Island boundary.');return}
+    position=next
+    drawMap();return
+  }
+  if(signalPage||atGate()&&(transmission()||game.frequency||game.seconds)){drawMap();return}
+  startWalking()
   if(!pass(game,position,next)){drawMap('Blocked. Choose a path.');return}
   const gate=bridgeAt(game,next)
   if(gate && gate.bearing*quarter!==angle){
@@ -601,11 +1019,23 @@ function step(next){
 }
 function snap(){angle=mod(Math.round(angle/quarter)*quarter,total)}
 function walk(target){
+  if(expired())return
   stop();snap()
   const auto=target===undefined
+  if(airborne){
+    if(auto||target<0||target>=225)return
+    function soar(){
+      if(target===position){stopWalk();return}
+      const delta=target%15-position%15
+      step(position+(delta?Math.sign(delta):Math.sign(target-position)*15))
+      if(target===position)stopWalk()
+    }
+    walker=setInterval(soar,105)
+    soar();return
+  }
   if(auto && complete())reset()
   if(!auto&&(signalPage||atGate()&&(transmission()||game.frequency))){drawMap();return}
-  introShown=false
+  startWalking()
   delayWalk=0
   function advance(){
     if(auto&&(signalPage||atGate())){
@@ -635,29 +1065,87 @@ function walk(target){
   walker=setInterval(advance,185)
   advance()
 }
-function reset(){stop();introShown=!!game.story.intro;signalPage=null;tuned=endingIndex=delayWalk=0;angle=0;position=start;cargo=null;taken.clear();drawMap()}
+function reset(){
+  stop();clearInterval(hoverTimer)
+  airborne=false
+  lens=hasOpening()?film[0]/4:0
+  introShown=!!game.story.intro||hasOpening()||!!game.seconds
+  clearInterval(raceTimer)
+  raceTick=null
+  raceLeft=game.seconds?game.seconds*1000:null
+  el('raceTime').hidden=!game.seconds
+  if(game.seconds)raceTimer=setInterval(syncClock,100)
+  signalPage=null;tuned=endingIndex=delayWalk=0
+  angle=0;position=start;cargo=null;taken.clear()
+  if(hasOpening())crop(true)
+  drawMap()
+}
 el('dial').max=total-1
 el('dial').oninput=e=>turn(Number(e.target.value))
 el('play').onclick=spin
 el('prev').onclick=()=>turn(angle-(tuning()?quarter:1))
 el('next').onclick=()=>turn(angle+(tuning()?quarter:1))
-el('full').onclick=()=>crop(false)
-el('lcd').onclick=()=>crop(true)
+el('full').onclick=()=>{finishOpening();crop(false)}
+el('lcd').onclick=()=>{finishOpening();crop(true)}
 el('tour').onclick=()=>walker?stopWalk():walk()
 el('reset').onclick=reset
 el('mini').onclick=e=>walk(cellAt(e,15))
-el('view').onpointerdown=e=>{
-  stop();el('view').setPointerCapture(e.pointerId);drag=[e.clientX,angle]
+// The packed foot points are also our hit targets. Use the same crop that
+// drew the last view. A visible pickup gets priority over the ground behind it.
+function tapView(event){
+  if(!ready)return
+  if(transmission()){
+    if(!complete())acknowledge()
+    return
+  }
+  const screen=el('view'),rect=screen.getBoundingClientRect()
+  const x=(event.clientX-rect.left)*screen.width/rect.width
+  const y=(event.clientY-rect.top)*screen.height/rect.height
+  if(lcd&&y>=128)return
+  const xy=views[lens*total+angle].xy
+  let nearest=-1,best=Infinity
+  for(let i=0;i<xy.length;i++){
+    if(!airborne&&!walkable(game.map[i]))continue
+    const dx=xy[i][0]-originX-x,dy=xy[i][1]-originY-y
+    let distance=dx*dx+dy*dy
+    if(!airborne&&(i===exit||game.map[i]==='*'&&active(i))){
+      const icon=dx*dx+(dy-8)*(dy-8)
+      if(icon<=25)distance=icon-26
+    }
+    if(distance<best){best=distance;nearest=i}
+  }
+  if(best<=(14-3*lens)**2)walk(nearest)
+  else drawMap(airborne?'Tap a point near the island.':'Tap a clear path or choose a spot on the map.')
 }
-el('view').onpointermove=e=>{
-  if(drag)turn(drag[1]+Math.round((e.clientX-drag[0])*total/el('view').clientWidth))
+const surface=el('view')
+surface.onpointerdown=e=>{
+  if(e.button!==0||drag)return
+  drag={pointer:e.pointerId,x:e.clientX,y:e.clientY,angle,moved:false,wasPlaying:!!(showing||walker||spinner)}
+  surface.setPointerCapture(e.pointerId)
+  if(!showing)stop()
 }
-el('view').onlostpointercapture=()=>{drag=null}
+surface.onpointermove=e=>{
+  if(drag?.pointer!==e.pointerId)return
+  const dx=e.clientX-drag.x
+  if(!drag.moved&&Math.hypot(dx,e.clientY-drag.y)<5)return
+  drag.moved=true
+  const next=drag.angle+Math.round(dx*total/surface.clientWidth)
+  if(mod(next,total)!==angle)turn(next)
+}
+surface.onpointerup=e=>{
+  if(drag?.pointer!==e.pointerId)return
+  if(!drag.moved){
+    if(showing)finishOpening()
+    else if(!drag.wasPlaying)tapView(e)
+  }
+  drag=null
+}
+surface.onlostpointercapture=()=>{drag=null}
 text('title',game.title)
 document.title=game.title+' · Turntable'
 text('subtitle',(game.camera||'orthographic')+' / '+total+' views / '+game.rule)
 Promise.all(images.map(i=>i.decode())).then(()=>{
-  ready=true;el('loading').hidden=true;drawMap()
+  ready=true;el('loading').hidden=true;reset()
 }).catch(()=>text('loading','Could not load the packed views.'))
 // Map editing operates on a fork. The compiled camera and source never mutate.
 const original=JSON.stringify(fromJson(world))
@@ -672,6 +1160,199 @@ function describe(i){
   el('lockangle').value=bridgeAt(draft,i)?.bearing??''
 }
 function bridgeAt(w,i){return (w.bridges||[]).find(a=>15*a.z+a.x===i)}
+// A cinema block is optional. Maps saved by older versions remain unchanged
+// unless the author explicitly enables the three camera distances.
+const lensNames=['Ground','Survey','Sky']
+let currentShot=0, picking=false
+function cameraIssue(w){
+  if(!Object.hasOwn(w,'cinema'))return
+  const c=w.cinema
+  if(!c||typeof c!=='object'||Array.isArray(c)||Object.keys(c).some(k=>!['shots','flight','zoom','orbit'].includes(k)))return 'Camera moves take shots, orbit, flight and zoom only.'
+  if(w.camera!=='perspective')return 'Choose Perspective or disable camera moves.'
+  if(typeof c.orbit!=='boolean')return 'Orbit must be true or false.'
+  if(typeof c.zoom!=='boolean')return 'Zoom must be true or false.'
+  const limit=cells(w).length
+  if(c.flight!==null&&(!Number.isInteger(c.flight)||c.flight<0||c.flight>limit))
+    return 'Set flight to Off, available at the start or after up to '+limit+' pickups.'
+  if(!Array.isArray(c.shots)||c.shots.length>8)return 'Choose up to eight opening shots.'
+  for(const [i,shot] of c.shots.entries()){
+    const name='Shot '+(i+1)
+    if(!shot||typeof shot!=='object'||Object.keys(shot).sort().join()!=='frames,lens,x,z')return name+' needs x, z, lens and frames.'
+    if(![shot.x,shot.z].every(n=>Number.isInteger(n)&&n>=0&&n<=14))return name+' needs whole X and Z coordinates from 0 to 14.'
+    if(![0,1,2].includes(shot.lens))return name+' needs a lens from 0 to 2.'
+    if(!Number.isInteger(shot.frames)||shot.frames<12||shot.frames>240)return name+' needs 12 to 240 whole frames.'
+  }
+  if(c.orbit&&(c.shots[0]?.lens!==2||c.shots[0].frames<2*w.views+1))
+    return 'Orbit needs Sky on shot 1 and at least '+(2*w.views+1)+' frames.'
+}
+function setPicking(on){
+  picking=on
+  el('pickShot').hidden=!on
+  grid.classList.toggle('picking',on)
+  if(on){
+    const shot=draft.cinema.shots[currentShot]
+    if([shot.x,shot.z].every(v=>Number.isInteger(v)&&v>=0&&v<15))cursor=shot.z*15+shot.x
+    updateGrid()
+    text('pickLabel','Aim shot '+(currentShot+1)+' on the map.')
+    grid.focus({preventScroll:true})
+    el('pickShot').parentElement.scrollIntoView({block:'nearest'})
+  }
+}
+function aimAt(i){
+  const shot=draft.cinema?.shots[currentShot]
+  if(shot&&i>=0){
+    checkpoint()
+    shot.x=i%15;shot.z=Math.floor(i/15)
+  }
+  setPicking(false)
+  redraw()
+  el('shotLens').focus({preventScroll:true})
+  el('shotControls').scrollIntoView({block:'nearest'})
+}
+function pointAt(i,lens=1,frames=72){
+  return {x:i%15,z:Math.floor(i/15),lens,frames}
+}
+function flyIn(w){
+  // Start high, pass the first landmark, then come down near the hero.
+  const start=w.map.indexOf('@')
+  let tower=w.map.indexOf('T')
+  if(tower<0)tower=w.map.findIndex(t=>'#H*'.includes(t))
+  return [pointAt(112,2,72),pointAt(tower<0?112:tower,1,96),pointAt(start<0?112:start,0,90)]
+}
+function drawDirector(){
+  const c=draft.cinema
+  setPicking(false)
+  el('enableCamera').checked=!!c
+  el('cameraOptions').hidden=!c
+  if(!c){text('cinemaSummary','Opening · zoom · flight');return}
+  el('zoom').checked=c.zoom
+  el('orbit').checked=c.orbit
+  const s=el('unlocks')
+  s.replaceChildren(new Option('Off',''),new Option('At the start','0'))
+  for(let i=1;i<=Math.max(cells(draft).length,c.flight||0);i++)
+    s.add(new Option('After '+i+(i===1?' pickup':' pickups'),i))
+  s.value=c.flight??''
+  text('flightNote',c.flight===null?'Enable flight to soar over water and obstacles.':'Take off with A + B. Use A to land on open ground connected to the start.')
+  currentShot=clamp(currentShot,0,Math.max(0,c.shots.length-1))
+  const shot=c.shots[currentShot]
+  el('shotControls').hidden=el('target').hidden=!shot
+  el('addShot').disabled=c.shots.length>=8
+  el('earlier').disabled=currentShot===0
+  el('later').disabled=currentShot+1>=c.shots.length
+  if(shot){
+    for(const [key,id] of Object.entries(shotFields))el(id).value=shot[key]??''
+    text('shotTitle','Shot '+(currentShot+1)+' of '+c.shots.length)
+  }
+  updateTimeline()
+}
+function updateTimeline(){
+  const c=draft.cinema
+  if(!c)return
+  const shots=c.shots,n=shots.length
+  const sequence=[n?(n+' shot'+(n===1?'':'s')):'',c.orbit?'orbit':'',c.zoom?'zoom':'',c.flight!==null?'flight':''].filter(Boolean)
+  text('cinemaSummary',sequence.join(' · ')||'No moves selected')
+  const first=c.orbit?'Turn once in Sky':'Hold the first shot'
+  text('shotInfo',n?first+', then pan to each target. The camera returns to the player in 48 frames.':'Optional. Use the fly-in or add up to eight shots.')
+  const roll=el('timeline')
+  roll.replaceChildren()
+  shots.forEach((shot,i)=>{
+    const button=document.createElement('button'),span=document.createElement('small')
+    span.textContent=shot.frames==null?'—':(shot.frames/60).toFixed(1)+'s'
+    button.setAttribute('aria-label','Shot '+(i+1)+' · '+lensNames[shot.lens]+' · '+span.textContent)
+    button.setAttribute('aria-pressed',i===currentShot)
+    button.append(i===0&&c.orbit?'↻ Sky':lensNames[shot.lens],span)
+    button.onclick=()=>{currentShot=i;drawDirector();updateGrid();roll.children[i].focus({preventScroll:true})}
+    roll.append(button)
+  })
+  const shot=shots[currentShot]
+  if(shot){
+    const target=shot.lens===2?'Sky frames the whole island.':'Enter X and Z, or choose Aim on map.'
+    const orbit=currentShot===0&&c.orbit
+    const min=orbit?draft.views*2+1:12
+    el('shotFrames').min=min
+    el('shotLens').disabled=orbit
+    text('shotHint',(orbit?'Orbit uses Sky.':target)+' Use '+min+'–240 frames, about 60 per second.')
+    el('target').disabled=shot.lens===2
+    el('shotZ').disabled=el('shotX').disabled=shot.lens===2
+  }
+  const duration=shots.reduce((sum,s)=>sum+s.frames,48)
+  text('duration',n&&!cameraIssue(draft)?'Opening lasts '+(duration/60).toFixed(1)+' seconds including the return.':'')
+  el('openPreview').hidden=!kit||!n
+}
+el('enableCamera').onchange=e=>{
+  checkpoint();currentShot=0
+  if(e.target.checked){
+    draft.camera='perspective'
+    draft.cinema={shots:flyIn(draft),zoom:true,flight:null,orbit:false}
+  }else delete draft.cinema
+  redraw()
+}
+el('zoom').onchange=e=>{checkpoint();draft.cinema.zoom=e.target.checked;redraw()}
+el('unlocks').onchange=e=>{checkpoint();draft.cinema.flight=e.target.value===''?null:+e.target.value;redraw()}
+function fitOrbit(){
+  if(!draft.cinema?.orbit)return
+  const shots=draft.cinema.shots,min=2*draft.views+1
+  if(!shots.length)shots.push(pointAt(112,2,Math.max(min,96)))
+  const first=shots[0]
+  first.lens=2
+  for(const key of ['x','z'])if(!Number.isInteger(first[key])||first[key]<0||first[key]>14)first[key]=7
+  if(!Number.isInteger(first.frames)||first.frames<min||first.frames>240)first.frames=min
+}
+el('orbit').onchange=e=>{
+  checkpoint();draft.cinema.orbit=e.target.checked;currentShot=0
+  fitOrbit();redraw()
+}
+el('preset').onclick=()=>{
+  checkpoint();draft.cinema.shots=flyIn(draft);currentShot=0
+  fitOrbit();redraw()
+}
+el('addShot').onclick=()=>{
+  if(draft.cinema.shots.length>=8)return
+  checkpoint();currentShot=draft.cinema.shots.length
+  draft.cinema.shots.push(pointAt(cursor>=0?cursor:112))
+  redraw()
+}
+el('target').onclick=()=>setPicking(true)
+el('cancelPick').onclick=()=>setPicking(false)
+el('removeShot').onclick=()=>{
+  checkpoint();draft.cinema.shots.splice(currentShot,1)
+  if(!currentShot)draft.cinema.orbit=false
+  redraw()
+}
+for(const [id,d] of [['earlier',-1],['later',1]])el(id).onclick=()=>{
+  const shots=draft.cinema.shots
+  if(!shots[currentShot+d])return
+  checkpoint()
+  shots.splice(currentShot+d,0,...shots.splice(currentShot,1))
+  if(!currentShot||currentShot+d===0)draft.cinema.orbit=false
+  currentShot+=d
+  redraw()
+}
+const shotFields={x:'shotX',z:'shotZ',frames:'shotFrames',lens:'shotLens'}
+for(const [key,id] of Object.entries(shotFields)){
+  const field=el(id)
+  field.oninput=()=>{
+    if(!typing)checkpoint()
+    typing=field.type==='number'
+    const shot=draft.cinema.shots[currentShot]
+    shot[key]=field.value===''?null:+field.value
+    if(key==='lens'&&shot.lens===2){
+      for(const axis of ['x','z'])if(!Number.isInteger(shot[axis])||shot[axis]<0||shot[axis]>14)el(shotFields[axis]).value=shot[axis]=7
+    }
+    updateTimeline();updateGrid();feedback()
+  }
+  field.onblur=()=>{typing=false}
+}
+el('cinemaEditor').ontoggle=e=>{
+  if(!e.target.open)setPicking(false)
+  updateGrid()
+}
+el('filmSetup').onclick=()=>{
+  workspace(true)
+  el('cinemaEditor').open=true
+  el('cinemaEditor').scrollIntoView({block:'center'})
+  el('enableCamera').focus({preventScroll:true})
+}
 function storyIssue(w){
   if(typeof w.frequency!=='string'||!/^[NESW]{0,5}$/.test(w.frequency))return 'Radio code needs up to five letters from N, E, S and W.'
   const s=w.story
@@ -692,8 +1373,21 @@ function storyIssue(w){
     }
   }
 }
+function artIssue(w){
+  if(!('art' in w))return
+  const art=w.art
+  if(!art||typeof art!=='object'||Array.isArray(art)||Object.keys(art).some(k=>!['hero','item','wing','goal'].includes(k)))return 'Art takes hero, item, wing and goal.'
+  if('goal' in art&&(typeof art.goal!=='string'||art.goal.trim()!==art.goal||!/^[A-Z1-5 ]{1,20}$/.test(art.goal)))return 'Goal needs 1–20 uppercase letters, spaces or digits 1–5.'
+  for(const key of ['hero','item','wing']){
+    if(!(key in art))continue
+    const rows=art[key],width=key==='item'?8:16
+    if(!Array.isArray(rows)||rows.length!==width||!rows.every(r=>typeof r==='string'&&r.length===width&&!/[^.o+x]/.test(r))||!/[o+x]/.test(rows.join('')))return 'Use a visible '+width+' by '+width+' sprite for '+key+'.'
+  }
+  if(art.wing&&w.cinema?.flight==null)return 'Enable flight to use custom wings.'
+}
 function issue(w=draft){
-  const problem=storyIssue(w)
+  if('seconds' in w&&(!Number.isInteger(w.seconds)||w.seconds<1||w.seconds>255))return 'Use a time limit of 1 to 255 whole seconds or leave it blank.'
+  const problem=storyIssue(w)||cameraIssue(w)||artIssue(w)
   if(problem)return problem
   if(!Array.isArray(w.bridges))return 'Expected a list of bridges.'
   const used=new Set()
@@ -760,6 +1454,17 @@ function updateGrid(){
       c.strokeStyle='#ce1c14';c.lineWidth=2;c.strokeRect(x+1,y+1,14,14)
     }
   })
+  const shot=draft.cinema?.shots[currentShot]
+  if(el('cinemaEditor').open&&shot&&shot.lens!==2&&Number.isInteger(shot.x)&&Number.isInteger(shot.z)){
+    const x=16*shot.x,y=16*shot.z
+    for(const [size,color] of [[4,'#192325'],[2,'#ffcf78']]){
+      const inset=(4-size)/2
+      for(const dx of [0,10])for(const dy of [0,10]){
+        pixel(c,x+dx,y+(dy?16-size-inset:inset),6,size,color)
+        pixel(c,x+(dx?16-size-inset:inset),y+dy,size,6,color)
+      }
+    }
+  }
   const x=16*(cursor%15),y=16*Math.floor(cursor/15)
   c.lineWidth=2;c.strokeStyle='#152324';c.strokeRect(x+1,y+1,14,14)
   c.strokeStyle='white';c.strokeRect(x+3,y+3,10,10)
@@ -768,8 +1473,11 @@ function updateGrid(){
 const slug=s=>s.trim().toLowerCase().replace(/ +/g,'-')
 function unbuilt(){
   if(!kit)return false
-  return Object.keys(game).some(key=>{
+  if(JSON.stringify(game.art)!==JSON.stringify(draft.art))return true
+  return !!game.cinema!==!!draft.cinema || Object.keys(game).some(key=>{
+    if(key==='art')return false
     if(key==='story')return JSON.stringify(game.story)!==JSON.stringify(draft.story)
+    if(key==='cinema')return JSON.stringify(game.cinema)!==JSON.stringify(draft.cinema)
     if(key==='bridges')return JSON.stringify(game.bridges)!==JSON.stringify(draft.bridges)
     if(key==='colors')return colorNames.some(k=>draft.colors?.[k]!==game.colors?.[k])
     if(key==='map'||key==='heights')return draft[key].join('')!==game[key].join('')
@@ -794,7 +1502,8 @@ function feedback(){
   text('valid',problem||'Route open · '+n+' pickup'+(n===1?'':'s')+' and exit reachable'+note)
   el('valid').classList.toggle('bad',!!problem)
   el('export').disabled=!!problem
-  el('bake').disabled=!!problem
+  el('bake').disabled=el('openPreview').disabled=!!problem
+  text('cameraProblem',draft.cinema&&(cameraIssue(draft)||draft.cinema.shots.length&&problem)||'')
   el('undo').disabled=!past.length;el('redo').disabled=!future.length
   const json=JSON.stringify(draft)
   buildState()
@@ -845,9 +1554,10 @@ function redraw(){
   el('frequency').value=draft.frequency
   for(const [k,id] of Object.entries(storyFields))el(id).value=(draft.story[k]||[]).flat().join('\n')
   el('name').value=draft.title
+  el('seconds').value=draft.seconds??''
   el('projection').value=draft.camera||'orthographic'
   for(const key of ['theme','views','hero','item','rule','auto_walk'])el(key).value=draft[key]
-  tools();colorFields();updateGrid();feedback()
+  drawDirector();tools();colorFields();updateGrid();feedback()
 }
 function checkpoint(){
   const now=JSON.stringify(draft)
@@ -872,10 +1582,19 @@ el('name').oninput=e=>{
   e.target.value=draft.title;e.target.setSelectionRange(pos,pos);feedback()
 }
 el('name').onblur=()=>{typing=false}
+el('seconds').oninput=e=>{
+  if(!typing)checkpoint()
+  typing=true
+  if(e.target.value||e.target.validity.badInput)draft.seconds=e.target.valueAsNumber
+  else delete draft.seconds
+  feedback()
+}
+el('seconds').onblur=()=>{typing=false}
 el('projection').onchange=e=>{checkpoint();draft.camera=e.target.value;redraw()}
 for(const key of ['theme','views','hero','item','rule','auto_walk'])el(key).onchange=e=>{
   checkpoint()
   draft[key]=key==='views'?+e.target.value:key==='auto_walk'?e.target.value==='true':e.target.value
+  if(key==='views')fitOrbit()
   redraw()
 }
 function paint(i){
@@ -892,7 +1611,9 @@ function paint(i){
       if(previous!==-1)map[previous]='.'
     }
     draft.bridges=draft.bridges.filter(a=>15*a.z+a.x!==i)
+    const pickupsChanged=map[i]==='*'||brush==='*'
     map[i]=brush
+    if(draft.cinema&&pickupsChanged)drawDirector()
     if('~+'.includes(brush))heights[i]='0'
   }
   feedback()
@@ -909,6 +1630,7 @@ grid.onpointerdown=e=>{
   const i=cellAt(e,15)
   if(i<0)return
   cursor=i
+  if(picking){aimAt(i);return}
   if(e.shiftKey){
     if(levels)heightBrush=draft.heights[i];else brush=draft.map[i]
     tools()
@@ -952,7 +1674,7 @@ function parseDraft(source){
       seen.add(key)
     }
   }
-  const fields=['frequency','story','bridges','camera','title','map','theme','hero','item','views','heights','rule','colors','auto_walk']
+  const fields=['seconds','art','cinema','frequency','story','bridges','camera','title','map','theme','hero','item','views','heights','rule','colors','auto_walk']
   for(const key of Object.keys(raw))check(fields.includes(key),'Unknown field '+key+'.')
   const w={camera:'orthographic',theme:'meadow',hero:'scout',item:'gem',views:32,rule:'gather',
     heights:Array(15).fill('0'.repeat(15)),colors:{},auto_walk:true,...raw}
@@ -974,6 +1696,10 @@ function parseDraft(source){
       check(typeof row==='string' && (key==='map'?/^[~.=+^#TH@*>]{15}$/:/^[0123]{15}$/).test(row),
         'Invalid '+key+' row '+i+'.')
     })
+  }
+  if('cinema' in w){
+    check(record(w.cinema),'Camera moves need a cinema object.')
+    w.cinema={zoom:true,flight:null,shots:[],orbit:false,...w.cinema}
   }
   const candidate=fromJson(w)
   for(const [i,t] of candidate.map.entries()){
@@ -1031,14 +1757,16 @@ el('export').onclick=()=>{
 function workspace(edit){
   stop();pressed('camera',!edit);pressed('editor',edit)
   el('inspect').hidden=edit;el('edit').hidden=!edit
+  syncClock()
   buildState()
   if(edit)redraw()
+  else setPicking(false)
 }
 el('camera').onclick=()=>workspace(false)
 el('editor').onclick=()=>workspace(true)
 document.addEventListener('keydown',e=>{
   const key=e.key.toLowerCase(),d=['arrowright','arrowdown','arrowleft','arrowup'].indexOf(key)
-  if(el('transfer').open || ['SELECT','TEXTAREA'].includes(e.target.tagName) || e.target.type==='text' || e.altKey)return
+  if(el('transfer').open || el('reel').open || ['SELECT','TEXTAREA'].includes(e.target.tagName) || ['text','number'].includes(e.target.type) || e.altKey)return
   if(el('edit').inert)return
   if(!el('edit').hidden){
     if(key==='z' && (e.metaKey||e.ctrlKey)){e.preventDefault();el(e.shiftKey?'redo':'undo').click()}
@@ -1046,21 +1774,52 @@ document.addEventListener('keydown',e=>{
       e.preventDefault()
       const next=cursor+shifts[d]
       if(next>=0 && next<225 && Math.abs(next%15-cursor%15)<2){cursor=next;updateGrid()}
-    } else if(e.target===grid && key===' '){e.preventDefault();paint(cursor);updateGrid()}
+    } else if(picking&&key==='escape'){e.preventDefault();setPicking(false)}
+    else if(e.target===grid && (key===' '||picking&&key==='enter')){
+      e.preventDefault()
+      if(picking)aimAt(cursor)
+      else{paint(cursor);updateGrid()}
+    }
     return
   }
   if(e.metaKey||e.ctrlKey)return
+  if(showing&&['a','b','escape','enter',' '].includes(key)){
+    e.preventDefault();if(!e.repeat)finishOpening();return
+  }
+  if(key==='enter'&&hasOpening()&&!e.repeat&&e.target.tagName!=='BUTTON'){
+    e.preventDefault();playOpening();return
+  }
+  if(expired()&&key==='a'){e.preventDefault();if(!e.repeat)reset();return}
+  if(key==='b'&&game.cinema){heldB=true;return}
+  if(heldB&&game.cinema){
+    if(d>=0){
+      e.preventDefault()
+      if(!e.repeat){
+        if(d%2)changeLens(lens+(d===3?1:-1))
+        else tuneBy(d===0?1:-1)
+      }
+      return
+    }
+    if(key==='a'&&!e.repeat&&!transmission()){fly();return}
+  }
+  if(key==='f'&&!e.repeat&&game.cinema?.flight!=null){fly();return}
+  if(key==='a'&&!e.repeat&&airborne){fly();return}
+  if(['=','+','-','_'].includes(key)&&canZoom()){
+    e.preventDefault();if(!e.repeat)changeLens(lens+('=+'.includes(key)?1:-1));return
+  }
   if(d>=0 && e.target!==el('dial')){e.preventDefault();stop();snap();step(position+shifts[mod(d-angle/quarter,4)])}
   if(key==='a'&&!e.repeat&&transmission()&&!complete()){stop();acknowledge()}
   if(key==='q'||key==='e'){
     const delta=key==='q'?-1:1
     if(tuning())tuneBy(delta)
-    else turn(angle+delta*(game.bridges.length?quarter:1))
+    else turn(angle+delta*(game.bridges.length||game.cinema?quarter:1))
   }
   if(key==='r')reset()
   if(key===' ' && e.target.tagName!=='BUTTON'){e.preventDefault();if(!e.repeat)spin()}
 })
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()})
+document.addEventListener('keyup',e=>{if(e.key.toLowerCase()==='b')heldB=false})
+window.addEventListener('blur',()=>{heldB=false})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop();syncClock()})
 @@STUDIO@@
 </script>
 </body>

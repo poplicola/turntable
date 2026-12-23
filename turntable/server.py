@@ -40,7 +40,12 @@ def edit(world, edits, settings):
             scene[target][z] = row[:x] + char + row[x + 1 :]
     if "map" in settings or "heights" in settings:
         raise WorldError("Use the edits list for changes to map and heights")
-    return validate({**scene, **settings})
+    result = {**scene, **settings}
+    if settings.get("cinema", False) is None:
+        result.pop("cinema", None)
+    if settings.get("seconds", False) is None:
+        result.pop("seconds", None)
+    return validate(result)
 
 
 def make_server(workspace, gbdk=None):
@@ -98,10 +103,23 @@ def make_server(workspace, gbdk=None):
                 "item": ["gem", "star", "key"],
                 "rule": ["gather", "sequence", "ferry"],
                 "camera": ["perspective", "orthographic"],
+                "cinema": {
+                    "example": {
+                        "zoom": True,
+                        "flight": 1,
+                        "orbit": True,
+                        "shots": [
+                            {"x": 7, "z": 7, "lens": 2, "frames": 145},
+                            {"x": 4, "z": 3, "lens": 1, "frames": 68},
+                        ],
+                    },
+                    "rules": "Optional. Requires perspective. zoom enables B+Up/Down, flight is pickups to unlock B+A (0 immediate, null off). Use up to 8 shots. x,z 0–14. lens 0 near, 1 middle, 2 whole island. frames 12–240 per shot. For a full opening spin set orbit=true, start with lens 2 and allow at least 2*views+1 ticks for the first shot. Returns to spawn automatically. In edit_world pass cinema=null to remove.",
+                },
                 "bridges": "Optional list of {x,z,bearing} on separated + cells. Bearing 0..3 counts right quarter turns from start.",
                 "views": [16, 32, 64],
                 "frequency": "Optional final radio puzzle. 1 to 5 NESW letters, e.g. WEN. Turn to a heading with B and press A for each letter at the exit.",
                 "story": 'Optional in-ROM story object. intro is one page, signals is an array of pages in pickup order (up to item count), ending is an array of up to three pages. A page is an array of exactly two lines, each 1-20 uppercase A-Z, spaces or digits 1-5. For adventures put the ending here. Example: {"intro":["THE MILL IS STILL","FIND THE WIND"],"ending":[["THE SAILS TURN","BREAD FOR EVERYONE"]]}',
+                "seconds": "Optional time limit from 1 to 255 seconds to reach the exit. Pauses for dialogue, help and radio. In edit_world pass seconds=null to remove.",
                 "auto_walk": "boolean",
                 "colors": "#RRGGBB overrides for grass, water, path, roof, tree, rock",
             },
@@ -111,7 +129,7 @@ def make_server(workspace, gbdk=None):
     def create_world(
         template: str = "moonfall", seed: int | None = None, title: str | None = None, count: int = 3
     ) -> dict:
-        """Return a complete editable world. Choose last-orbit for a space story, moonfall for a raised perspective island, willow, north, cinder or pass a numeric seed for a new layout with count items."""
+        """Return a complete editable world. Choose lighthouse for scripted zoom, orbiting at three heights and unlockable flight, last-orbit for a space story, moonfall for a raised perspective island, willow, north, cinder or pass a numeric seed for a new layout with count items."""
         w = example(template) if seed is None else generate(seed, count=count)
         if title is not None:
             w["title"] = title
@@ -175,11 +193,13 @@ def make_server(workspace, gbdk=None):
             recordings[path.name] = path / "test"
         if source:
             result["source"] = str(path / "source")
-        if (path / "test/story.png").is_file():
-            story = path / "test/story.png"
-            result["story_proof"] = str(story)
-            return [json.dumps(result), Image(path=proof), Image(path=story)]
-        return [json.dumps(result), Image(path=proof)]
+        images = [Image(path=proof)]
+        for name in ("story", "camera"):
+            sheet = path / "test" / (name + ".png")
+            if sheet.is_file():
+                result[name + "_proof"] = str(sheet)
+                images.append(Image(path=sheet))
+        return [json.dumps(result), *images]
 
     @server.tool(structured_output=False)
     def test_rom(build_id: str, guide_turns: int | None = None):
@@ -201,6 +221,8 @@ def make_server(workspace, gbdk=None):
         evidence = [json.dumps({"folder": str(dest), **info}), Image(path=dest / "proof.png")]
         if (dest / "story.png").is_file():
             evidence.append(Image(path=dest / "story.png"))
+        if (dest / "camera.png").is_file():
+            evidence.append(Image(path=dest / "camera.png"))
         return evidence
 
     @server.tool(structured_output=False)
@@ -213,6 +235,8 @@ def make_server(workspace, gbdk=None):
         """Play the actual ROM. Begin at title, or branch from a previous play id with from_id.
         Or give one checkpoint name from test.checkpoints (spawn, bridge-1, pickup-1,
         receiver, ending-1, won) to replay verified inputs to that point, then apply actions.
+        With a scripted opening use ["start","a"] to skip. Try "b up", "b down",
+        "b a" to fly, "a" to land. Use overview or flight checkpoints when listed.
         Example actions ["start","b right","up",{"buttons":"a","frames":90}].
         Buttons are a b start select up down left right. A tap is 3 frames then 18 released
         (48 for B). Use frames and release to override. [] just inspects. Up to 128 actions

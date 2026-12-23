@@ -1,0 +1,15 @@
+/* Director state is visible to the controller-only validation suite.
+ * Grade 0/4/8 = walking, ridge and aerial lenses respectively. */
+#define OPENING 4
+volatile uint8_t __at(0xc50f) grade;
+volatile uint8_t __at(0xc510) airborne;
+volatile uint8_t __at(0xc511) target_grade;
+volatile uint16_t __at(0xc512) reel;
+static uint8_t display_page;
+volatile uint8_t __at(0xc514) film_angle;
+static uint8_t flight_hint, beat;
+extern uint8_t can_zoom, launch_at, shot_x, shot_y, shot_lens, repeat_view;
+extern uint16_t film_length;
+extern uint8_t landing[225];
+void prepare_film(uint8_t who,uint8_t token,uint8_t space) BANKED;
+void read_shot(uint16_t frame) BANKED;

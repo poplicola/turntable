@@ -8,7 +8,8 @@ from pathlib import Path
 
 import numpy as np
 
-from .world import directions, encoded_heights, story_bytes, targets
+from . import cinema
+from .world import ART_SIZE, art_bytes, encoded_heights, packed_directions, story_bytes, targets
 
 HUD = [[16, 24, 48], [255, 248, 220], [255, 191, 64], [96, 216, 232]]
 
@@ -28,19 +29,23 @@ def header(world):
     cells = "".join(world["map"])
     heights = encoded_heights(world)
     items = [i for i, c in enumerate(cells) if c == "*"]
-    rows = ",\n".join("{" + array(directions(world, t)) + "}" for t in targets(world))
+    rows = ",\n".join("{" + array(packed_directions(world, t)) + "}" for t in targets(world))
     return f'''#define PRESET_ROUTES 1
 #define RULE {("gather", "sequence", "ferry").index(world["rule"])}
+#ifndef VIEWS
 #define VIEWS {world["views"]}
+#endif
 #define START_CELL {cells.index("@")}
 #define EXIT_CELL {cells.index(">")}
 #define ITEM_COUNT {len(items)}
 #define HERO {("scout", "mage", "bot", "astronaut").index(world["hero"])}
 #define ITEM {("gem", "star", "key").index(world["item"])}
 #define AUTO_WALK {int(world["auto_walk"])}
-static const uint8_t routes[ITEM_COUNT+1][225]={{{rows}}};
+#define TIME_LIMIT {world.get("seconds", 0)}
+static const uint8_t routes[ITEM_COUNT+1][57]={{{rows}}};
 static const char title[]="{world["title"]}";
 static const uint8_t items[ITEM_COUNT]={{{array(items)}}};
+const uint8_t custom_art[{ART_SIZE}]={{{array(list(art_bytes(world)))}}};
 static const uint8_t mission[385]={{{array(list(story_bytes(world)))}}};
 static const uint8_t heights[225]={{{array(heights)}}};
 '''
@@ -77,7 +82,11 @@ def write_source(folder, world, payloads):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "world.h").write_text(header(world), encoding="ascii")
-    notice = f"#pragma bank {world['views'] * 2 - 1}\nconst unsigned char notice[]={{\n"
+    if "cinema" in world:
+        film = cinema.program(world, payloads)
+        rows = [",".join(map(str, film[j : j + 32])) for j in range(0, len(film), 32)]
+        (folder / "sequence.h").write_text(",\n".join(rows) + "\n", encoding="ascii")
+    notice = f"#pragma bank {cinema.banks(world) - 1}\nconst unsigned char notice[]={{\n"
     notice += "".join(
         ",".join(map(str, NOTICE[i : i + 32])) + ",\n" for i in range(0, len(NOTICE), 32)
     )
@@ -100,7 +109,7 @@ def resources(folder):
 def inspect_rom(rom, payloads):
     if len(rom) < 0x150 or rom[0x143] != 0xC0 or rom[0x147] != 0x19 or rom[0x149] != 0:
         raise ValueError("Expected a Game Boy Color only MBC5 ROM without battery")
-    if len(rom) != 32768 << rom[0x148] or len(rom) > 2097152:
+    if len(rom) != 32768 << rom[0x148] or len(rom) > 4194304:
         raise ValueError("Unexpected ROM size")
     if rom[0x14D] != (-sum(rom[0x134:0x14D]) - 25) & 255:
         raise ValueError("Header checksum mismatch")
@@ -142,6 +151,9 @@ def compile_rom(world, payloads, dest, gbdk, source=False):
             "game.gbc",
             "main.c",
         ]
+        if "cinema" in world:
+            argv[1:1] = ["-DTT_CAMERA", f"-DVIEWS={world['views']}"]
+            argv.append("director.c")
         argv.append("notice.c")
         argv += sorted(p.name for p in root.glob("view*.c"))
         result = subprocess.run(

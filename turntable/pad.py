@@ -46,10 +46,20 @@ def observe(r, world):
     scene, cell, bearing, items = r.m[0xC500:0xC504]
     return {
         "frame": r.frames,
-        "scene": ("title", "play", "won", "help")[scene],
+        "scene": ("title", "play", "won", "help", "opening", "timeout")[scene],
+        **({"seconds_left": r.m[0xC515]} if "seconds" in world else {}),
+        **(
+            {
+                "lens": r.m[0xC50F] / 4,
+                "flying": bool(r.m[0xC510]),
+                "shot_tick": r.m[0xC512] + 256 * r.m[0xC513],
+            }
+            if "cinema" in world
+            else {}
+        ),
         "x": cell % 15,
         "z": cell // 15,
-        "angle": bearing * 360 / world["views"],
+        "angle": (r.m[0xC514] if scene == 4 else bearing) * 360 / world["views"],
         "moving": bool(r.m[0xC50A]),
         "radio_page": r.m[0xC50D],
         "tuning_letter": r.m[0xC50E],

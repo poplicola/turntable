@@ -2,7 +2,30 @@
 
 The browser works on its own. For a coding agent, start with the [Turntable skill](../skills/turntable/SKILL.md). For a client that supports local MCP tools, the connector also sends back actual screenshots and a record of the buttons it pressed.
 
-## Set up once
+## Codex plugin
+
+Choose one installation method. If you've already used Mac Setup or configured the connector by hand, leave that copy in place.
+
+For the Codex CLI with [uv](https://docs.astral.sh/uv/) available, unzip **Turntable-Codex-v1.4.zip** somewhere permanent. Open the extracted folder in Codex and paste the request in **Start Here.txt**. Or run both commands from that folder.
+
+```sh
+codex plugin marketplace add .
+codex plugin add turntable@turntable-kit
+```
+
+Restart Codex. In a new chat, ask Turntable to build the lighthouse example and show the opening and ending. The plugin uses the bundled wheel, downloads Python 3.12 if needed and installs the dependencies into uv's cache. Finished games go in `~/Turntable Games`. The first launch needs network access. See [OpenAI's plugin packaging guide](https://developers.openai.com/plugins/build/plugins) for local marketplace details.
+
+To remove just this installation, run `codex plugin remove turntable@turntable-kit` followed by `codex plugin marketplace remove turntable-kit`. Your games stay in place.
+
+If you're working from the source checkout, `codex/` contains the packaging templates. Build the complete catalog with `python tools/plugin.py path/to/turntable_gbc-1.4.0-py3-none-any.whl out-plugin`. The release script also makes this archive. To exercise a fresh local Codex profile on macOS, run `python tests/codex_camera.py --plugin out-plugin/*.zip plugin-check`. That check starts an ephemeral thread and calls tools directly without sending a turn to a model.
+
+## Codex on a Mac
+
+On Apple silicon with macOS 14 or newer, open the separate **Turntable Setup** app and click **Install**. Restart Codex and try the prompt below. The app installs the skill and connector together. See [installation and removal](install-mac.md).
+
+> Use $turntable and the lighthouse example to make a new island. Open with a wide orbit, move in on a landmark, then settle on the player. Let me fly after one pickup. Build the game and show me the camera test and ending.
+
+## Manual setup
 
 From the folder containing pyproject.toml, use Python 3.11 or newer. On macOS or Linux, run the following in a terminal. If you've already made the virtual environment, skip the first line.
 
@@ -42,6 +65,18 @@ Use the absolute path to the executable inside the environment. On Windows the e
 ```
 
 The client launches the process over standard input and output. There is no listening port. A browser-only chat without a local MCP client can still use **Copy AI prompt**. Your chat provider may receive the maps, images and local paths returned to the client. The server doesn't flash cartridges or publish files.
+
+## Camera controls in a chat
+
+Ask for `create_world(template="lighthouse")`. In `edit_world`, pass the following as `settings` to change the whole opening. Setting `cinema` to null in this tool removes the camera package. For standalone JSON, omit that property entirely.
+
+```json
+{"camera":"perspective","cinema":{"orbit":true,"zoom":true,"flight":1,"shots":[{"x":7,"z":7,"lens":2,"frames":145},{"x":3,"z":2,"lens":1,"frames":72}]}}
+```
+
+To add a time trial, pass `{"seconds":45,"auto_walk":false}` as `settings` in `edit_world`. Set seconds to null in that tool to remove the clock. A timed `press_buttons` result includes `seconds_left`. Scene `timeout` means the player missed the deadline.
+
+After a verified `build_rom`, inspect the camera image and the checkpoints listed under `test`. Try `press_buttons` with `checkpoint="flight"` and `actions=["b up","b right","a"]` when that checkpoint exists. The result includes `lens`, `flying` and `shot_tick`. From the title, `["start","a"]` skips a scripted opening. Get [the full camera format](engine.md#camera-moves) for bounds and timing.
 
 ## First request
 

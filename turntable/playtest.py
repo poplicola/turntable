@@ -17,6 +17,7 @@ from PIL import Image
 
 from .build import dump, staging, world_hash
 from .cartridge import BANK, DATA_SIZE, inspect_rom
+from .cinema import banks, lenses, track
 from .pack import decode
 from .world import DIRECTIONS, cells, load, route
 
@@ -139,12 +140,77 @@ def verify_build(folder):
     return world, binary, payloads
 
 
+def play_opening(r, world, binary, images, dest):
+    """Read each published camera page back from the LCD on the following frame.
+
+    Starting the next transfer can change the working projection before
+    the last one is scanned out. The visible page bit is the commit point.
+    """
+    poses = list(lenses(world))
+    pages = [binary[(i + 1) * BANK : (i + 1) * BANK + DATA_SIZE] for i in range(len(poses))]
+    script = track(world, pages)
+    ticks = len(script) // 3
+    # Reel ticks can skip a duplicate view during a two-frame transfer.
+    # Use the actual playhead, then allow one frame for the LCD to scan out.
+    ends = list(itertools.accumulate(shot["frames"] for shot in world["cinema"]["shots"]))
+    frames = []
+    changes = [g for i, g in enumerate(script[::3]) if i == 0 or script[(i - 1) * 3] != g]
+    m = r.m
+    initial = r.frames
+    previous = (m[0xFF40] >> 3) & 1
+    r.act(2, "start")
+    check(m[0xC500] == 4, "opening did not start")
+    seen = 0
+    while m[0xC500] == 4 and r.frames - initial <= ticks + len(changes) * 2 + 24:
+        page = (m[0xFF40] >> 3) & 1
+        latch = None
+        if page != previous:
+            check(seen < len(changes), "unexpected projection during opening")
+            code = changes[seen]
+            data = pages[poses.index((max(0, code - 8), min(8, code) / 4))]
+            offset = 5632 + 2 * m[0xC501]
+            latch = assert_landscape(
+                r, np.asarray(decode(data)), data[offset : offset + 2], m[0xC501]
+            )
+            previous = page
+            seen += 1
+        r.act(1, "start" if r.frames - initial < 5 else "")
+        if latch is not None:
+            verify_lcd(r, latch)
+        reel = m[0xC512] + 256 * m[0xC513]
+        if len(frames) < len(ends) and reel > ends[len(frames)]:
+            frames.append(r.snap())
+        elapsed = r.frames - initial
+        if elapsed in (9, ticks // 5, ticks // 2, 3 * ticks // 4):
+            images.append(r.snap())
+            if elapsed == 9:
+                images[-1].save(dest / "opening.png")
+    check(m[0xC512] + 256 * m[0xC513] == ticks and m[0xC500] == 1, "opening did not finish")
+    check(seen == len(changes), "missing camera projection")
+    check(len(frames) == len(ends), "opening missed a shot")
+    cols = min(3, len(frames))
+    sheet = Image.new("RGB", (320 * cols, 288 * ((len(frames) + cols - 1) // cols)), "#0c0d29")
+    for index, frame in enumerate(frames):
+        tile = frame.resize((320, 288), Image.Resampling.NEAREST)
+        sheet.paste(tile, (320 * (index % cols), 288 * (index // cols)))
+    sheet.save(dest / "shots.png")
+    return {"opening_ticks": ticks, "opening_frames": r.frames - initial, "opening_views": seen}
+
+
 def test_build(folder, output):
     folder = Path(folder)
     world, binary, payloads = verify_build(folder)
     start = cells(world).index("@")
     goal = cells(world).index(">")
     plan = route(world)
+    limit = world.get("seconds")
+    locks = {a["z"] * 15 + a["x"]: a["bearing"] for a in world.get("bridges", [])}
+    quarter = world["views"] // 4
+    # A camera stress test spends time on the clock. Keep short trials
+    # focused on the actual route, including every required bridge turn.
+    budget = 15 * len(plan) + 4 * world["views"] + 480
+    budget += sum(a["cell"] in locks for a in plan) * (6 * quarter + 38)
+    quick = bool(limit and limit * 60 < budget)
     with staging(output) as dest, tempfile.TemporaryDirectory() as d:
         rom = Path(d) / "run.gbc"
         rom.write_bytes(binary)
@@ -155,8 +221,16 @@ def test_build(folder, output):
             check(m[0xC500] == 0 and m[0xFF4D] & 128, "expected title and GBC double speed")
             snaps = [r.snap()]
             snaps[0].save(dest / "title.png")
-            r.act(5, "start")
-            r.act(26)
+            film = world.get("cinema", {})
+            shots = film.get("shots", [])
+            flight = film.get("flight")
+            camera_frames = []
+            camera = {}
+            if shots:
+                camera = play_opening(r, world, binary, camera_frames, dest)
+            else:
+                r.act(5, "start")
+            r.act(3 if quick else 26)
             check(m[0xC500:0xC504] == [1, start, 0, 0], "wrong starting point")
             marks = {}
 
@@ -167,23 +241,81 @@ def test_build(folder, output):
                     "angle": m[0xC502],
                     "scene": m[0xC500],
                     "items": m[0xC503],
+                    **({"seconds_left": m[0xC515]} if limit else {}),
                 }
 
             mark("spawn")
             snaps.append(r.snap())
             snaps[-1].save(dest / "spawn.png")
-            r.act(5, "start")
-            r.act(10)
-            check(m[0xC500] == 3, "help did not open")
-            snaps.append(r.snap())
-            r.act(5, "b")
-            r.act(12)
-            check(m[0xC500] == 1, "help did not close")
-            cw = orbit(r, world, payloads, 1, snaps)
-            ccw = orbit(r, world, payloads, -1)
-            locks = {a["z"] * 15 + a["x"]: a["bearing"] for a in world.get("bridges", [])}
-            quarter = world["views"] // 4
+
+            def tap(key):
+                r.act(4, key)
+                r.act(21)
+
+            def confirm_view(grade):
+                check(m[0xC50F] == m[0xC511] == grade, "wrong camera height")
+                offset = (1 + world["views"] * (grade // 4) + m[0xC502]) * BANK
+                data = binary[offset : offset + DATA_SIZE]
+                xy = 5632 + 2 * m[0xC501]
+                latch = assert_landscape(r, np.asarray(decode(data)), data[xy : xy + 2], m[0xC501])
+                r.act()
+                verify_lcd(r, latch)
+
+            def try_flight():
+                if quick or flight is None or camera.get("landed") or m[0xC503].bit_count() < flight:
+                    return
+                at = m[0xC501]
+                if m[0xC500] != 1 or m[0xC50D] or m[0xC50E] or cells(world)[at] not in ".=@":
+                    return
+                tap("b a")
+                check(m[0xC510] == 1, "flight failed to launch")
+                confirm_view(4)
+                mark("flight")
+                camera_frames.append(r.snap())
+                r.snap().save(dest / "flight.png")
+                tap("b up")
+                confirm_view(8)
+                camera_frames.append(r.snap())
+                tap("a")
+                confirm_view(0)
+                check(not m[0xC510] and m[0xC501] == at, "did not land where expected")
+                camera["landed"] = True
+
+            if film and not quick:
+                camera_frames.append(r.snap())
+                confirm_view(0)
+                if flight:
+                    tap("b a")
+                    check(not m[0xC510], "glider unlocked too soon")
+                if film["zoom"]:
+                    for level in (4, 8, 4, 0):
+                        tap("b up" if level > m[0xC50F] else "b down")
+                        confirm_view(level)
+                        if level == 8:
+                            mark("overview")
+                            r.snap().save(dest / "overview.png")
+                        if len(camera_frames) < (7 if shots else 3):
+                            camera_frames.append(r.snap())
+                    camera["zoom"] = True
+                try_flight()
+            cw, ccw = [], []
+            if not quick:
+                r.act(5, "start")
+                r.act(10)
+                check(m[0xC500] == 3, "help did not open")
+                snaps.append(r.snap())
+                r.act(5, "b")
+                r.act(12)
+                check(m[0xC500] == 1, "help did not close")
+                cw = orbit(r, world, payloads, 1, snaps)
+                ccw = orbit(r, world, payloads, -1)
             pages = []
+
+            def check_time():
+                check(
+                    m[0xC500] != 5,
+                    f"The walking replay ran out of time at {limit}s. Increase seconds or shorten the route.",
+                )
 
             def aim(target):
                 for _ in range(2):
@@ -191,7 +323,8 @@ def test_build(folder, output):
                     if not diff:
                         break
                     r.act(3, "b left" if diff == 3 else "b right")
-                    r.act(quarter * 3 + 16)
+                    r.act(quarter * 2 + 2 if quick else quarter * 3 + 16)
+                    check_time()
                 check(m[0xC502] == target * quarter, "camera not aligned")
 
             crossings = 0
@@ -206,7 +339,8 @@ def test_build(folder, output):
                     aim(locks[dest_cell])
                 face = DIRECTIONS.index(action["button"])
                 r.act(3, DIRECTIONS[(face + m[0xC502] // quarter) % 4])
-                r.act(12)
+                r.act(7 if quick else 12)
+                check_time()
                 check(
                     m[0xC501] == action["cell"] and not m[0xC50A],
                     f"step {i + 1} expected {action['cell']}, got {m[0xC501]}",
@@ -215,17 +349,22 @@ def test_build(folder, output):
                 if count > collected:
                     mark(f"pickup-{count}")
                 if count > collected and count <= len(signals):
+                    if quick:
+                        r.act(5)
                     check(m[0xC50D] == count, "missing pickup story")
                     pages.append(r.snap())
                     r.act(3, "a")
-                    r.act(14)
+                    r.act(2 if quick else 14)
                     check(not m[0xC50D], "pickup text stuck")
                 collected = count
+                try_flight()
                 if i in (len(plan) // 3, 2 * len(plan) // 3):
                     snaps.append(r.snap())
             for j, letter in enumerate(world.get("frequency", "")):
                 check(m[0xC50E] == j + 1, "radio not active")
                 if j == 0:
+                    if quick:
+                        r.act(5)
                     mark("receiver")
                     pages.append(r.snap())
                 aim("NESW".index(letter))
@@ -256,7 +395,7 @@ def test_build(folder, output):
             r.act(4, "start")
             r.act(80)
             check(m[0xC500] == 0 and m[0xC503] == 0, "replay did not reset")
-            sheet = Image.new("RGB", (480, 432))
+            sheet = Image.new("RGB", (480, 144 * ((len(snaps) + 2) // 3)), "#0c0d29")
             for k, image in enumerate(snaps):
                 sheet.paste(image, (160 * (k % 3), 144 * (k // 3)))
             sheet.save(dest / "proof.png")
@@ -270,12 +409,30 @@ def test_build(folder, output):
                 "radio_steps": len(world.get("frequency", "")),
                 "ending_pages": len(story.get("ending", [])),
                 "checked_views": len(cw) + len(ccw),
-                "turn_frames": [cw[-1], ccw[-1]],
+                "turn_frames": [cw[-1], ccw[-1]] if cw else [],
+                **(
+                    {
+                        "seconds": limit,
+                        "seconds_left": marks["won"]["seconds_left"],
+                        "skipped_camera_checks": quick,
+                    }
+                    if limit
+                    else {}
+                ),
                 "intervals": {str(k): v for k, v in sorted(gaps.items())},
                 "double_speed": True,
                 "won": True,
                 "restarted": True,
             }
+            if camera_frames:
+                results["camera"] = camera
+                width = min(3, len(camera_frames))
+                sheet = Image.new(
+                    "RGB", (160 * width, 144 * ((len(camera_frames) + width - 1) // width)), "#0c0d29"
+                )
+                for i, frame in enumerate(camera_frames):
+                    sheet.paste(frame, (160 * (i % width), 144 * (i // width)))
+                sheet.save(dest / "camera.png")
             dump(dest / "checkpoints.json", {"sha256": results["sha256"], "points": marks})
             dump(dest / "buttons.json", r.log)
             dump(dest / "results.json", results)
@@ -294,7 +451,7 @@ def test_download(rom, world_path, output):
     if not world_path.is_file():
         raise ValueError(f"Missing {world_path.name}. Download Source JSON and pass --world FILE.")
     world = load(world_path)
-    if rom.stat().st_size != 2 * world["views"] * BANK:
+    if rom.stat().st_size != banks(world) * BANK:
         raise ValueError("ROM size does not match the number of views in the map")
     if not templates():
         raise ValueError("This installation has no matching linked runtime for browser exports")

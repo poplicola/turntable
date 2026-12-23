@@ -261,8 +261,11 @@
     for(let level=0;level<=maxLevel;level++) {
       const data=new Uint8Array(size*size).fill(255);
       const draw=new Pixels(size,data);
+      let radius2=0;
       for(const {x,z,u,v,h} of cells) {
         if(h<level) continue;
+        // Far corner plus one texture pixel of slack for rounding.
+        radius2=Math.max(radius2,(Math.abs(x-7)+13/24)**2+(Math.abs(z-7)+13/24)**2);
         const links=offsets.map(([a,b])=>upper[z+b]?.[x+a]>=level);
         patch(draw,u,v,12,links,GRASS);
       }
@@ -286,7 +289,7 @@
         draw.oval(u-9,v-7,width,20,insets,SHADE);
       }
       for(let i=0;i<mask.length;i++) if(mask[i]===255) data[i]=255;
-      slices.push(data);
+      slices.push({slice:data,radius2});
     }
     cachedKey=key;
     cachedSlices=slices;
@@ -375,30 +378,45 @@
     return pixels;
   }
 
-  function relief(grid,heights,c,s,theme,shift) {
+  // Reproject from a continuous camera path. Match _LENSES in render.py.
+  // Each row is distance, width, depth step, elevation step, baseline, sky lift.
+  const lenses=[[18,12,6,6,94,0],[25,9,5.75,4.25,96,2],[36,6.75,4.875,2.625,97,4]];
+  function lensAt(level) {
+    if(!Number.isFinite(level)||level<0||level>2) throw new RangeError("Lens must be between 0 and 2");
+    const i=Math.floor(level);
+    return i===level?lenses[i]:lenses[i].map((a,k)=>a+(lenses[i+1][k]-a)*(level-i));
+  }
+
+  function relief(grid,heights,c,s,theme,shift,view) {
+    const [distance,stride,step,rise,baseline,sky]=view;
     const pixels=sea(theme,shift), depth=new Float64Array(count).fill(-100);
     if(theme!=="orbit"){
-      pixels.fill(INK,0,48*width);
+      const lift=round(sky),horizon=48-lift;
+      pixels.fill(INK,0,horizon*width);
       for(let x=0;x<width;x++){
         const i=(x-shift/2+1024)%256,r=(x-shift+1024)%128;
-        if(i%17===4) pixels[((i*31)%35+3)*width+x]=LIGHT;
-        for(let y=20;y<38;y++)
-          if((i-109)**2+(y-29)**2<=64 && (i-106)**2+(y-26)**2>54) pixels[y*width+x]=LIGHT;
+        if(i%17===4 && (i*31)%35+3>=lift) pixels[((i*31)%35+3-lift)*width+x]=LIGHT;
+        if(lift<4)for(let y=20;y<38;y++)
+          if((i-109)**2+(y-29)**2<=64 && (i-106)**2+(y-26)**2>54) pixels[(y-lift)*width+x]=LIGHT;
         const slope=(p,k)=>Math.floor(Math.abs(r-p)/k);
         const ridge=Math.max(1,14-slope(22,2),9-slope(40,2),12-slope(96,3));
         const hill=Math.max(1,7-slope(12,3),5-slope(53,4),8-slope(83,3));
-        for(let y=48-Math.max(ridge,hill);y<48;y++) pixels[y*width+x]=y>=48-hill?TREE:DEEP;
-        if(r%24<16)pixels[48*width+x]=SURF;
-        if(r%36<10)pixels[50*width+x]=DEEP;
+        for(let y=horizon-Math.max(ridge,hill);y<horizon;y++) pixels[y*width+x]=y>=horizon-hill?TREE:DEEP;
+        if(r%24<16)pixels[horizon*width+x]=SURF;
+        if(r%36<10)pixels[(horizon+2)*width+x]=DEEP;
       }
     }
-    texture(grid,heights,theme).forEach((slice,h)=>{
+    texture(grid,heights,theme).forEach(({slice,radius2},h)=>{
       const top=new Uint8Array(count).fill(255), ds=[], lengths=[], edges=[];
       for(let y=0;y<height;y++){
-        const row=y-94,d=18*(row+6*h)/(108+row),scale=18/(18-d),along=24*d;
-        ds.push(d); lengths.push(round(scale*(h?6:3)));
-        for(let x=0;x<width;x++){
-          const across=(x-128)*2/scale;
+        const row=y-baseline,d=distance*(row+rise*h)/(step*distance+row);
+        const scale=distance/(distance-d),along=24*d;
+        ds.push(d); lengths.push(round(scale*(h?rise:rise/2)));
+        // Intersect this row with the disk enclosing the slice.
+        if(d*d>radius2) continue;
+        const span=Math.ceil(Math.sqrt(radius2-d*d)*stride*scale);
+        for(let x=Math.max(0,128-span);x<=Math.min(width-1,128+span);x++){
+          const across=(x-128)*(24/stride)/scale;
           const u=round(180+c*across+s*along),v=round(180-s*across+c*along);
           if(u>=0 && v>=0 && u<size && v<size) top[y*width+x]=slice[v*size+u];
         }
@@ -423,7 +441,7 @@
   function ground(grid,heights,c,s,theme,shift) {
     const pixels=sea(theme,shift);
     const top=new Uint8Array(count), face=new Uint8Array(count);
-    texture(grid,heights,theme).forEach((slice,h)=>{
+    texture(grid,heights,theme).forEach(({slice},h)=>{
       top.fill(255);
       face.fill(0);
       for(let y=0;y<height;y++) {
@@ -626,12 +644,13 @@
     }
   }
 
-  function render(world,angle) {
+  function render(world,angle,lens=0) {
+    const view=lensAt(lens), [distance,stride,step,rise,baseline]=view;
     const grid=world.map, heights=world.heights || Array(15).fill("000000000000000");
     const t=angle*2*Math.PI/(world.views || 32);
     const c=Number(Math.cos(t).toFixed(14)), s=Number(Math.sin(t).toFixed(14));
     const perspective=world.camera==="perspective", theme=world.theme || "meadow";
-    const {pixels:px,depth}=perspective?relief(grid,heights,c,s,theme,angle*512/(world.views||32)):
+    const {pixels:px,depth}=perspective?relief(grid,heights,c,s,theme,angle*512/(world.views||32),view):
       {pixels:ground(grid,heights,c,s,theme,angle*512/(world.views||32))};
     const foreground=perspective?depth.slice():null,actors=new Uint8Array(225);
     const draw=new Pixels(width,px), xy=new Uint8Array(450), objects=[];
@@ -639,9 +658,9 @@
       const tile=grid[z][x];
       const h="~+".includes(tile)?0:Number(heights[z][x]);
       const along=(x-7)*s+(z-7)*c;
-      const scale=perspective?18/(18-along):1;
-      const u=Math.max(0,Math.min(255,round(128+12*((x-7)*c-(z-7)*s)*scale)));
-      const v=Math.max(0,Math.min(223,round(perspective?94+(6*along-6*h)*scale:112+8*along-4*h)));
+      const scale=perspective?distance/(distance-along):1;
+      const u=Math.max(0,Math.min(255,round(128+(perspective?stride:12)*((x-7)*c-(z-7)*s)*scale)));
+      const v=Math.max(0,Math.min(223,round(perspective?baseline+(step*along-rise*h)*scale:112+8*along-4*h)));
       const i=(z*15+x)*2;
       xy[i]=u;xy[i+1]=v;
       if(tile==="+" && (world.bridges||[]).some(a=>a.x===x && a.z===z && angle!==a.bearing*world.views/4))continue;
@@ -662,7 +681,7 @@
       else if(tile==="H") scene.home();
       else if(tile==="T") scene.tower();
       if(perspective){
-        const scale=18/(18-along);
+        const scale=(stride/12)*distance/(distance-along);
         for(let row=Math.max(0,v-64);row<Math.min(height,v+18);row++){
           const sy=round((row-v)/scale)+40;
           if(sy<0 || sy>=56) continue;
@@ -685,7 +704,8 @@
     }
     if(perspective)for(let i=0;i<225;i++){
       const u=xy[2*i],v=xy[2*i+1],along=(i%15-7)*s+(Math.floor(i/15)-7)*c;
-      const tier=along < -2.5?2:along < 1.5?1:0;
+      const scale=(stride/12)*distance/(distance-along);
+      const tier=scale<18/20.5?2:scale<18/16.5?1:0;
       let clip=0;
       if(u>=2 && u<254 && v>=6)for(let j=0;j<2;j++){
         let count=0;

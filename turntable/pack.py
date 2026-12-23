@@ -34,9 +34,7 @@ def _reuse(tiles):
     keys = []
     for mode in range(4):
         t = _flip(tiles, mode).reshape(-1, 16, 4).astype(np.uint8)
-        keys.append(
-            (t[:, :, 0] << 6) | (t[:, :, 1] << 4) | (t[:, :, 2] << 2) | t[:, :, 3]
-        )
+        keys.append((t[:, :, 0] << 6) | (t[:, :, 1] << 4) | (t[:, :, 2] << 2) | t[:, :, 3])
     data = np.stack(keys, axis=1)
     consecutive = np.ascontiguousarray(data).view(">u8").reshape(-1, 4, 2)
     modes = np.lexsort((consecutive[:, :, 1], consecutive[:, :, 0]), axis=1)[:, 0]
@@ -44,14 +42,12 @@ def _reuse(tiles):
     unique, inv, counts = np.unique(
         canonical.view("V16").reshape(-1), return_inverse=True, return_counts=True
     )
-    patterns = ((unique.view(np.uint8).reshape(-1, 16, 1) >> [6, 4, 2, 0]) & 3).astype(
-        np.uint8
-    )
+    patterns = ((unique.view(np.uint8).reshape(-1, 16, 1) >> [6, 4, 2, 0]) & 3).astype(np.uint8)
     return patterns.reshape(-1, 8, 8), inv.reshape(-1), modes, counts
 
 
-def project(world, index, actors=None):
-    raw, xy = render(world, index, actors)
+def project(world, index, actors=None, lens=0):
+    raw, xy = render(world, index, actors, lens) if lens else render(world, index, actors)
     pal = np.asarray(palettes(world), dtype=np.uint8) & 248
     tiles, choices = _fit(np.asarray(raw), pal)
     patterns, ids, modes, counts = _reuse(tiles)
@@ -69,9 +65,7 @@ def _reduce(patterns, ids, modes, counts, choices, pal, limit=240):
     costs = ((deltas**2) * [3, 4, 2]).sum(axis=3).astype(np.int32)
     # Reduce matrix cost by finding the nearest candidates in Hamming space.
     # Four uint64 masks encode the 64 positions of each color in a pattern.
-    masks = np.packbits(
-        patterns.reshape(n, 1, 64) == np.arange(4)[None, :, None], axis=2
-    )
+    masks = np.packbits(patterns.reshape(n, 1, 64) == np.arange(4)[None, :, None], axis=2)
     masks = masks.view(np.uint64).reshape(n, 4)
     equal = np.zeros((n, n), dtype=np.uint8)
     if hasattr(np, "bitwise_count"):
@@ -111,11 +105,9 @@ def _reduce(patterns, ids, modes, counts, choices, pal, limit=240):
     if remaining > limit:
         # Extremely dense worlds can exhaust the shortlist. Preserve the
         # most referenced survivors, then refit all discarded patterns.
-        keep[
-            np.flatnonzero(keep)[
-                np.argsort(counts[keep], kind="stable")[: remaining - limit]
-            ]
-        ] = False
+        keep[np.flatnonzero(keep)[np.argsort(counts[keep], kind="stable")[: remaining - limit]]] = (
+            False
+        )
     subset = patterns[keep]
     missing = ~keep[ids]
     remap = np.cumsum(keep) - 1
@@ -128,9 +120,7 @@ def _reduce(patterns, ids, modes, counts, choices, pal, limit=240):
     for start in range(0, len(flat), 64):
         sl = slice(start, start + 64)
         source = flat[sl]
-        matrix = (
-            costs[groups[sl, None], source].reshape(len(source), -1).astype(np.float32)
-        )
+        matrix = costs[groups[sl, None], source].reshape(len(source), -1).astype(np.float32)
         # All RGB components are multiples of 8, so 1/64 scaling keeps sums
         # within the exact integer range of a 32-bit float.
         nearest = ((matrix / 64) @ candidate.T).argmin(axis=1)
@@ -140,13 +130,14 @@ def _reduce(patterns, ids, modes, counts, choices, pal, limit=240):
     return subset, mapped, modes
 
 
-def pack_view(world, index):
+def pack_view(world, index, lens=0):
     actors = bytearray(225)
-    raw, xy, pal, patterns, ids, modes, counts, choices = project(world, index, actors)
+    raw, xy, pal, patterns, ids, modes, counts, choices = project(world, index, actors, lens)
     before = len(patterns)
     patterns, ids, modes = _reduce(patterns, ids, modes, counts, choices, pal)
     attrs = choices | (modes << 5)
-    data = bank_data(index, patterns, ids, attrs, xy, pal.reshape(-1, 3)) + actors
+    page = index if lens in (0, 1, 2) else int(lens * 4)
+    data = bank_data(page, patterns, ids, attrs, xy, pal.reshape(-1, 3)) + actors
     # Decode from the binary payload, including CGB flip flags, before
     # computing metrics. The inspector sees the same tiles as the handheld.
     image = decode(data)

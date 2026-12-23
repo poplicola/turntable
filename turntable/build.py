@@ -6,7 +6,7 @@ import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import __version__, cartridge, kernel, toolchain
+from . import __version__, cartridge, cinema, kernel, toolchain
 from .inspector import write_inspector
 from .pack import pack_view
 from .world import WALK, cells, directions, route, validate
@@ -36,8 +36,31 @@ def world_hash(w):
     return hashlib.sha256(canonical).hexdigest()
 
 
+def pickup_plan(w, plan):
+    """The guide targets map order. The recorded shortest path can differ."""
+    grid = cells(w)
+    guide = grid.index("*")
+    pickups = []
+    carrying = False
+    for step in plan:
+        i = step["cell"]
+        if grid[i] == ">":
+            carrying = False
+        if grid[i] != "*" or carrying or i in pickups:
+            continue
+        if w["rule"] == "sequence" and grid[:i].count("*") != len(pickups):
+            continue
+        pickups.append(i)
+        carrying = w["rule"] == "ferry"
+    return {
+        "guide_target": [guide % 15, guide // 15],
+        "replay_pickups": [[i % 15, i // 15] for i in pickups],
+    }
+
+
 def analyze(w):
     grid = cells(w)
+    plan = route(w)
     reachable = 1 + sum(d != 255 for d in directions(w, grid.index("@")))
     return {
         "title": w["title"],
@@ -51,8 +74,12 @@ def analyze(w):
         "walkable": sum(c in WALK for c in grid),
         "reachable": reachable,
         "items": grid.count("*"),
-        "shortest_steps": len(route(w)),
-        "estimated_rom_bytes": 2 * w["views"] * cartridge.BANK,
+        "shortest_steps": len(plan),
+        **({"seconds": w["seconds"]} if "seconds" in w else {}),
+        **pickup_plan(w, plan),
+        "estimated_rom_bytes": cinema.banks(w) * cartridge.BANK,
+        "projections": sum(1 for _ in cinema.lenses(w)),
+        "cinema": w.get("cinema"),
     }
 
 
@@ -64,7 +91,7 @@ def build(world, output, *, preview=False, gbdk=None, source=False, verify=False
     native = not preview and (gbdk is not None or source or not cores)
     tool = toolchain.locate(gbdk) if native else None
     with staging(output) as folder:
-        data, frames, stats = zip(*(pack_view(world, i) for i in range(world["views"])))
+        data, frames, stats = zip(*(pack_view(world, i, lens) for i, lens in cinema.lenses(world)))
         report = {
             "turntable": __version__,
             "world_sha256": world_hash(world),
