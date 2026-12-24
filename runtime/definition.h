@@ -5,8 +5,13 @@
 #if VIEWS != 16 && VIEWS != 32 && VIEWS != 64
 #error TT_TEMPLATE needs -DVIEWS=16, -DVIEWS=32 or -DVIEWS=64
 #endif
+#ifdef TT_JOURNEY
+#include "journey.h"
+#else
+const uint8_t score[105] = {'T','T','S','C','O','R','E','1'};
 const uint8_t custom_art[605] = {'T','T','A','R','T','0','0','1'};
 const uint8_t config[991] = {'T','T','A','B','L','E','0','3',VIEWS};
+#endif
 #define TIME_LIMIT config[605]
 #define mission    (config+606)
 #define RULE       config[9]

@@ -32,7 +32,7 @@ If you've already added a Turntable server by hand, Setup will leave it alone. K
 On the build Mac you'll need Xcode, Python 3.12, uv, the Turntable wheel and an internet connection. For the discovery test you'll also need the Codex CLI. From the project root, give each command a fresh output directory.
 
 ```sh
-python3.12 installer/build.py dist/turntable_gbc-1.4.0-py3-none-any.whl ../Turntable-Mac
+python3.12 installer/build.py dist/turntable_gbc-1.7.0-py3-none-any.whl ../Turntable-Mac
 python3.12 tests/install_mac.py ../Turntable-Mac/*.zip ../Turntable-Check
 python3.12 tests/codex_camera.py ../Turntable-Signed/*.zip ../Turntable-Codex-Check
 ```
@@ -48,7 +48,7 @@ These commands are for the maintainer. The default build signs the Mac launcher 
 For distribution, set `SIGNING_IDENTITY` to the full **Developer ID Application** identity. The build signs native libraries, Python and the app in that order with Hardened Runtime and secure timestamps. It then checks the runtime and app signatures. See [Apple's distribution signing guide](https://developer.apple.com/documentation/xcode/creating-distribution-signed-code-for-the-mac).
 
 ```sh
-python3.12 installer/build.py dist/turntable_gbc-1.4.0-py3-none-any.whl ../Turntable-Signed --identity "$SIGNING_IDENTITY"
+python3.12 installer/build.py dist/turntable_gbc-1.7.0-py3-none-any.whl ../Turntable-Signed --identity "$SIGNING_IDENTITY"
 python3.12 tests/install_mac.py ../Turntable-Signed/*.zip ../Turntable-Signed-Check
 python3.12 tests/codex_camera.py ../Turntable-Signed/*.zip ../Turntable-Codex-Check
 ```
@@ -67,7 +67,7 @@ APP="../Turntable-Signed/Turntable Setup.app"
 xcrun stapler staple "$APP"
 xcrun stapler validate "$APP"
 spctl --assess --type execute --verbose "$APP"
-ditto -c -k --keepParent "$APP" ../Turntable-Setup-1.4.0-macOS-arm64.zip
+ditto -c -k --keepParent "$APP" ../Turntable-Setup-1.7.0-macOS-arm64.zip
 ```
 
 Test that final zip by downloading and opening it on a clean Mac before sharing it. Confirm that Codex sees the skill and can build a game.

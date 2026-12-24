@@ -20,6 +20,18 @@ def package(out):
         raise RuntimeError("Regenerate the linked runtime before packaging.")
     with staging(out) as dest:
         folder = dest / NAME
+        # Source checkouts and extracted developer bundles keep the editor
+        # beside the code and beside Developer/ respectively.
+        editor = ROOT / "Turntable.html"
+        if not editor.is_file() and ROOT.name == "Developer":
+            editor = ROOT.parent / "Turntable.html"
+        if not editor.is_file() or editor.is_symlink():
+            raise ValueError("Build Turntable.html before packaging the AI kit")
+        html = editor.read_bytes()
+        if str(Path.home()).encode() + b"/" in html:
+            raise ValueError("Local path found in Turntable.html")
+        folder.mkdir()
+        (folder / "Turntable.html").write_bytes(html)
         for pattern in (
             "make.py",
             "SKILL.md",
@@ -28,7 +40,15 @@ def package(out):
             "NOTICE.md",
             "notices/*.txt",
             "docs/world.schema.json",
+            "docs/adventure.md",
+            "docs/highlights.md",
+            "docs/music.md",
+            "docs/tides.md",
+            "docs/diorama.md",
             "examples/*.json",
+            "turntable/*.b64",
+            "runtime/adventure/*.c",
+            "runtime/adventure/*.h",
             "runtime/*.c",
             "runtime/*.h",
             "turntable/*.py",

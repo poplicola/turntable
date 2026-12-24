@@ -86,6 +86,7 @@ def replay(probe, folder):
             turns.append(t)
             previous = angle
     opening = [4] if world.get("cinema", {}).get("shots") else []
+    intro_frames = sum(r[1] == 4 for r in frames)
     help_check = [] if quick else [3, 1]
     require(stages == [0, *opening, 1, *help_check, 2, 0], f"Unexpected scenes {stages}")
     require(len(turns) == len(expected_turns) >= full_laps, "Incomplete camera turn")
@@ -102,6 +103,7 @@ def replay(probe, folder):
         "frames": len(inputs),
         "checked_views": len(turns),
         "intervals": dict(gaps),
+        "opening_frames": intro_frames,
         "won": True,
         "restarted": True,
         "double_speed": True,

@@ -20,12 +20,13 @@ def link(root, destination):
     from concurrent.futures import ThreadPoolExecutor
     from itertools import product
 
-    views, shots = {}, {}
+    views, shots, journeys = {}, {}, {}
 
     def compile_one(job):
         camera, n = job
-        pages = shots if camera else views
-        count = cinema.banks({"views": n, "cinema": {}}) if camera else 4
+        journey = camera == "journey"
+        pages = journeys if journey else shots if camera else views
+        count = 256 if journey else cinema.banks({"views": n, "cinema": {}}) if camera else 4
         with tempfile.TemporaryDirectory() as d:
             for p in k.resources("runtime").glob("*.[ch]"):
                 shutil.copyfile(p, Path(d) / p.name)
@@ -36,6 +37,7 @@ def link(root, destination):
                     f"-DVIEWS={n}",
                     f"-Wm-yo{count}",
                     *(["-DTT_CAMERA"] if camera else []),
+                    *(["-DTT_JOURNEY"] if journey else []),
                     "-Wm-yC",
                     "-Wm-yt0x19",
                     "-Wm-ynTURNTABLE",
@@ -52,7 +54,10 @@ def link(root, destination):
             )
             data = (Path(d) / "core.gbc").read_bytes()
             bank = data[: k.BANK]
-            if (
+            if journey:
+                if bank.count(b"TTROUTE1") != 1 or bank[bank.index(b"TTROUTE1") + 8] != n:
+                    raise ValueError("Missing chapter table")
+            elif (
                 bank.count(k.MAGIC) != 1
                 or bank[bank.index(k.MAGIC) + 8] != n
                 or bank.index(k.MAGIC) + k.SIZE > k.BANK
@@ -62,8 +67,13 @@ def link(root, destination):
             tail = data[k.BANK : -2 * k.BANK] + data[-k.BANK :] if camera else data[k.BANK :]
             if camera and (
                 len(data) != k.BANK * count
-                or driver.count(cinema.MAGIC) != 1
-                or driver.index(cinema.MAGIC) + cinema.SIZE > k.BANK
+                or (
+                    not journey
+                    and (
+                        driver.count(cinema.MAGIC) != 1
+                        or driver.index(cinema.MAGIC) + cinema.SIZE > k.BANK
+                    )
+                )
             ):
                 raise ValueError("Director section misaligned")
             if any(v not in (0, 255) for v in tail):
@@ -77,7 +87,7 @@ def link(root, destination):
                 )
             print(
                 n,
-                "cinema" if camera else "classic",
+                "journey" if journey else "cinema" if camera else "classic",
                 k.BANK - len(bank.rstrip(b"\xff\0")),
                 "bytes free",
                 digest,
@@ -85,7 +95,11 @@ def link(root, destination):
             )
 
     with ThreadPoolExecutor(max_workers=4) as workers:
-        list(workers.map(compile_one, product((False, True), (16, 32, 64))))
+        list(
+            workers.map(
+                compile_one, [*product((False, True), (16, 32, 64)), ("journey", 64), ("journey", 32)]
+            )
+        )
     out = (
         json.dumps(
             {
@@ -93,6 +107,7 @@ def link(root, destination):
                 "runtime": k.runtime_sha(),
                 "views": views,
                 "cinema": shots,
+                "journey": journeys,
             },
             indent=2,
             sort_keys=True,

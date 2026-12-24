@@ -17,7 +17,7 @@ from PIL import Image
 
 from .build import dump, staging, world_hash
 from .cartridge import BANK, DATA_SIZE, inspect_rom
-from .cinema import banks, lenses, track
+from .cinema import banks, lenses, pose, track
 from .pack import decode
 from .world import DIRECTIONS, cells, load, route
 
@@ -31,7 +31,7 @@ class Controller:
     def __init__(self, rom):
         from pyboy import PyBoy
 
-        self.gb = PyBoy(str(rom), window="null", ram_file=BytesIO())
+        self.gb = PyBoy(str(rom), window="null", ram_file=BytesIO(bytes(8192)))
         self.gb.set_emulation_speed(0)
         self.m = self.gb.memory
         self.keys = set()
@@ -62,7 +62,7 @@ class Controller:
 def assert_landscape(r, view, xy, cell):
     m = r.m
     sx, sy, px, py = m[0xC506:0xC50A]
-    sprites = m[0xFE00:0xFE28]
+    sprites = m[0xFE00:0xFE30]
     check([px, py] == list(xy), f"anchor {px},{py} at cell {cell}, expected {list(xy)}")
     check((m[0xFF43], m[0xFF42]) == (sx, sy + 32), "camera registers disagree")
     check(0 <= sx <= 96 and 0 <= sy <= 96, "camera left the terrain")
@@ -148,6 +148,9 @@ def play_opening(r, world, binary, images, dest):
     """
     poses = list(lenses(world))
     pages = [binary[(i + 1) * BANK : (i + 1) * BANK + DATA_SIZE] for i in range(len(poses))]
+    from .cinema import lighting
+
+    keys = lighting(world, pages[0])
     script = track(world, pages)
     ticks = len(script) // 3
     # Reel ticks can skip a duplicate view during a two-frame transfer.
@@ -167,7 +170,11 @@ def play_opening(r, world, binary, images, dest):
         if page != previous:
             check(seen < len(changes), "unexpected projection during opening")
             code = changes[seen]
-            data = pages[poses.index((max(0, code - 8), min(8, code) / 4))]
+            data = pages[poses.index(pose(code))]
+            level = m[0xC51C]
+            if keys and level < 16:
+                k = 1 + level * 56
+                data = data[:6082] + keys[k : k + 56] + data[6138:]
             offset = 5632 + 2 * m[0xC501]
             latch = assert_landscape(
                 r, np.asarray(decode(data)), data[offset : offset + 2], m[0xC501]
@@ -204,7 +211,11 @@ def test_build(folder, output):
     goal = cells(world).index(">")
     plan = route(world)
     limit = world.get("seconds")
-    locks = {a["z"] * 15 + a["x"]: a["bearing"] for a in world.get("bridges", [])}
+    locks = {
+        a["z"] * 15 + a["x"]: a["bearing"]
+        for field in ("bridges", "tides")
+        for a in world.get(field, [])
+    }
     quarter = world["views"] // 4
     # A camera stress test spends time on the clock. Keep short trials
     # focused on the actual route, including every required bridge turn.
@@ -261,11 +272,23 @@ def test_build(folder, output):
                 r.act()
                 verify_lcd(r, latch)
 
+            spans = {
+                c["x"] + 15 * c["z"]: (i + 1, c["axis"])
+                for i, c in enumerate(world.get("crossings", []))
+            }
+
             def try_flight():
                 if quick or flight is None or camera.get("landed") or m[0xC503].bit_count() < flight:
                     return
                 at = m[0xC501]
-                if m[0xC500] != 1 or m[0xC50D] or m[0xC50E] or cells(world)[at] not in ".=@":
+                if (
+                    at in spans
+                    or at in locks
+                    or m[0xC500] != 1
+                    or m[0xC50D]
+                    or m[0xC50E]
+                    or cells(world)[at] not in ".=@"
+                ):
                     return
                 tap("b a")
                 check(m[0xC510] == 1, "flight failed to launch")
@@ -345,6 +368,14 @@ def test_build(folder, output):
                     m[0xC501] == action["cell"] and not m[0xC50A],
                     f"step {i + 1} expected {action['cell']}, got {m[0xC501]}",
                 )
+                if spans:
+                    index, axis = spans.get(dest_cell, (0, ""))
+                    high = index if axis == ("z" if face % 2 else "x") else 0
+                    check(m[0xC51D] == high, f"wrong deck after step {i + 1}")
+                    if index:
+                        layer = "over" if high else "under"
+                        mark(f"{layer}-{index}-{i}")
+                        r.snap().save(dest / f"{layer}-{index}-{i}.png")
                 count = m[0xC503].bit_count()
                 if count > collected:
                     mark(f"pickup-{count}")
@@ -367,14 +398,21 @@ def test_build(folder, output):
                         r.act(5)
                     mark("receiver")
                     pages.append(r.snap())
-                aim("NESW".index(letter))
-                r.act(3, "a")
+                if letter in "AB":
+                    r.act(3, letter.lower())
+                else:
+                    aim("NESW".index(letter))
+                    r.act(3, "a")
                 r.act(15)
             for j, _ in enumerate(story.get("ending", [])):
                 if j:
                     r.act(3, "a")
                 r.act(52)
                 check(m[0xC50D] == 6 + j, "ending text missing")
+                if world.get("postcards"):
+                    from .postcards import verify_lcd as check_card
+
+                    check_card(world, j, r.snap())
                 mark(f"ending-{j + 1}")
                 pages.append(r.snap())
             if pages:

@@ -1,6 +1,6 @@
 {
   "name": "turntable",
-  "version": "1.4.0",
+  "version": "1.7.0",
   "description": "Build, play and test original Game Boy Color island adventures locally.",
   "author": {"name": "Jay Margalus"},
   "license": "MIT",

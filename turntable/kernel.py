@@ -9,7 +9,7 @@ import json
 from base64 import b64decode
 from pathlib import Path
 
-from . import cinema
+from . import cinema, music, postcards
 from .cartridge import BANK, NOTICE, inspect_rom, resources
 from .world import (
     ART_MAGIC,
@@ -60,16 +60,16 @@ def templates():
     return data
 
 
-def director(data, count):
-    item = data["cinema"][str(count)]
+def director(data, count, *, family="cinema"):
+    item = data[family][str(count)]
     raw = b64decode(item["director"], validate=True)
     if hashlib.sha256(raw).hexdigest() != item["director_sha256"]:
         raise ValueError("Director checksum mismatch")
     return raw
 
 
-def base_page(data, count, camera=False):
-    item = data["cinema" if camera else "views"][str(count)]
+def base_page(data, count, camera=False, *, family=None):
+    item = data[family or ("cinema" if camera else "views")][str(count)]
     raw = b64decode(item["base64"], validate=True)
     if hashlib.sha256(raw).hexdigest() != item["sha256"]:
         raise ValueError("Linked runtime checksum mismatch")
@@ -109,6 +109,13 @@ def assemble(w, payloads, dest, cores):
         driver[off : off + cinema.SIZE] = cinema.program(w, payloads)
         rom[-2 * BANK : -BANK] = driver
     rom[:BANK] = base_page(cores, n, "cinema" in w)
+    bank = rom[:BANK]
+    if bank.count(music.MAGIC) != 1:
+        raise ValueError("Invalid music section in fixed bank")
+    song_at = bank.index(music.MAGIC)
+    if song_at + music.SIZE > BANK:
+        raise ValueError("Music section exceeds fixed bank")
+    rom[song_at : song_at + music.SIZE] = music.song_bytes(w)
     art_at = rom.index(ART_MAGIC)
     if art_at + ART_SIZE > BANK or rom[:BANK].count(ART_MAGIC) != 1:
         raise ValueError("Invalid sprite section in fixed bank")
@@ -117,9 +124,13 @@ def assemble(w, payloads, dest, cores):
     if start + SIZE > BANK:
         raise ValueError("World section exceeds fixed bank")
     rom[start : start + SIZE] = configuration(w)
+    for number, card in postcards.banks(w):
+        rom[number * BANK : number * BANK + len(card)] = card
+    keys = cinema.lighting(w, payloads[0])
     for i, payload in enumerate(payloads):
         address = BANK * (i + 1)
-        rom[address : address + len(payload)] = payload
+        block = payload + keys
+        rom[address : address + len(block)] = block
     title = w["title"].replace(" ", "")[:11]
     rom[-BANK : -BANK + len(NOTICE)] = NOTICE
     rom[0x134:0x143] = title.encode("ascii").ljust(15, b"\0")

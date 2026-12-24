@@ -6,7 +6,7 @@ The browser works on its own. For a coding agent, start with the [Turntable skil
 
 Choose one installation method. If you've already used Mac Setup or configured the connector by hand, leave that copy in place.
 
-For the Codex CLI with [uv](https://docs.astral.sh/uv/) available, unzip **Turntable-Codex-v1.4.zip** somewhere permanent. Open the extracted folder in Codex and paste the request in **Start Here.txt**. Or run both commands from that folder.
+For the Codex CLI with [uv](https://docs.astral.sh/uv/) available, unzip **Turntable-Codex-v1.7.zip** somewhere permanent. Open the extracted folder in Codex and paste the request in **Start Here.txt**. Or run both commands from that folder.
 
 ```sh
 codex plugin marketplace add .
@@ -17,7 +17,7 @@ Restart Codex. In a new chat, ask Turntable to build the lighthouse example and 
 
 To remove just this installation, run `codex plugin remove turntable@turntable-kit` followed by `codex plugin marketplace remove turntable-kit`. Your games stay in place.
 
-If you're working from the source checkout, `codex/` contains the packaging templates. Build the complete catalog with `python tools/plugin.py path/to/turntable_gbc-1.4.0-py3-none-any.whl out-plugin`. The release script also makes this archive. To exercise a fresh local Codex profile on macOS, run `python tests/codex_camera.py --plugin out-plugin/*.zip plugin-check`. That check starts an ephemeral thread and calls tools directly without sending a turn to a model.
+If you're working from the source checkout, `codex/` contains the packaging templates. Build the complete catalog with `python tools/plugin.py path/to/turntable_gbc-1.7.0-py3-none-any.whl out-plugin`. The release script also makes this archive. To exercise a fresh local Codex profile on macOS, run `python tests/codex_camera.py --plugin out-plugin/*.zip plugin-check`. That check starts an ephemeral thread and calls tools directly without sending a turn to a model.
 
 ## Codex on a Mac
 
@@ -121,3 +121,13 @@ turntable pad orbit '["a"]' --checkpoint receiver -o radio
 ### Test the instructions a player sees
 
 Call `test_rom` with a build id and `guide_turns=1`. After the usual test a second player presses Start, turns right once and follows the visible text using the D-pad, Select, A and B. It sees only the emulator picture. The result includes `guide.inputs` and `guide.final`. Open `lcd/guide.json` in the test folder to review its moves. Try 0 through 3 starting turns, or leave the argument out to skip this extra run.
+
+## Pick a starting shape
+
+Pass a seed and a layout to `create_world`. The default `river` has two crossings. Try `crater` for a lake with a high rim, or `causeways` for four hills joined by bridges. These last two include a glider after the first pickup. You can edit the returned map the same way as any other world.
+
+## Connect islands
+
+Start with two to four world objects. Pass them in play order to `build_journey` as `worlds`. The connector tests each map, then drives the same buttons through the joined cartridge. It returns an arrival image per map, the path to a full replay GIF, the paths to the normalized maps and the combined ROM and report. Check the chapter names and inspect the pictures before delivery.
+
+For branches and checkpoint controls, use `build_rom` on the single world you want to explore. Each journey build has a new output folder. A journey lasts until the player finishes the last island or switches off the cartridge.

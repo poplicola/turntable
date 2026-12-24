@@ -5,38 +5,73 @@
   const INK=0, DEEP=1, WATER=2, SURF=3, ROCK=4, TREE=5, SHADE=6,
         GRASS=7, SUN=8, PATH=9, LIGHT=10, WOOD=11, ROOF=12;
   const swatches = {
+    city:"090c24 3f2a76 111032 875ec8 383477 201f50 696acd 5651a7 ffc883 44fada fff9cd a83273 fd4083",
     orbit:"0c0d29 343566 0c0d29 5b6ba4 45457c 262650 656997 8992bf ffda97 63f7ed fbfbea ae456f ff825f",
-    meadow:"172338 165592 208acd 70e4ed 636285 126165 43a554 93d34c e0f08a f0b45b fff2b1 9d4343 f86a3e",
+    meadow:"182840 185088 1888d0 70e8e8 606888 086048 48b048 a0e048 e0f088 f0a048 fff2b1 9d4343 f86a3e",
     frost:"1f2049 343887 486bc0 62d8fc 665893 2d5990 789edb c1eefb fffff2 9994ca fff1c0 a23263 fa5773",
     ember:"27152e 9c2348 ee4624 ffd65e 544169 3b244b 77375f b26682 f0a684 ffb344 ffe9b4 12605f 4fe6a7"
   };
   const overrides = {water:WATER,grass:GRASS,path:PATH,tree:TREE,rock:ROCK,roof:ROOF};
-  const common = [DEEP,WATER,SURF,LIGHT, WATER,SURF,ROCK,GRASS,
-                  INK,TREE,SHADE,GRASS, INK,ROCK,GRASS,PATH];
+  // Same fixed seven-palette profiles as render.py, across every bearing.
   const groups = {
-    meadow:[INK,GRASS,LIGHT,ROOF, INK,WATER,TREE,GRASS, INK,WATER,WOOD,ROOF],
-    frost:[INK,WATER,GRASS,ROOF, INK,WATER,SURF,GRASS, INK,GRASS,WOOD,ROOF],
-    ember:[INK,SHADE,GRASS,SUN, INK,WATER,SURF,ROCK, INK,WATER,WOOD,ROOF]
+    city:[WATER,DEEP,SURF,SUN, INK,DEEP,SURF,ROOF, INK,DEEP,GRASS,SHADE,
+      INK,ROCK,GRASS,PATH, INK,GRASS,LIGHT,ROOF, INK,ROCK,ROOF,SUN,
+      INK,ROCK,PATH,LIGHT],
+    orbit:[WATER,WOOD,ROOF,SUN, WATER,DEEP,SURF,LIGHT, WATER,TREE,ROCK,GRASS,
+      INK,ROCK,GRASS,PATH, INK,GRASS,LIGHT,ROOF, INK,ROCK,SHADE,GRASS,
+      INK,ROCK,PATH,LIGHT],
+    meadow:[DEEP,WATER,SURF,SHADE, WATER,SURF,SHADE,GRASS, INK,ROCK,SHADE,GRASS,
+      INK,SHADE,GRASS,PATH, INK,WATER,LIGHT,ROOF, SURF,ROCK,SHADE,GRASS,
+      INK,GRASS,SUN,ROOF],
+    frost:[DEEP,WATER,SURF,LIGHT, WATER,SURF,SHADE,GRASS, INK,ROCK,SHADE,GRASS,
+      DEEP,SHADE,GRASS,PATH, INK,WATER,GRASS,ROOF, INK,ROCK,GRASS,PATH,
+      INK,WATER,SHADE,GRASS],
+    ember:[DEEP,WATER,SURF,ROCK, WATER,SURF,SHADE,GRASS, INK,WATER,SURF,SHADE,
+      INK,SHADE,GRASS,PATH, WATER,SURF,TREE,ROOF, INK,SURF,ROCK,GRASS,
+      TREE,GRASS,LIGHT,ROOF],
+    meadow3d:[DEEP,WATER,SURF,ROCK, WATER,SURF,SHADE,GRASS, INK,ROCK,SHADE,GRASS,
+      TREE,SHADE,GRASS,PATH, INK,WATER,LIGHT,ROOF, INK,DEEP,TREE,LIGHT,
+      INK,GRASS,PATH,WOOD],
+    frost3d:[DEEP,WATER,SURF,LIGHT, WATER,SHADE,GRASS,SUN, INK,ROCK,SHADE,GRASS,
+      INK,TREE,GRASS,PATH, INK,WATER,LIGHT,ROOF, INK,DEEP,TREE,LIGHT,
+      INK,WATER,SURF,ROCK],
+    ember3d:[DEEP,WATER,SURF,TREE, WATER,SURF,SHADE,GRASS, INK,SURF,ROCK,GRASS,
+      INK,SHADE,GRASS,PATH, INK,WATER,LIGHT,ROOF, INK,DEEP,TREE,LIGHT,
+      INK,WATER,SURF,SHADE],
+    rolling:[DEEP,WATER,SURF,GRASS, TREE,SHADE,GRASS,SUN, SURF,ROCK,TREE,SHADE,
+      TREE,SHADE,GRASS,PATH, INK,WATER,LIGHT,ROOF, INK,DEEP,TREE,LIGHT,
+      DEEP,TREE,PATH,ROOF],
+    crossing:[DEEP,WATER,SURF,ROCK, INK,DEEP,TREE,LIGHT, INK,SURF,ROCK,SHADE,
+      INK,WATER,SHADE,PATH, INK,WATER,WOOD,ROOF, INK,ROCK,PATH,LIGHT,
+      INK,ROCK,GRASS,PATH],
   };
 
+  function isRolling(world){
+    return world.terrain==="rolling" && world.camera==="perspective" && world.theme!=="orbit";
+  }
+
+  function isCity(world){
+    return world.scenery==="city";
+  }
+
   function colors(world) {
-    const list = swatches[world.theme || "meadow"].split(" ");
+    const list = swatches[isCity(world)?"city":world.theme || "meadow"].split(" ");
     for (const [k,v] of Object.entries(world.colors || {}))
       list[overrides[k]]=v.replace(/^#/,"");
-    return list.map(hex => [0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)));
+    const table=list.map(hex => [0,2,4].map(i=>parseInt(hex.slice(i,i+2),16)));
+    if(!isCity(world) && world.theme!=="orbit" && world.colors?.grass)
+      table[SHADE]=table[GRASS].map((v,i)=>Math.floor((5*v+2*table[TREE][i])/7));
+    return table;
   }
   function palettes(world) {
     const table=colors(world);
-    let ids;
-    if(world.theme==="orbit") ids=[
-      WATER,WOOD,ROOF,SUN, WATER,DEEP,SURF,LIGHT, WATER,TREE,ROCK,GRASS, INK,ROCK,GRASS,PATH,
-      INK,GRASS,LIGHT,ROOF, INK,TREE,SHADE,GRASS, INK,ROCK,PATH,LIGHT
-    ];
-    else {
-      ids=common.concat(groups[world.theme || "meadow"]);
-      if(world.camera==="perspective") ids=ids.slice(0,20).concat([INK,TREE,DEEP,LIGHT,INK,WATER,WOOD,ROOF]);
+    let profile=world.theme || "meadow";
+    if(world.camera==="perspective" && profile!=="orbit"){
+      if(world.crossings?.length) profile="crossing";
+      else if(isRolling(world)) profile="rolling";
+      else profile+="3d";
     }
-    return Uint8Array.from(ids.flatMap(k=>table[k]));
+    return Uint8Array.from(groups[isCity(world)?"city":profile].flatMap(k=>table[k]));
   }
 
   // Python and NumPy round half-integers to the nearest even integer.
@@ -118,14 +153,14 @@
       ".....7.....",
       ".....70....",
       "....760....",
-      "....6550...",
-      "...06550...",
+      "....7550...",
+      "...07550...",
       "...665550..",
       "..0005550..",
-      "..0660000..",
+      "..0760000..",
       "..6665550..",
       ".000555500.",
-      "..6600000..",
+      "..7600000..",
       ".666655550.",
       "00005555500",
       "....00000..",
@@ -137,15 +172,15 @@
       ".....7.....",
       ".....7.....",
       "....760....",
-      "....660....",
-      "...06550...",
-      "...66550...",
+      "....760....",
+      "...07550...",
+      "...67550...",
       "..0665550..",
       "..0005550..",
-      "..0660000..",
+      "..0760000..",
       "..6665550..",
       ".000555500.",
-      ".066000050.",
+      ".076000050.",
       ".666655550.",
       "00005555500",
       "....00000..",
@@ -156,16 +191,16 @@
       ".....7.....",
       ".....7.....",
       "....760....",
-      "....660....",
-      "....6550...",
-      "...06550...",
-      "...66550...",
+      "....760....",
+      "....7550...",
+      "...07550...",
+      "...67550...",
       "..0665550..",
       "..0005550..",
-      "..0660000..",
+      "..0760000..",
       "..66655550.",
       ".000555500.",
-      ".066000050.",
+      ".076000050.",
       ".666655550.",
       "00005555500",
       "....00000..",
@@ -244,12 +279,35 @@
     }
   }
 
+  // A northwest sun shades the foot of uphill steps and the far rim of
+  // downhill steps. Bake once at texture resolution before painting trails.
+  function terrainLight(upper) {
+    const shade=new Uint8Array(size*size);
+    for(let z=0;z<15;z++) for(let x=0;x<15;x++) {
+      const h=upper[z][x];
+      for(const [dx,dz] of [[0,-1],[-1,0],[-1,-1],[0,1],[1,0],[1,1]]) {
+        const other=upper[z+dz]?.[x+dx] ?? -1;
+        const reach=Math.min(2,dx+dz<0?other-h:h-other)*11;
+        if(reach<=0) continue;
+        for(let b=0;b<24;b++) for(let a=0;a<24;a++) {
+          const u=dx>0?23-a:dx<0?a:0, v=dz>0?23-b:dz<0?b:0;
+          shade[(z*24+b)*size+x*24+a]+=Math.max(0,reach-u-v);
+        }
+      }
+    }
+    return shade;
+  }
+
   // Cache the last map's texture across angles, even when a caller
   // reuses an object and edits its map or elevation in place.
   let cachedKey, cachedSlices;
   const size=360;
-  function texture(grid, heights, theme) {
-    const key=theme+grid.join("")+heights.join("");
+  const rollingShadows={
+    "^":[19,[7,4,3,2,1]], "#":[15,[5,3,2,1,1]],
+    H:[21,[7,5,3,2,1]], T:[24,[8,5,3,2,1,1]]
+  };
+  function texture(grid, heights, theme, rolling=false) {
+    const key=theme+rolling+grid.join("")+heights.join("");
     if(key===cachedKey) return cachedSlices;
     const slices=[], cells=[];
     const upper=grid.map((row,z)=>Array.from(row,(tile,x)=>{
@@ -257,7 +315,8 @@
       cells.push({x,z,tile,h,u:x*24+12,v:z*24+12});
       return h;
     }));
-    const maxLevel=Math.max(...upper.flat());
+    const maxLevel=rolling?0:Math.max(...upper.flat());
+    const shade=rolling || theme==="orbit" || theme==="city"?null:terrainLight(upper);
     for(let level=0;level<=maxLevel;level++) {
       const data=new Uint8Array(size*size).fill(255);
       const draw=new Pixels(size,data);
@@ -270,26 +329,44 @@
         patch(draw,u,v,12,links,GRASS);
       }
       const mask=data.slice();
+      if(shade) for(let i=0;i<data.length;i++) if(shade[i]>=7) data[i]=SHADE;
       for(const {x,z,u,v,tile} of cells) {
-        if(tile===".") decoration(draw,u,v,x,z,theme);
+        if(tile==="." && theme==="city"){
+          draw.box(u-11,v-11,u+11,v+11,ROCK);
+          draw.box(u-8,v-8,u+8,v+8,GRASS);
+        } else if(tile==="." && !rolling) decoration(draw,u,v,x,z,theme);
         else if("=@*>".includes(tile)) {
           const connections=tile==="="?"=+@*H>T":"=+";
           const links=offsets.map(([a,b])=>connections.includes(grid[z+b]?.[x+a] || "~"));
           if(tile!=="=" && !links.some(Boolean)) continue;
           patch(draw,u,v,8,links,PATH);
-          if((3*x+z)%5<2) {
+          if(theme==="city"){
+            if(links[0] && links[2]) draw.box(u-1,v-6,u+1,v+6,ROCK);
+            if(links[1] && links[3]) draw.box(u-6,v-1,u+6,v+1,ROCK);
+          } else if((3*x+z)%5<2) {
             draw.box(u-5,v-2,u-2,v-1,LIGHT);
             draw.dot([u+4,v+2],LIGHT);
           }
         }
       }
       for(const {u,v,tile,h} of cells) {
-        if(h!==level || !shadows[tile]) continue;
-        const [width,insets]=shadows[tile];
-        draw.oval(u-9,v-7,width,20,insets,SHADE);
+        if(!shadows[tile] || (!rolling && h!==level)) continue;
+        const [width,insets]=(rolling?rollingShadows:shadows)[tile];
+        if(rolling) draw.oval(u-7,v-5,width,14,insets,TREE);
+        else draw.oval(u-9,v-7,width,20,insets,theme==="city"?TREE:SHADE);
       }
       for(let i=0;i<mask.length;i++) if(mask[i]===255) data[i]=255;
       slices.push({slice:data,radius2});
+    }
+    if(rolling) {
+      slices[0].field=hills(upper);
+      // Keep sunlit grass from blending into trails.
+      const data=slices[0].slice;
+      for(let i=0;i<data.length;i++) if(data[i]===GRASS){
+        const x=i%size;
+        if(data[i-3*size]===PATH || data[i+3*size]===PATH ||
+           (x>=3 && data[i-3]===PATH) || (x<size-3 && data[i+3]===PATH)) data[i]=SHADE;
+      }
     }
     cachedKey=key;
     cachedSlices=slices;
@@ -354,25 +431,75 @@
     }
   }
 
-  function sea(theme,shift) {
+  let waterfront;
+  function harbor(shift){
+    if(!waterfront){
+      waterfront=new Uint8Array(512*height).fill(WATER);
+      const d=new Pixels(512,waterfront);
+      d.box(0,40,511,55,DEEP);
+      d.box(0,56,511,79,SURF);
+      for(let i=0;i<64;i++) d.dot([i*8+i%7,(i*11+i*i)%31],SURF);
+      for(const cx of [96,368]) for(let dy=-16;dy<=16;dy++){
+        if([3,7,10,13,14].includes(dy)) continue;
+        const dx=Math.floor(Math.sqrt(264-dy*dy));
+        d.span(cx-dx,44+dy,cx+dx,SUN);
+      }
+      for(let i=0;i<32;i++){
+        const x=i*16,top=8+[40,56,48,32,48,56,64,56,48,40,56,32,48,56,40,48][i%16];
+        d.box(x,top+8,x+15,79,INK);
+        d.box(x+1,top,x+12,79,INK);
+        d.box(x+4,top-4,x+9,top-1,INK);
+        if(top<=40){
+          d.box(x+6,top-12,x+6,top-1,INK);
+          d.dot([x+6,top-12],ROOF);
+        }
+        d.span(x+2,top+1,x+11,SURF);
+        for(let j=top+4;j<79;j+=4) for(let k=3;k<11;k+=3) d.dot([x+k,j],SURF);
+        for(let j=top+4;j<79;j+=8) d.dot([x+6,j],DEEP);
+        d.box(x+14,top+10,x+14,77,DEEP);
+        const glint=i%3===0?ROOF:SURF;
+        d.box(x+1,top+3,x+1,Math.min(79,top+11),glint);
+        d.span(x,80,x+15,DEEP);
+        d.span(x+1,81,x+5,glint);
+        for(let y=84;y<=196;y+=8){
+          const offset=((y>>3)+i*i+Math.floor(y/24))%4;
+          if(y>120 && (i*7+(y>>3))%5>1) continue;
+          const bright=y<96 || (i%5===1 && y<128);
+          d.span(x+offset,y+offset,x+offset+4,bright?SURF:DEEP);
+          d.span(x+10,y+3,x+12,DEEP);
+        }
+      }
+    }
+    const pixels=new Uint8Array(count);
+    for(let i=0;i<count;i++) pixels[i]=waterfront[(i>>8)*512+(((i&255)-shift)&511)];
+    return pixels;
+  }
+
+  function sea(theme,shift,c,s,view) {
+    if(theme==="city") return harbor(shift);
     const pixels=new Uint8Array(count).fill(WATER);
     if(theme==="orbit"){
       starfield(pixels,shift);
       return pixels;
     }
-    for(let y=0;y<height;y++) for(let x=0;x<width;x++) {
-      const i=y*width+x, row=y%16,col=(x+(y>>4)*24)%56;
-      if(theme==="ember") {
-        if((row===5 && col<7)||(row===4 && col<4 && col>0)) pixels[i]=DEEP;
-        if((row===6 && col<5)||(row===13 && col>=33 && col<=37)) pixels[i]=SURF;
-        if(row===12 && col===36) pixels[i]=LIGHT;
-      } else if(theme==="frost") {
-        if(row===5 && col<7) pixels[i]=DEEP;
-        if((row===4 && col<5)||(row===14 && col===35)) pixels[i]=SURF;
-        if(row===3 && col===2) pixels[i]=LIGHT;
-      } else {
-        if(row===5 && col<6) pixels[i]=DEEP;
-        if((row===6 && col<3)||(y%32===13 && col===33)) pixels[i]=SURF;
+    const [range,stride,step,rise,base,sky]=view || [0,12,8,0,114,0];
+    const horizon=view?55-round(sky):0;
+    for(let j=0;j<21;j++) for(let i=0;i<21;i++){
+      const seed=(37*i+67*j+13*i*j)%31;
+      const x=4*(i-10)+(j%2)*2+(seed-15)/16;
+      const z=4*(j-10)+(seed*7%31-15)/16;
+      const d=x*s+z*c, across=x*c-z*s;
+      const scale=view?range/Math.max(range-d,1):1;
+      const u=round(128+stride*across*scale), v=round(base+(step*d+rise/2)*scale);
+      if(v<horizon || v>=height || u< -4 || u>259)continue;
+      const factor=scale*stride/12;
+      const r=1+(factor>=.95)+(factor>=1.4);
+      const left=Math.max(0,u-r), right=Math.min(width,u+r+1);
+      if(left>=right)continue;
+      pixels.fill(seed%3?DEEP:SURF,v*width+left,v*width+right);
+      if(r>1 && seed%4===1 && v<223){
+        const start=(v+1)*width+left;
+        pixels.fill(theme==="frost"?LIGHT:SURF,start,start+Math.min(r,width-left));
       }
     }
     return pixels;
@@ -387,26 +514,132 @@
     return i===level?lenses[i]:lenses[i].map((a,k)=>a+(lenses[i+1][k]-a)*(level-i));
   }
 
-  function relief(grid,heights,c,s,theme,shift,view) {
-    const [distance,stride,step,rise,baseline,sky]=view;
-    const pixels=sea(theme,shift), depth=new Float64Array(count).fill(-100);
-    if(theme!=="orbit"){
-      const lift=round(sky),horizon=48-lift;
-      pixels.fill(INK,0,horizon*width);
-      for(let x=0;x<width;x++){
-        const i=(x-shift/2+1024)%256,r=(x-shift+1024)%128;
-        if(i%17===4 && (i*31)%35+3>=lift) pixels[((i*31)%35+3-lift)*width+x]=LIGHT;
-        if(lift<4)for(let y=20;y<38;y++)
-          if((i-109)**2+(y-29)**2<=64 && (i-106)**2+(y-26)**2>54) pixels[(y-lift)*width+x]=LIGHT;
-        const slope=(p,k)=>Math.floor(Math.abs(r-p)/k);
-        const ridge=Math.max(1,14-slope(22,2),9-slope(40,2),12-slope(96,3));
-        const hill=Math.max(1,7-slope(12,3),5-slope(53,4),8-slope(83,3));
-        for(let y=horizon-Math.max(ridge,hill);y<horizon;y++) pixels[y*width+x]=y>=horizon-hill?TREE:DEEP;
-        if(r%24<16)pixels[horizon*width+x]=SURF;
-        if(r%36<10)pixels[(horizon+2)*width+x]=DEEP;
+  // The sky and distant ridge wrap once per turn, the nearer hills twice.
+  function skyline(pixels,shift,lift,dawn) {
+    const horizon=48-lift;
+    pixels.fill(INK,0,horizon*width);
+    if(dawn) {
+      pixels.fill(DEEP,(16-lift)*width,(24-lift)*width);
+      pixels.fill(ROOF,(24-lift)*width,(33-lift)*width);
+      pixels.fill(PATH,(33-lift)*width,horizon*width);
+    } else for(let j=0;j<16;j++){
+      const x=(j*13+j*j*18+shift/2)%256, y=(j*7+j*j*11)%34+4-lift;
+      pixels[y*width+x]=LIGHT;
+    }
+    const glints=[[1,3],[3,5],[5,4],[8,7],[12,4],[16,2]];
+    for(let x=0;x<width;x++){
+      const i=(x-shift/2+1024)%256,far=i%128,near=(x-shift+1024)%128;
+      for(let y=21;y<48;y++)
+        if(dawn ? (i-109)**2+(y-37)**2<=121 :
+           (i-109)**2+(y-33)**2<=100 && (i-106)**2+(y-29)**2>82)
+          pixels[(y-lift)*width+x]=LIGHT;
+      const ridge=Math.max(19-Math.floor(Math.abs(far-25)*3/4),13-Math.floor(Math.abs(far-42)*2/3),
+        9-Math.floor(Math.abs(far-53)/2),20-Math.floor(Math.abs(far-78)*2/3),
+        15-Math.abs(far-89),5-Math.floor(Math.abs(far-125)/3));
+      const hill=Math.max(9-Math.floor(Math.abs(near-13)/2),4-Math.floor(Math.abs(near-48)/5),
+        11-Math.floor(Math.abs(near-78)/3),6-Math.floor(Math.abs(near-109)/4),2+Math.floor(near%5/4));
+      for(let k=1;k<=Math.max(ridge,hill);k++)
+        pixels[(horizon-k)*width+x]=k<=hill?TREE:!dawn && ridge>=16 && ridge-k<3?LIGHT:DEEP;
+      for(let k=0;k<5;k++) pixels[(horizon+k)*width+x]=DEEP;
+      if(near%24<14) pixels[horizon*width+x]=SURF;
+      if(near%22<14) pixels[(horizon+2)*width+x]=WATER;
+      if(far%24<11) pixels[(horizon+6)*width+x]=DEEP;
+      for(const [k,w] of glints)
+        if(Math.abs(i-109+k*7%9-4)<w) pixels[(horizon+k)*width+x]=k<6?LIGHT:SURF;
+    }
+  }
+
+  // A short shelf shadow behind the single pixel of white water.
+  function shore(pixels,land,shadow=2) {
+    const offset=shadow*width;
+    if(shadow) for(let i=0;i<count-offset;i++) {
+      if(!land[i] && !land[i-width] && !land[i+width] &&
+        !(i%width && land[i-1]) && !(i%width!==255 && land[i+1])) continue;
+      if(!land[i+offset]) pixels[i+offset]=DEEP;
+    }
+    for(let i=0;i<count;i++) {
+      if(!land[i] && (land[i-width] || land[i+width] || (i%width && land[i-1]) ||
+        (i%width!==255 && land[i+1]))) pixels[i]=SURF;
+    }
+  }
+
+  // Separable quadratic B-spline. The three integer weights sum to 1152.
+  function hills(upper) {
+    function blend(t,a,b,c){
+      return (24-t)**2*a+(576+2*t*(24-t))*b+t*t*c;
+    }
+    const rows=new Int32Array(17*size).fill(-64*1152);
+    for(let z=0;z<15;z++){
+      const row=upper[z].map(h=>h<0?-64:h*296);
+      row.unshift(-64);
+      row.push(-64);
+      for(let u=0;u<size;u++){
+        const i=Math.floor(u/24);
+        rows[(z+1)*size+u]=blend(u%24,row[i],row[i+1],row[i+2]);
       }
     }
-    texture(grid,heights,theme).forEach(({slice,radius2},h)=>{
+    const field=new Int16Array(size*size);
+    for(let v=0;v<size;v++)for(let u=0;u<size;u++){
+      const i=Math.floor(v/24)*size+u;
+      const f=blend(v%24,rows[i],rows[i+size],rows[i+2*size]);
+      field[v*size+u]=Math.floor((f+663552)/1327104);
+    }
+    return field;
+  }
+
+  // Walk through depth planes, painting each span back to front.
+  function rollingGround(pixels,depth,{slice,field,radius2},c,s,view,theme){
+    const [distance,stride,step,rise,baseline,sky]=view;
+    const gx=round(13*c+9*s),gz=round(-13*s+9*c);
+    const land=new Uint8Array(count);
+    const bound=Math.floor(16*Math.sqrt(radius2))+2;
+    const half=Math.min(128,Math.floor(stride*distance*Math.sqrt(radius2/(distance*distance-radius2)))+2);
+    for(let x=128-half;x<128+half;x++){
+      let prev=-1,top=0;
+      for(let k=-bound;k<=bound;k++){
+        const d=k/16, scale=distance/(distance-d);
+        const across=(x-128)*(24/stride)/scale,along=24*d;
+        const u=round(180+c*across+s*along),v=round(180-s*across+c*along);
+        const i=u>=0 && u<size && v>=0 && v<size && slice[v*size+u]!==255?v*size+u:-1;
+        const y=i<0?0:round(baseline+(step*d-rise*field[i]/256)*scale);
+        if(prev>=0){
+          const z=d-1/16;
+          const end=i<0?round(baseline+(step*z+rise/2)*(distance/(distance-z))):y;
+          if(end>top){
+            let color=slice[prev];
+            if(color===GRASS){
+              const a=prev%size,b=Math.floor(prev/size);
+              const dx=field[prev+Math.min(size-1-a,4)]-field[prev-Math.min(a,4)];
+              const dz=field[prev+Math.min(size-1-b,4)*size]-field[prev-Math.min(b,4)*size];
+              // Camera-left light and map-anchored pasture markings.
+              const meadow=theme==='meadow'?33*((Math.floor((a+18)/40)+Math.floor((b+18)/40))%2)-16:0;
+              const light=Math.floor((gx*dx+gz*dz)/16)-Math.floor((dx*dx+dz*dz)/210)+
+                          Math.floor(field[prev]/20)+meadow;
+              color=light< -85?TREE:light< -9?SHADE:light>40?SUN:GRASS;
+            }
+            for(let row=Math.max(0,top);row<Math.min(height,end);row++){
+              const j=row*width+x;
+              pixels[j]=i<0 && row>top?((row-top)*3>=(end-top)*2?INK:ROCK):color;
+              depth[j]=z;
+              land[j]=1;
+            }
+          }
+        }
+        top=y;
+        prev=i;
+      }
+    }
+    shore(pixels,land,2-round(sky/2));
+    return {pixels,depth,field};
+  }
+
+  function relief(grid,heights,c,s,theme,shift,view,rolling,dawn) {
+    const [distance,stride,step,rise,baseline,sky]=view;
+    const pixels=sea(theme,shift,c,s,view), depth=new Float64Array(count).fill(-100);
+    if(theme!=="orbit" && theme!=="city") skyline(pixels,shift,round(sky),dawn);
+    const slices=texture(grid,heights,theme,rolling);
+    if(rolling) return rollingGround(pixels,depth,slices[0],c,s,view,theme);
+    slices.forEach(({slice,radius2},h)=>{
       const top=new Uint8Array(count).fill(255), ds=[], lengths=[], edges=[];
       for(let y=0;y<height;y++){
         const row=y-baseline,d=distance*(row+rise*h)/(step*distance+row);
@@ -423,23 +656,43 @@
       }
       if(!h && theme==="orbit") keels(pixels,top);
       for(let i=0;i<count-width;i++) if(top[i]!==255 && top[i+width]===255) edges.push(i);
-      for(let k=1;k<(h?16:7);k++) for(const i of edges){
+      const low=h && theme!=="orbit" && theme!=="city"?slices[h-1].slice:null;
+      const slopes=new Uint8Array(edges.length), trails=new Uint8Array(edges.length);
+      if(low) edges.forEach((i,m)=>{
+        // Sample one projected scanline beyond the lip on the lower terrace.
+        const d=ds[(i>>8)+1],scale=distance/(distance-d);
+        const across=(i%width-128)*(24/stride)/scale,along=24*d;
+        const u=round(180+c*across+s*along),v=round(180-s*across+c*along);
+        if(u>=0 && v>=0 && u<size && v<size){
+          slopes[m]=low[v*size+u]!==255;
+          trails[m]=low[v*size+u]===PATH;
+        }
+      });
+      for(let k=1;k<(h?16:7);k++) for(let m=0;m<edges.length;m++){
+        const i=edges[m];
         const y=i>>8,len=lengths[y],j=i+k*width;
         if(k>len || j>=count) continue;
         const path=top[i]===PATH && pixels[Math.min(y+len,223)*width+i%width]===PATH;
-        pixels[j]=path && k%3===1?PATH:k*3>len*2?INK:ROCK;
+        if(!h && theme==="city"){
+          pixels[j]=k===1?SHADE:k*3>len*2?INK:ROCK;
+        } else if(low){
+          const shadow=k*3>len*2 && len>=6;
+          pixels[j]=path && trails[m]?PATH:slopes[m]?(shadow?TREE:SHADE):(shadow?INK:ROCK);
+        } else pixels[j]=path && k%3===1?PATH:k*3>len*2?INK:ROCK;
         depth[j]=ds[y];
       }
       for(let i=0;i<count;i++) if(top[i]!==255){ pixels[i]=top[i];depth[i]=ds[i>>8]; }
-      if(!h && theme!=="orbit") for(let i=0;i<count;i++) if(depth[i]===-100 &&
-        (depth[i-width]>-100 || depth[i+width]>-100 || (i%width && depth[i-1]>-100) ||
-         (i%width!==255 && depth[i+1]>-100))) pixels[i]=SURF;
+      if(!h && theme!=="orbit" && theme!=="city") {
+        const land=new Uint8Array(count);
+        for(let i=0;i<count;i++) land[i]=depth[i]>-100;
+        shore(pixels,land,2-round(sky/2));
+      }
     });
     return {pixels,depth};
   }
 
   function ground(grid,heights,c,s,theme,shift) {
-    const pixels=sea(theme,shift);
+    const pixels=sea(theme,shift,c,s);
     const top=new Uint8Array(count), face=new Uint8Array(count);
     texture(grid,heights,theme).forEach(({slice},h)=>{
       top.fill(255);
@@ -464,31 +717,67 @@
       }
       if(!h && theme==="orbit") keels(pixels,top);
       else if(!h) {
-        for(let i=0;i<count;i++) {
-          if(!face[i] && top[i]===255) continue;
-          pixels[i-width]=pixels[i+width]=SURF;
-          if(i%width) pixels[i-1]=SURF;
-          if(i%width!==width-1) pixels[i+1]=SURF;
+        const land=new Uint8Array(count);
+        for(let i=0;i<count;i++) land[i]=face[i] || top[i]!==255;
+        shore(pixels,land);
+      }
+      // Read the lower trail before painting the cliff over it.
+      if(h && theme!=="orbit") {
+        for(let i=0;i<count-4*width;i++) {
+          if(top[i]===PATH && pixels[i+4*width]===PATH)
+            for(let k=1;k<=4;k++) face[i+k*width]=3;
         }
       }
       for(let i=0;i<count;i++) {
-        if(face[i]) pixels[i]=face[i]===1?ROCK:INK;
-      }
-      if(h) {
-        for(let i=0;i<count-4*width;i++) {
-          if(top[i]===PATH && pixels[i+4*width]===PATH) {
-            if(face[i+width]) pixels[i+width]=PATH;
-            if(face[i+3*width]) pixels[i+3*width]=PATH;
-          }
-        }
+        if(face[i]) pixels[i]=face[i]===1?ROCK:face[i]===2?INK:PATH;
       }
       for(let i=0;i<count;i++) if(top[i]!==255) pixels[i]=top[i];
     });
     return pixels;
   }
 
+  // Intersect each ray with the arched facade and deck as in render._arch.
+  function arch(px,depth,crossing,c,s,view) {
+    const [distance,stride,step,rise,baseline]=view;
+    const x=crossing.x-7,z=crossing.z-7,swap=crossing.axis==="z";
+    const scale=distance/(distance-x*s-z*c);
+    const center=round(128+stride*(x*c-z*s)*scale);
+    const base=round(baseline+step*(x*s+z*c)*scale);
+    for(let j=Math.max(0,center-40);j<Math.min(width,center+41);j++){
+      const col=(j-128)/stride;
+      let u=c*col-x,du=s-c*col/distance,v=-s*col-z,dv=c+s*col/distance;
+      if(swap) [u,du,v,dv]=[v,dv,u,du];
+      const wall=(.57-Math.sign(dv)*v)/Math.max(Math.abs(dv),1e-9);
+      for(let k=Math.max(0,base-56);k<Math.min(height,base+32);k++){
+        const row=k-baseline,top=distance*(row+2*rise)/(step*distance+row);
+        const d=Math.min(top,wall),a=Math.abs(u+du*d),b=Math.abs(v+dv*d);
+        const h=(step*d-row*(1-d/distance))/rise,i=k*width+j;
+        if(a>.84 || b>=.571 || h<0 || d<depth[i]-.09) continue;
+        if(top<=wall) px[i]=b<.31?PATH:b<.43 && a<=.58?LIGHT:INK;
+        else {
+          const radius=a*a+(Math.max(0,h-.72)*.56)**2;
+          let face=radius<.43**2?INK:radius<.58**2?LIGHT:ROCK;
+          if((h<.18 && a>.43) || h>1.78 || a>.76) face=INK;
+          px[i]=a<.32 && h<.28?PATH:face;
+        }
+        depth[i]=d;
+      }
+    }
+    for(const side of [-1,1]) for(const end of [-1,1]){
+      const dx=swap?side*.44:end*.68,dz=swap?end*.68:side*.44;
+      const along=(x+dx)*s+(z+dz)*c,scale=distance/(distance-along);
+      const u=round(128+stride*((x+dx)*c-(z+dz)*s)*scale);
+      const v=round(baseline+(step*along-2*rise)*scale);
+      if(u>0 && u<255 && v>3 && v<224 && depth[(v-1)*width+u]<=along+.22){
+        for(let k=v-3;k<v;k++) px.fill(INK,k*width+u-1,k*width+u+2);
+        px[(v-2)*width+u]=LIGHT;
+      }
+    }
+  }
+
   class Scene {
-    constructor(draw,x,y,c,s) {
+    constructor(draw,x,y,c,s,scale=1) {
+      this.scale=scale;
       this.draw=draw;
       this.x=x;
       this.y=y;
@@ -496,7 +785,7 @@
       this.s=s;
     }
     point(a,b,h=0) {
-      return [round(this.x+a*this.c-b*this.s),round(this.y+(a*this.s+b*this.c)*2/3-h)];
+      return [round(this.x+(a*this.c-b*this.s)*this.scale),round(this.y+((a*this.s+b*this.c)*2/3-h)*this.scale)];
     }
     poly(vertices,color,edge=INK) {
       this.draw.poly(vertices.map(p=>this.point(...p)),color,edge);
@@ -554,6 +843,27 @@
       });
       this.poly(ring.map(([a,b])=>[a,b,high]),light);
     }
+    skyscraper(tile,variant){
+      const height=tile==="T"?19:9+variant*2, neon=variant===1?PATH:ROOF;
+      const r=tile==="T"?5:4;
+      this.prism(r,0,height,ROCK,TREE);
+      for(const [a,b] of [[0,1],[1,0],[0,-1],[-1,0]]){
+        if(a*this.s+b*this.c<=0) continue;
+        const wall=(d,h)=>[r*a+b*d,r*b-a*d,h];
+        this.line(wall(-4,height-1),wall(4,height-1),neon);
+        if(Math.abs(this.point(...wall(4,0))[0]-this.point(...wall(-4,0))[0])>=5){
+          for(const d of [-3,0,3]) for(let h=2;h<height-2;h+=3)
+            this.draw.dot(this.point(...wall(d,h)),d!==0?SUN:neon);
+        }
+      }
+      this.prism(3,height,height+3,neon,ROCK);
+      if(variant===1) this.line([-1,0,height+3],[1,0,height+3],INK);
+      if(tile==="T" || variant===2){
+        this.prism(2,height+3,height+6,LIGHT,neon);
+        this.line([0,0,height+6],[0,0,height+11],INK);
+        this.draw.dot(this.point(0,0,height+11),neon);
+      }
+    }
     home() {
       this.prism(5,0,7,LIGHT,PATH,true);
       const roof=[
@@ -587,13 +897,17 @@
       const ring=[[-6,-6],[6,-6],[6,6],[-6,6]];
       ring.forEach(([a,b],i)=>{
         const [u,v]=ring[(i+1)%4];
-        if((b+v)*this.c+(a+u)*this.s>0)
+        if((b+v)*this.c+(a+u)*this.s>0){
           this.poly([[a,b,19],[u,v,19],[0,0,26]],i%2?WOOD:ROOF);
+          if(Math.abs(this.point(a,b)[0]-this.point(u,v)[0])>=6)
+            this.line([a*.8,b*.8,19],[u*.8,v*.8,19],LIGHT);
+        }
       });
-      const x=this.x,y=this.y-26;
-      this.draw.line([x,y],[x,y-6],INK);
-      this.draw.poly([[x+1,y-6],[x+7,y-4],[x+1,y-2]],ROOF,null);
-      this.draw.dot([x,y-6],LIGHT);
+      const [x,y]=this.point(0,0,26);
+      const tip=y-Math.max(3,round(6*this.scale)),span=Math.max(3,round(7*this.scale));
+      this.draw.line([x,y],[x,tip],INK);
+      this.draw.poly([[x+1,tip],[x+span,tip+Math.floor(span/3)],[x+1,tip+Math.floor(2*span/3)]],ROOF,null);
+      this.draw.dot([x,tip],LIGHT);
     }
     orbital(tile){
       const {x,y,draw}=this;
@@ -633,6 +947,25 @@
         this.poly([[a*.4,b*.4,14],[u*.4,v*.4,14],[0,0,23]],lit?LIGHT:GRASS,null);
       });
     }
+    broadleaf(variant) {
+      const {x,y,scale,draw}=this;
+      const r=Math.max(2,round(4*scale)),base=y-Math.max(2,round(4*scale));
+      const top=base-2*r-round(variant*scale);
+      const branch=round((r-1)*(variant===0?this.c:this.s));
+      draw.box(x-1,base-1,x+1,y,INK);
+      draw.line([x,y-1],[x+branch,base-2],INK);
+      for(let j=top;j<=base;j++){
+        const dy=Math.max(top+r-j,j-base+r,0);
+        const w=Math.floor(Math.sqrt(r*r+Math.floor(r/2)-dy*dy));
+        draw.span(x-w,j,x+w,TREE);
+        if(w && top<j && j<base-1){
+          draw.span(x-w+1,j,x+w-1,SHADE);
+          if(j<=top+r)draw.span(x-w+1,j,x+Math.floor(w/2),GRASS);
+        }
+      }
+      draw.span(x-Math.floor(r/2),top+1,x,SUN);
+      draw.dot([x+branch,top+r],SUN);
+    }
     rock() {
       const x=this.x,y=this.y;
       const rim=[[-4,-1],[-2,-4],[2,-3],[5,-1],[4,2],[0,4],[-5,2]];
@@ -644,19 +977,67 @@
     }
   }
 
+  // Project the shoal onto the sea plane. Keep the actual terrain (including
+  // rolling slopes) fixed throughout the turn. See _shoal in render.py.
+  function tide(px,depth,world,angle,c,s,view) {
+    const n=world.views||32;
+    const gap=Math.abs(angle-world.tides[0].bearing*(n/4));
+    const phase=Math.min(3,Math.ceil(Math.min(gap,n-gap)*32/n));
+    const distance=new Uint16Array(size*size).fill(1024);
+    for(const {x,z} of world.tides){
+      const [north,east,south,west]=offsets.map(([a,b])=>
+        ".=@*>+".includes(world.map[z+b]?.[x+a]||"~"));
+      for(let row=-18;row<=18;row++) for(let col=-18;col<=18;col++){
+        const dx=(col>0?east:west)?0:col;
+        const dz=(row>0?south:north)?0:row;
+        const i=(24*z+12+row)*size+24*x+12+col;
+        distance[i]=Math.min(distance[i],dx*dx+row*row,col*col+dz*dz);
+      }
+    }
+    const [range,stride,step,,baseline]=view;
+    for(let y=0;y<height;y++){
+      const row=y-baseline,d=range*row/(step*range+row);
+      const scale=range/(range-d);
+      const along=depth?24*d:(y-112)*3;
+      for(let x=0;x<width;x++){
+        const i=y*width+x;
+        if(depth?(phase?depth[i]!==-100:depth[i]>=d):![WATER,SURF,DEEP].includes(px[i])) continue;
+        const across=depth?(x-128)*(24/stride)/scale:(x-128)*2;
+        const u=round(180+c*across+s*along),v=round(180-s*across+c*along);
+        if(u<0 || v<0 || u>=size || v>=size) continue;
+        const d2=distance[v*size+u];
+        if(d2>=256) continue;
+        const r=8+Math.floor(Math.abs((u+v)%38-19)/5)+Math.floor(Math.abs((u-v+374)%22-11)/6);
+        const ripple=Math.abs((2*u+v)%41-20)+Math.abs((u+2*v)%33-16);
+        const crest=(u+3*v+ripple+4*phase)%29;
+        if(!phase){
+          if(d2<=r*r) px[i]=PATH;
+          else if(d2<=(r+2)**2) px[i]=SURF;
+          else if(d2<(r+4)**2 && crest<15) px[i]=LIGHT;
+        }else{
+          const width=[0,12,7,3][phase];
+          if(d2<(r+3)**2 && crest<width) px[i]=crest<Math.floor(width/3)?LIGHT:SURF;
+        }
+      }
+    }
+  }
+
   function render(world,angle,lens=0) {
     const view=lensAt(lens), [distance,stride,step,rise,baseline]=view;
-    const grid=world.map, heights=world.heights || Array(15).fill("000000000000000");
+    const grid=world.map.slice(), heights=world.heights || Array(15).fill("000000000000000");
+    for(const {x,z} of world.tides||[]) grid[z]=grid[z].slice(0,x)+"~"+grid[z].slice(x+1);
     const t=angle*2*Math.PI/(world.views || 32);
     const c=Number(Math.cos(t).toFixed(14)), s=Number(Math.sin(t).toFixed(14));
-    const perspective=world.camera==="perspective", theme=world.theme || "meadow";
-    const {pixels:px,depth}=perspective?relief(grid,heights,c,s,theme,angle*512/(world.views||32),view):
+    const perspective=world.camera==="perspective", city=isCity(world), theme=world.theme || "meadow";
+    const {pixels:px,depth,field}=perspective?relief(grid,heights,c,s,city?"city":theme,angle*512/(world.views||32),view,isRolling(world),world.cinema?.light==='dawn'):
       {pixels:ground(grid,heights,c,s,theme,angle*512/(world.views||32))};
+    if(world.tides?.length) tide(px,depth,world,angle,c,s,view);
+    if(perspective) for(const crossing of world.crossings||[]) arch(px,depth,crossing,c,s,view);
     const foreground=perspective?depth.slice():null,actors=new Uint8Array(225);
     const draw=new Pixels(width,px), xy=new Uint8Array(450), objects=[];
     for(let z=0;z<15;z++) for(let x=0;x<15;x++) {
       const tile=grid[z][x];
-      const h="~+".includes(tile)?0:Number(heights[z][x]);
+      const h="~+".includes(tile)?0:field?field[(z*24+12)*size+x*24+12]/256:Number(heights[z][x]);
       const along=(x-7)*s+(z-7)*c;
       const scale=perspective?distance/(distance-along):1;
       const u=Math.max(0,Math.min(255,round(128+(perspective?stride:12)*((x-7)*c-(z-7)*s)*scale)));
@@ -668,23 +1049,27 @@
     }
     objects.sort((a,b)=>a.layer-b.layer || a.along-b.along || a.x-b.x || a.z-b.z);
     for(const {x,z,tile,u,v,along} of objects) {
-      const plane=perspective?new Uint8Array(48*56).fill(255):null;
+      const sizeOnScreen=perspective?(stride/12)*distance/(distance-along):1;
+      const vector=(tile==="^" && field && theme!=="frost") || tile==="+" || ("TH".includes(tile) && (city || theme!=="orbit")) || (tile==="#" && heights[z][x]==="3");
+      const plane=perspective?new Uint8Array(48*88).fill(255):null;
       const brush=perspective?new Pixels(48,plane):draw;
-      const scene=new Scene(brush,perspective?24:u,perspective?40:v,c,s);
+      const scene=new Scene(brush,perspective?24:u,perspective?68:v,c,s,vector?sizeOnScreen:1);
       if(tile==="+")
         scene.bridge(offsets.map(([a,b])=>".=+@*>".includes(grid[z+b]?.[x+a] || "~") &&
                                            Number(heights[z+b][x+a])<=1));
+      else if(city && "TH".includes(tile)) scene.skyscraper(tile,(x+2*z)%3);
       else if(theme==="orbit" && "TH^".includes(tile))scene.orbital(tile);
+      else if(tile==="^" && field && theme!=="frost") scene.broadleaf((x+z)%3);
       else if(tile==="^") brush.stamp(scene.x-5,scene.y-17,stamps[(x+z)%3]);
       else if(tile==="#" && perspective && heights[z][x]==="3") scene.peak();
       else if(tile==="#") scene.rock();
       else if(tile==="H") scene.home();
       else if(tile==="T") scene.tower();
       if(perspective){
-        const scale=(stride/12)*distance/(distance-along);
+        const scale=vector?1:sizeOnScreen;
         for(let row=Math.max(0,v-64);row<Math.min(height,v+18);row++){
-          const sy=round((row-v)/scale)+40;
-          if(sy<0 || sy>=56) continue;
+          const sy=round((row-v)/scale)+68;
+          if(sy<0 || sy>=88) continue;
           for(let col=Math.max(0,u-22);col<Math.min(width,u+23);col++){
             const sx=round((col-u)/scale)+24,i=row*width+col;
             if(sx<0 || sx>=48)continue;
@@ -709,11 +1094,20 @@
       let clip=0;
       if(u>=2 && u<254 && v>=6)for(let j=0;j<2;j++){
         let count=0;
-        for(let dx=-2;dx<=2;dx++) if(foreground[(v-2-3*j)*width+u+dx]>along+.65)count++;
-        if(count>=3)clip=j+1;
+        for(let dy=1;dy<=3;dy++) for(let dx=-2;dx<=2;dx++)
+          if(foreground[(v-dy-3*j)*width+u+dx]>along+.65)count++;
+        if(count>=8)clip=j+1;
       }
-      actors[i]=tier*14+clip*42;
+      actors[i]=tier*14+(city?Math.min(1,clip):clip)*42;
     }
+    if(perspective) (world.crossings||[]).forEach(({x,z},index)=>{
+      const cell=15*z+x,along=(x-7)*s+(z-7)*c;
+      const scale=distance/(distance-along);
+      const y=baseline+(step*along-2*rise)*scale;
+      actors[index]=Math.max(0,Math.min(223,round(y)));
+      actors[3+index]=actors[cell]%42;
+      actors[cell]=actors[3+index]+84;
+    });
     return {rgb,xy,actors};
   }
   globalThis.TTTerrain=Object.freeze({render,palettes});

@@ -37,16 +37,21 @@ def decide(lines):
         prompt
         in (
             "START TO PLAY AGAIN",
+            "START NEXT ISLAND",
             "B TURN   A LOCK",
             "START TO RETURN",
         )
         or prompt.startswith("A ")
     ) and any("?" in row for row in lines):
         raise ValueError(lines)
+    if prompt == "START NEXT ISLAND":
+        return "next"
     if prompt == "START TO PLAY AGAIN":
         return "won"
-    if re.fullmatch(r"(?:[0-9]+S +)?PRESS START", prompt or progress):
+    if re.fullmatch(r"(?:(?:[0-9]+S|[1-4] OF [2-4]) +)?PRESS START", prompt or progress):
         return "start"
+    if prompt == "A SHORT   B LONG":
+        return {"NEXT   A": "a", "NEXT   B": "b"}[progress]
     if prompt.startswith("A "):
         return "a"
     if prompt == "B TURN   A LOCK":
@@ -61,7 +66,7 @@ def decide(lines):
     if (
         "BRIDGE GAP" in progress
         or progress.endswith(" BRIDGE")
-        or prompt.startswith(("B LEFT FOR", "B RIGHT"))
+        or prompt.startswith(("B LEFT FOR", "B LEFT TO", "B RIGHT"))
     ):
         if "B LEFT" in prompt:
             return "b left"
@@ -101,9 +106,11 @@ def follow(rom, out, turns=0):
     log = []
     try:
         p.tick(180)
-        timed = bool(re.match(r"[0-9]+S +PRESS START", hud(p, alphabet)[-1]))
+        timed = False
+        chapter = 1
+        await_title = True
         remaining = turns
-        while len(log) < 1600:
+        while len(log) < 1600 * chapter:
             lines = hud(p, alphabet)
             try:
                 key = decide(lines)
@@ -114,6 +121,26 @@ def follow(rom, out, turns=0):
                         f"The guide ran out of time. Increase seconds. See {out}"
                     ) from exc
                 raise ValueError(f"Cannot follow LCD text {lines}. See {out}") from exc
+            if await_title:
+                if key != "start":
+                    raise ValueError(f"Missing title of island {chapter}. See {out}")
+                timed = any(re.fullmatch(r"[0-9]+S +PRESS START", row) for row in lines[-2:])
+                await_title = False
+                remaining = turns
+                p.screen.image.save(out / f"title-{chapter}.png")
+            elif key == "start":
+                raise ValueError(f"Unexpected return to title. See {out}")
+            if key == "next":
+                if chapter >= 4:
+                    raise ValueError("More than four islands")
+                p.screen.image.save(out / f"end-{chapter}.png")
+                log.append(["start", lines])
+                p.tick(45)
+                tap(p, "start")
+                p.tick(100)
+                chapter += 1
+                await_title = True
+                continue
             if key == "won":
                 p.screen.image.save(out / "end.png")
                 return {
@@ -121,11 +148,10 @@ def follow(rom, out, turns=0):
                     "won": True,
                     "turns": turns,
                     "inputs": len(log),
+                    "chapters": chapter,
                     "final": lines,
                 }
-            if key == "start" and log:
-                raise ValueError(f"Unexpected return to title. See {out}")
-            if remaining and log and key != "a":
+            if remaining and key not in ("start", "a"):
                 key = "b right"
                 remaining -= 1
             if key in ("up", "down", "left", "right", "select") or "BRIDGE GAP" in lines[2]:
@@ -138,9 +164,13 @@ def follow(rom, out, turns=0):
             ):
                 raise ValueError(f"Guide repeated without a step. See {out}")
             # Ending pages have an input delay. Only accelerate active play.
-            fast = timed and lines[0] not in ("TRANSMISSION", "SIGNAL SENT")
+            fast = (
+                timed
+                and lines[0] not in ("TRANSMISSION", "SIGNAL SENT", "ISLAND CLEAR")
+                and not lines[0].startswith("CHAPTER ")
+            )
             tap(p, key, fast)
-        raise ValueError(f"Guide exceeded 1600 inputs. See {out}")
+        raise ValueError(f"Guide exceeded its input budget. See {out}")
     except Exception:
         p.screen.image.save(out / "stuck.png")
         raise

@@ -10,8 +10,14 @@ static void lens_step(void) {
 static void next_shot(void) {
     uint8_t angle;
     read_shot(reel++);
-    angle=shot_lens>8 ? shot_lens-8 : 0;
-    if (angle) shot_lens=8;
+    /* Codes 0..8 are north-facing zoom steps. Three 64-slot ranges
+     * beginning at 8 carry Sky, Survey and Ground camera bearings. */
+    angle=0;
+    if (shot_lens>8) {
+        uint8_t code=shot_lens-8;
+        angle=code&63;
+        shot_lens=8-((code>>6)<<2);
+    }
     if (shot_lens!=grade || film_angle!=angle) {
         grade=shot_lens;
         film_angle=angle;
@@ -24,6 +30,7 @@ static void next_shot(void) {
     actors();
     if (LCDC_REG&0x80) vsync();
     present();
+    if (daylight<16) expose(reel<64 ? (uint8_t)(reel>>2) : 16);
 }
 
 static uint8_t camera_buttons(uint8_t keys,uint8_t press) {
@@ -56,7 +63,7 @@ static uint8_t camera_buttons(uint8_t keys,uint8_t press) {
         return 1;
     }
     if (keys&(J_UP|J_DOWN)) {
-        if ((press&(J_B|J_UP|J_DOWN)) && (airborne || (can_zoom && heights[cell]<4))) {
+        if ((press&(J_B|J_UP|J_DOWN)) && (airborne || (can_zoom && CAN_TURN))) {
             if ((keys&J_UP) && grade<8) target_grade=grade+4;
             if ((keys&J_DOWN) && grade>(airborne?4:0)) target_grade=grade-4;
             if (grade!=target_grade) tone(grade<target_grade?1820:1600,0x61);

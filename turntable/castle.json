@@ -1,0 +1,627 @@
+{
+  "worlds": [
+    {
+      "title": "CLOCKWORK CASTLE",
+      "theme": "meadow",
+      "map": [
+        "~~~~~~~~~~~~~~~",
+        "~~~~.T.T.T.~~~~",
+        "~~~.H..>..H.~~~",
+        "~~~T..===..T~~~",
+        "~~~~.^.=.^.~~~~",
+        "~~~~~..=..~~~~~",
+        "~~~~~~~+~~~~~~~",
+        "~~~H...@...H~~~",
+        "~~.....=.....~~",
+        "~~...*===*...~~",
+        "~~.....=.....~~",
+        "~~~.^..=..^.~~~",
+        "~~~H...=...H~~~",
+        "~~~~~~...~~~~~~",
+        "~~~~~~~~~~~~~~~"
+      ],
+      "rule": "gather",
+      "item": "key",
+      "hero": "astronaut",
+      "auto_walk": false,
+      "camera": "perspective",
+      "views": 32,
+      "story": {
+        "intro": [
+          "TIME HAS STOPPED",
+          "FIND CLOCKSMITH ADA"
+        ],
+        "ending": [
+          [
+            "ONE TICK",
+            "THE FOUNDRY HUMS"
+          ]
+        ]
+      },
+      "cinema": {
+        "zoom": true,
+        "orbit": true,
+        "light": "dawn",
+        "shots": [
+          {
+            "x": 7,
+            "z": 7,
+            "lens": 2,
+            "frames": 98
+          },
+          {
+            "x": 7,
+            "z": 3,
+            "lens": 1,
+            "frames": 53
+          },
+          {
+            "x": 7,
+            "z": 7,
+            "lens": 0,
+            "frames": 39
+          }
+        ]
+      },
+      "heights": [
+        "000000000000000",
+        "000033333330000",
+        "000333333333000",
+        "000222222222000",
+        "000011111110000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000111111111000",
+        "000222222222000",
+        "000000222000000",
+        "000000000000000"
+      ],
+      "terrain": "terraced",
+      "colors": {
+        "roof": "#e64444",
+        "water": "#147eac",
+        "grass": "#a5e967",
+        "tree": "#074b41",
+        "path": "#ffae54"
+      },
+      "art": {
+        "hero": [
+          "......oooo......",
+          ".....ox++xo.....",
+          "..oo..oxxo..oo..",
+          "..oxooooooooxo..",
+          "..oxxxxxxxxxxo..",
+          "..oo+++oo+++oo..",
+          ".oo+o+++++o++oo.",
+          ".ox+o++oo+o++xo.",
+          ".oxo++oxxo++oxo.",
+          "..oxoooxxoooxo..",
+          "..oox++++++xoo..",
+          ".oxox++xx++xoxo.",
+          ".oxoxx++++xxoxo.",
+          ".oo.oxxxxxxo.oo.",
+          "....oooxxooo....",
+          "...o++oooo++o..."
+        ],
+        "item": [
+          "...oooo.",
+          "..o+xxxo",
+          "..oxooxo",
+          "..o+oxxo",
+          ".o+xxxxo",
+          "oxxoooo.",
+          "oxxo....",
+          ".oo....."
+        ]
+      }
+    },
+    {
+      "title": "BRASS FOUNDRY",
+      "theme": "ember",
+      "map": [
+        "~~~~~~~~~~~~~~~",
+        "~~~~~.T.T.~~~~~",
+        "~~~.H..>..H.~~~",
+        "~~.....=.....~~",
+        "~~...*===*...~~",
+        "~~~T...=...T~~~",
+        "~~~~~~~+~~~~~~~",
+        "~~~~~~~+~~~~~~~",
+        "~~~....==...~~~",
+        "~~.....==....~~",
+        "~~..@====....~~",
+        "~~...........~~",
+        "~~T.........T~~",
+        "~~~~..#.#..~~~~",
+        "~~~~~~~~~~~~~~~"
+      ],
+      "rule": "gather",
+      "item": "key",
+      "hero": "astronaut",
+      "auto_walk": false,
+      "camera": "perspective",
+      "views": 32,
+      "story": {
+        "intro": [
+          "POWER THE LIFT",
+          "PUSH RIGHT THEN UP"
+        ],
+        "ending": [
+          [
+            "TWO TICKS",
+            "A BELL IN THE SNOW"
+          ]
+        ]
+      },
+      "cinema": {
+        "zoom": true
+      },
+      "heights": [
+        "000000000000000",
+        "000003333300000",
+        "000333333333000",
+        "002222222222200",
+        "001111111111100",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "001111111111100",
+        "000011111110000",
+        "000000000000000"
+      ],
+      "terrain": "terraced",
+      "colors": {
+        "water": "#d83925",
+        "grass": "#c17064",
+        "path": "#ffca63"
+      },
+      "art": {
+        "hero": [
+          "......oooo......",
+          ".....ox++xo.....",
+          "..oo..oxxo..oo..",
+          "..oxooooooooxo..",
+          "..oxxxxxxxxxxo..",
+          "..oo+++oo+++oo..",
+          ".oo+o+++++o++oo.",
+          ".ox+o++oo+o++xo.",
+          ".oxo++oxxo++oxo.",
+          "..oxoooxxoooxo..",
+          "..oox++++++xoo..",
+          ".oxox++xx++xoxo.",
+          ".oxoxx++++xxoxo.",
+          ".oo.oxxxxxxo.oo.",
+          "....oooxxooo....",
+          "...o++oooo++o..."
+        ],
+        "item": [
+          "...oooo.",
+          "..o+xxxo",
+          "..oxooxo",
+          "..o+oxxo",
+          ".o+xxxxo",
+          "oxxoooo.",
+          "oxxo....",
+          ".oo....."
+        ]
+      }
+    },
+    {
+      "title": "FROST BELFRY",
+      "theme": "frost",
+      "map": [
+        "~~~~~~~~~~~~~~~",
+        "~~~~~.T.T.~~~~~",
+        "~~~.^..>..^.~~~",
+        "~~T....=....T~~",
+        "~~...*===*...~~",
+        "~~^....=....^~~",
+        "~~.....=.....~~",
+        "~~.....=.....~~",
+        "~~..#..=..#..~~",
+        "~~H....=....H~~",
+        "~~~..^.@.^..~~~",
+        "~~~~...=...~~~~",
+        "~~~~~..=..~~~~~",
+        "~~~~~~...~~~~~~",
+        "~~~~~~~~~~~~~~~"
+      ],
+      "rule": "gather",
+      "item": "key",
+      "hero": "astronaut",
+      "auto_walk": false,
+      "camera": "perspective",
+      "views": 32,
+      "story": {
+        "intro": [
+          "TAP A TO STRIKE",
+          "STEP OUT OF THE RING"
+        ],
+        "ending": [
+          [
+            "THREE TICKS",
+            "THE BELL RINGS OUT"
+          ]
+        ]
+      },
+      "patrol": [
+        [
+          3,
+          7
+        ],
+        [
+          11,
+          7
+        ]
+      ],
+      "cinema": {
+        "zoom": true
+      },
+      "heights": [
+        "000000000000000",
+        "000003333300000",
+        "000333333333000",
+        "002222222222200",
+        "001111111111100",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000011111110000",
+        "000002222200000",
+        "000000222000000",
+        "000000000000000"
+      ],
+      "terrain": "rolling",
+      "colors": {
+        "path": "#4059aa",
+        "grass": "#d4f4ff",
+        "tree": "#295299",
+        "roof": "#e94b4c"
+      },
+      "art": {
+        "hero": [
+          "......oooo......",
+          ".....ox++xo.....",
+          "..oo..oxxo..oo..",
+          "..oxooooooooxo..",
+          "..oxxxxxxxxxxo..",
+          "..oo+++oo+++oo..",
+          ".oo+o+++++o++oo.",
+          ".ox+o++oo+o++xo.",
+          ".oxo++oxxo++oxo.",
+          "..oxoooxxoooxo..",
+          "..oox++++++xoo..",
+          ".oxox++xx++xoxo.",
+          ".oxoxx++++xxoxo.",
+          ".oo.oxxxxxxo.oo.",
+          "....oooxxooo....",
+          "...o++oooo++o..."
+        ],
+        "item": [
+          "...oooo.",
+          "..o+xxxo",
+          "..oxooxo",
+          "..o+oxxo",
+          ".o+xxxxo",
+          "oxxoooo.",
+          "oxxo....",
+          ".oo....."
+        ]
+      }
+    },
+    {
+      "title": "SLEEPING CITY",
+      "theme": "meadow",
+      "map": [
+        "~~~~~~~~~~~~~~~",
+        "~~~~~~.>.~~~~~~",
+        "~~~~.H.=.H.~~~~",
+        "~~~~..===..~~~~",
+        "~~~~T..=..T~~~~",
+        "~~~~~~~+~~~~~~~",
+        "~T...~.=.~...T~",
+        "~.*==+.=.+==*.~",
+        "~..H.~.=.~.H..~",
+        "~~~~~~~+~~~~~~~",
+        "~~~....@....~~~",
+        "~~~...===...~~~",
+        "~~~~T..=..T~~~~",
+        "~~~~~~...~~~~~~",
+        "~~~~~~~~~~~~~~~"
+      ],
+      "rule": "gather",
+      "item": "key",
+      "hero": "astronaut",
+      "auto_walk": false,
+      "camera": "perspective",
+      "views": 32,
+      "story": {
+        "intro": [
+          "TURN BOTH BRIDGES",
+          "B AND LEFT OR RIGHT"
+        ],
+        "ending": [
+          [
+            "FOUR TICKS",
+            "WINGS UNFOLD"
+          ]
+        ]
+      },
+      "bridges": [
+        {
+          "x": 5,
+          "z": 7,
+          "bearing": 1
+        },
+        {
+          "x": 9,
+          "z": 7,
+          "bearing": 3
+        }
+      ],
+      "cinema": {
+        "zoom": true,
+        "shots": [
+          {
+            "x": 7,
+            "z": 2,
+            "lens": 0,
+            "frames": 44
+          },
+          {
+            "x": 7,
+            "z": 7,
+            "lens": 1,
+            "frames": 50
+          }
+        ]
+      },
+      "heights": [
+        "000000000000000",
+        "000000333000000",
+        "000022222220000",
+        "000011111110000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000111111111000",
+        "000022222220000",
+        "000000111000000",
+        "000000000000000"
+      ],
+      "terrain": "terraced",
+      "scenery": "city",
+      "colors": {
+        "path": "#67ffff",
+        "roof": "#ffb455",
+        "grass": "#87ace3",
+        "rock": "#45578f"
+      },
+      "art": {
+        "hero": [
+          "......oooo......",
+          ".....ox++xo.....",
+          "..oo..oxxo..oo..",
+          "..oxooooooooxo..",
+          "..oxxxxxxxxxxo..",
+          "..oo+++oo+++oo..",
+          ".oo+o+++++o++oo.",
+          ".ox+o++oo+o++xo.",
+          ".oxo++oxxo++oxo.",
+          "..oxoooxxoooxo..",
+          "..oox++++++xoo..",
+          ".oxox++xx++xoxo.",
+          ".oxoxx++++xxoxo.",
+          ".oo.oxxxxxxo.oo.",
+          "....oooxxooo....",
+          "...o++oooo++o..."
+        ],
+        "item": [
+          "...oooo.",
+          "..o+xxxo",
+          "..oxooxo",
+          "..o+oxxo",
+          ".o+xxxxo",
+          "oxxoooo.",
+          "oxxo....",
+          ".oo....."
+        ]
+      }
+    },
+    {
+      "title": "MIDNIGHT SPIRE",
+      "theme": "orbit",
+      "map": [
+        "~~~~~~~~~~~~~~~",
+        "~~~~~..>..~~~~~",
+        "~~~~.T.=.T.~~~~",
+        "~~~~~~~+~~~~~~~",
+        "~~.....=.....~~",
+        "~~.=========.~~",
+        "~~.*...=...*.~~",
+        "~~.....=.....~~",
+        "~~~H.~.@.~.H~~~",
+        "~~~~~~~+~~~~~~~",
+        "~~~~~..=..~~~~~",
+        "~~~~..==*..~~~~",
+        "~~~~T.....T~~~~",
+        "~~~~~.....~~~~~",
+        "~~~~~~~~~~~~~~~"
+      ],
+      "rule": "gather",
+      "item": "key",
+      "hero": "astronaut",
+      "auto_walk": false,
+      "camera": "perspective",
+      "views": 32,
+      "story": {
+        "intro": [
+          "HOLD B TAP A TO FLY",
+          "MOVE AFTER EACH HIT"
+        ],
+        "ending": [
+          [
+            "FIVE TICKS",
+            "DAWN AT LAST"
+          ],
+          [
+            "ADA OPENS HER SHOP",
+            "YOU ARE JUST IN TIME"
+          ]
+        ]
+      },
+      "patrol": [
+        [
+          3,
+          5
+        ],
+        [
+          11,
+          5
+        ]
+      ],
+      "cinema": {
+        "zoom": true,
+        "flight": 0,
+        "orbit": true,
+        "shots": [
+          {
+            "x": 7,
+            "z": 7,
+            "lens": 2,
+            "frames": 85
+          },
+          {
+            "x": 7,
+            "z": 2,
+            "lens": 0,
+            "frames": 46
+          }
+        ]
+      },
+      "heights": [
+        "000000000000000",
+        "000002222200000",
+        "000011111110000",
+        "000000000000000",
+        "001111111111100",
+        "002222222222200",
+        "001111111111100",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000000000000000",
+        "000011111110000",
+        "000011111110000",
+        "000000000000000",
+        "000000000000000"
+      ],
+      "art": {
+        "hero": [
+          "......oooo......",
+          ".....ox++xo.....",
+          "..oo..oxxo..oo..",
+          "..oxooooooooxo..",
+          "..oxxxxxxxxxxo..",
+          "..oo+++oo+++oo..",
+          ".oo+o+++++o++oo.",
+          ".ox+o++oo+o++xo.",
+          ".oxo++oxxo++oxo.",
+          "..oxoooxxoooxo..",
+          "..oox++++++xoo..",
+          ".oxox++xx++xoxo.",
+          ".oxoxx++++xxoxo.",
+          ".oo.oxxxxxxo.oo.",
+          "....oooxxooo....",
+          "...o++oooo++o..."
+        ],
+        "item": [
+          "...oooo.",
+          "..o+xxxo",
+          "..oxooxo",
+          "..o+oxxo",
+          ".o+xxxxo",
+          "oxxoooo.",
+          "oxxo....",
+          ".oo....."
+        ],
+        "wing": [
+          ".......oo.......",
+          "......o++o......",
+          ".....o+xx+o.....",
+          ".ooooo+xx+ooooo.",
+          "oxxxoo+xx+ooxxxo",
+          "o++++ox++xo++++o",
+          ".oxxxo++++oxxxo.",
+          "..o++ooxxoo++o..",
+          "...oxxx++xxxo...",
+          "....oo+xx+oo....",
+          ".....o+xx+o.....",
+          ".....ox++xo.....",
+          "....oxooooxo....",
+          "...o+xo..ox+o...",
+          "...ooo....ooo...",
+          "................"
+        ]
+      }
+    }
+  ],
+  "quests": [
+    {
+      "keeper": [
+        8,
+        7
+      ],
+      "dialogue": [
+        "CLOCKSMITH ADA",
+        "BORROW A TOOL",
+        "BRING BOTH KEYS",
+        "THE CLOCK IS STUCK",
+        "TALK TO ADA"
+      ]
+    },
+    {
+      "crate": [
+        5,
+        10
+      ],
+      "plate": [
+        8,
+        8
+      ],
+      "lift": [
+        7,
+        6
+      ]
+    },
+    {
+      "guard": 4,
+      "rain": true,
+      "projectile": true
+    },
+    {
+      "night": true
+    },
+    {
+      "guard": 5,
+      "airbattle": true,
+      "projectile": true,
+      "fastSky": true
+    }
+  ]
+}

@@ -37,8 +37,9 @@ class FlightController(Controller):
             # Only rows 1..3 of the 16px sprite are inked. Its transparent
             # tail can cross the HUD while the visible shadow still fits.
             if 115 < y < 128:
+                slot = 0xFE0C if self.m[0xC50C] else 0xFE08
                 check(
-                    self.m[0xFE0A] == 10 and self.m[0xFE08] == y + 13,
+                    self.m[slot + 2] in (10, 38) and self.m[slot] == y + 13,
                     f"glider shadow lost at y={y}, frame {self.frames}",
                 )
 
@@ -119,6 +120,16 @@ def exercise(folder, out):
         latch = assert_landscape(r, image, xy[at * 2 : at * 2 + 2], at)
         if flying:
             sprites = latch[2]
+            if m[0xC50C]:
+                check(sprites[10:12] == [8, 1], f"missing cargo: {where}")
+            slot = 12 if m[0xC50C] else 8
+            check(sprites[slot + 2] == (38 if at in valid else 10), f"landing ring mismatch: {where}")
+            check(
+                sprites[slot + 6] == 126
+                and 8 <= sprites[slot + 5] <= 160
+                and 16 <= sprites[slot + 4] <= 136,
+                f"beacon outside view: {where}",
+            )
             check(
                 set(sprites[2:8:4]) == {6, 8} and min(sprites[0:8:4]) >= 16, f"missing wing: {where}"
             )

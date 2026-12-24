@@ -292,7 +292,7 @@
     const pal=new Uint8Array(96)
     pal.set(palettes)
     pal.set(HUD,84)
-    for(let i=0;i<pal.length;i++)pal[i]&=248
+    for(let i=0;i<84;i++)pal[i]=(Math.min(248,pal[i])+4)&248
     const {patterns,ids,attrs}=fit(rgb,pal)
     const tiles=reduce(patterns,ids,attrs,pal)
     const payload=encode(tiles,ids,attrs,xy,pal,angle)

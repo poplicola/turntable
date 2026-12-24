@@ -57,6 +57,15 @@ def observe(r, world):
             if "cinema" in world
             else {}
         ),
+        **(
+            {
+                "ghost": [r.m[0xC516] % 15, r.m[0xC516] // 15],
+                "caught": bool(r.m[0xC517]),
+                "refuge": [r.m[0xC518] % 15, r.m[0xC518] // 15],
+            }
+            if "patrol" in world
+            else {}
+        ),
         "x": cell % 15,
         "z": cell // 15,
         "angle": (r.m[0xC514] if scene == 4 else bearing) * 360 / world["views"],
@@ -107,7 +116,36 @@ def replay_to(r, directory, name, digest):
 
 def play_inputs(folder, actions, output, *, checkpoint=None, evidence=None):
     actions = normalize(actions)
-    world, binary, _ = verify_build(Path(folder))
+    path = Path(folder)
+    adventure = path / "adventure.json"
+    if adventure.is_file():
+        from .handoff import adventure_check
+
+        if any(p.is_symlink() for p in (adventure, path / "game.gbc", path / "report.json")):
+            raise ValueError("Use the original campaign files")
+        binary = (path / "game.gbc").read_bytes()
+        report = json.loads((path / "report.json").read_text())
+        adventure_check(path, report, binary)
+        areas = json.loads(adventure.read_text())["worlds"]
+
+        def state(r):
+            index = r.m[0xC51B]
+            world = {**areas[index], "views": 32}
+            world.setdefault("cinema", {})
+            return {
+                **observe(r, world),
+                "area": index + 1,
+                "panel": r.m[0xC520],
+                "guard_hp": r.m[0xC521],
+                "crate": r.m[0xC522],
+                "gate_locked": bool(r.m[0xC523]),
+            }
+    else:
+        world, binary, _ = verify_build(path)
+
+        def state(r):
+            return observe(r, world)
+
     with staging(output) as dest, tempfile.TemporaryDirectory() as scratch:
         rom = Path(scratch) / "run.gbc"
         rom.write_bytes(binary)
@@ -123,12 +161,12 @@ def play_inputs(folder, actions, output, *, checkpoint=None, evidence=None):
             else:
                 r.act(180)
             recent = [r.snap()]
-            states = [observe(r, world)]
+            states = [state(r)]
             for action in actions:
                 r.act(action["frames"], action["buttons"])
                 if action["release"]:
                     r.act(action["release"])
-                states.append(observe(r, world))
+                states.append(state(r))
                 recent = recent[-5:] + [r.snap()]
             recent[-1].save(dest / "screen.png")
             cols = min(len(recent), 3)

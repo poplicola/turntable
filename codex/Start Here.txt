@@ -1,4 +1,4 @@
-TURNTABLE   /   CODEX PLUGIN   /   1.4
+TURNTABLE   /   CODEX PLUGIN   /   1.6
 
 This adds the Turntable skill and nine game tools to Codex. Use this
 route if you have the Codex CLI and uv on your PATH. You can skip it

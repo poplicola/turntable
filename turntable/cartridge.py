@@ -8,7 +8,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import cinema
+from . import cinema, music, postcards
 from .world import ART_SIZE, art_bytes, encoded_heights, packed_directions, story_bytes, targets
 
 HUD = [[16, 24, 48], [255, 248, 220], [255, 191, 64], [96, 216, 232]]
@@ -45,6 +45,7 @@ def header(world):
 static const uint8_t routes[ITEM_COUNT+1][57]={{{rows}}};
 static const char title[]="{world["title"]}";
 static const uint8_t items[ITEM_COUNT]={{{array(items)}}};
+const uint8_t score[{music.SIZE}]={{{array(list(music.song_bytes(world)))}}};
 const uint8_t custom_art[{ART_SIZE}]={{{array(list(art_bytes(world)))}}};
 static const uint8_t mission[385]={{{array(list(story_bytes(world)))}}};
 static const uint8_t heights[225]={{{array(heights)}}};
@@ -91,7 +92,10 @@ def write_source(folder, world, payloads):
         ",".join(map(str, NOTICE[i : i + 32])) + ",\n" for i in range(0, len(NOTICE), 32)
     )
     (folder / "notice.c").write_text(notice + "};\n", encoding="ascii")
-    for i, data in enumerate(payloads):
+    keys = cinema.lighting(world, payloads[0])
+    pages = [(i + 1, data + keys) for i, data in enumerate(payloads)]
+    for number, data in pages + list(postcards.banks(world)):
+        i = number - 1
         name = f"view{i:02}"
         lines = [f"#pragma bank {i + 1}", f"const unsigned char {name}[]={{"]
         lines.extend(",".join(map(str, data[j : j + 32])) + "," for j in range(0, len(data), 32))

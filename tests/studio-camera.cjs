@@ -93,6 +93,10 @@ async function run(dir,dest){
     assert.match(await val('tally'),/^1 /)
     await click('reset')
     await click('filmSetup')
+    assert.equal(await p.inputValue('#skyLight'),world.cinema.light||'')
+    await p.selectOption('#skyLight',world.cinema.light==='mist'?'dawn':'mist')
+    await click('undo')
+    assert.equal(await p.inputValue('#skyLight'),world.cinema.light||'')
     await shot('director')
     assert.equal(await p.locator('#timeline button').count(),world.cinema.shots.length)
     await click('openPreview')
@@ -110,7 +114,27 @@ async function run(dir,dest){
       await p.fill('#reelDial',String(Math.floor(world.cinema.shots[0].frames/2)))
       assert.notEqual(north,await capture(),'orbit midpoint differs from first sky view')
       await p.fill('#reelDial',String(world.cinema.shots[0].frames-1))
-      assert.equal(north,await capture(),'orbit returns north')
+      if(!world.cinema.light)assert.equal(north,await capture(),'orbit returns north')
+      else{
+        const agreement=await p.evaluate(async({north,kind})=>{
+          const pixel=document.createElement('canvas')
+          pixel.width=160;pixel.height=128
+          const ctx=pixel.getContext('2d')
+          const image=new Image()
+          image.src=north
+          await image.decode()
+          ctx.drawImage(image,0,0)
+          const start=ctx.getImageData(0,0,160,128).data
+          const end=document.querySelector('#reelScreen').getContext('2d').getImageData(0,0,160,128).data
+          let match=0
+          for(let i=0;i<start.length;i+=4){
+            const tint=TTExport.tint(kind,0,end[i]>>3,end[i+1]>>3,end[i+2]>>3)
+            if(tint.every((v,k)=>v*8===start[i+k]))match++
+          }
+          return match/(160*128)
+        },{north,kind:world.cinema.light})
+        assert(agreement>.96,'north before and after the fade: '+agreement)
+      }
     }
     await shot('preview')
     await key('Escape')
@@ -125,6 +149,19 @@ async function run(dir,dest){
     assert(await locked('bake'))
     assert(await locked('openPreview'))
     assert.match(await val('cameraProblem'),/frames/)
+    await p.selectOption('#shotCircle','left')
+    assert.equal(await p.inputValue('#shotFrames'),String(2*world.views+49))
+    assert(!await locked('openPreview'))
+    await click('openPreview')
+    await p.waitForSelector('#reelPlay:enabled')
+    await click('reelPlay')
+    await p.fill('#reelDial',String(frames))
+    const near=await capture()
+    await p.fill('#reelDial',String(frames+world.views))
+    assert.notEqual(near,await capture(),'Survey turns around the target')
+    await p.fill('#reelDial',String(frames+2*world.views))
+    assert.equal(near,await capture(),'Survey ends looking north')
+    await key('Escape')
     await p.fill('#shotFrames','224')
     assert(!await locked('bake'))
     await click('earlier')
@@ -161,6 +198,7 @@ async function run(dir,dest){
     await p.locator('#grid').tap({position:{x:mobileGrid.width*.5,y:mobileGrid.height*.5}})
     assert.equal(await p.inputValue('#shotX'),'7')
     assert.equal(await p.inputValue('#shotZ'),'7')
+    assert(await p.isChecked('#zoom'),'Aiming on mobile must not toggle zoom')
     await p.tap('#orbit')
     assert.equal(await p.inputValue('#shotLens'),'2')
     assert.equal(await p.inputValue('#shotFrames'),String(2*world.views+1))

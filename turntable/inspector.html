@@ -14,7 +14,7 @@
 body{max-width:1112px;margin:auto;padding:0 4vw 34px;background:var(--paper);color:var(--ink);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
 @media(min-width:1112px){body{padding-inline:40px}}
 [hidden]{display:none!important}
-#lockpanel{display:flex;align-items:center;gap:12px;margin:8px 0}#lockangle{color:var(--ink);padding:5px 10px}
+#tideHelp{font-size:13px;margin:6px 0}#lockpanel{display:flex;align-items:center;gap:12px;margin:8px 0}#lockangle{color:var(--ink);padding:5px 10px}
 svg{display:block;width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round;stroke-linecap:round;flex:none}
 .row,header,nav,button,.brand,.keys,.bar,.modes{display:flex;align-items:center;gap:8px}
 header,.bar{justify-content:space-between}
@@ -101,6 +101,18 @@ footer{border-top:1px solid var(--edge);margin-top:27px;padding-top:15px;display
 #state{color:#f8b085;white-space:nowrap}
 @media(min-width:851px) and (min-height:760px){#edit>div:first-child{position:sticky;top:12px;align-self:start}}
 #actions{margin-top:11px}
+#journey summary{font-size:15px}
+#journey ol{padding-left:1.5em;margin:10px 0}
+#journey li{padding:9px 0;border-bottom:1px solid var(--edge);overflow-wrap:anywhere}
+#journey li::marker,#journey strong{font-weight:700}
+#journey small{display:block;font:12px/1.6 var(--mono);color:var(--quiet)}
+#journey .entry{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#journey .entry>span{flex:1 1 112px}
+#journey .primary{flex:1}
+#journey button{min-height:44px;min-width:44px}
+#journey progress{display:block;margin:10px 0;width:100%}
+#journeyStatus,#journeyError{margin-top:7px;overflow-wrap:anywhere;color:var(--green)}
+#journeyError{color:#99260c}
 #info{font-size:13px;line-height:1.35}
 @media(max-width:850px){main{grid-template-columns:1fr}body{max-width:690px}.side{padding:0}.mapbox{grid-template-columns:minmax(125px,185px) 1fr}header{padding:16px 0;margin-bottom:18px}h1{font-size:34px}.board{padding:12px}#edit .fields{grid-template-columns:repeat(4,1fr)}#edit .fields label:first-child{grid-column:1/-1}}
 @media(max-width:570px){body{padding:0 13px 22px}.brand{font-size:22px;letter-spacing:-1.3px;gap:4px}.brand svg{width:32px;height:30px}.version,nav svg,.keys{display:none}nav button{font-size:13px;padding:7px 8px}.deck,.board{padding:10px;border-radius:11px}.deck .tag,.board .tag{font-size:10px}.modes button{padding:6px;font-size:12px}.transport{gap:5px}.transport button{width:33px;height:34px}.transport output{font-size:11px}.stage{margin:10px 0}.mapbox{grid-template-columns:1fr 1fr;gap:12px}#edit .fields{grid-template-columns:1fr 1fr}#grid{margin:8px 0}#edit{gap:16px}footer{flex-direction:column;gap:4px}}
@@ -131,6 +143,7 @@ input[type=color]{border:0;background:transparent;height:30px;width:36px;padding
  #valid{order:3}
  #settings{order:4}
  #actions{order:5}
+ #journey{order:6}
  #edit .keys{display:none}
  #info{font-size:12px}
  #edit h2{margin:0}
@@ -173,9 +186,27 @@ input[type=color]{border:0;background:transparent;height:30px;width:36px;padding
 #export{background:var(--cream);color:var(--ink)}
 @media(max-width:450px){#rombar{flex-direction:column}#rom{width:100%}}
 #storyEditor label{display:block;margin-top:10px;color:var(--ink);font-weight:650}
-#storyEditor textarea,#frequency{display:block;width:100%;margin-top:3px;background:var(--cream);border:1px solid var(--edge);color:var(--ink);font:15px/1.45 var(--mono);padding:8px;border-radius:7px;resize:vertical;letter-spacing:.03em}
+#storyEditor textarea,#frequency,#notes{display:block;width:100%;margin-top:3px;background:var(--cream);border:1px solid var(--edge);color:var(--ink);font:15px/1.45 var(--mono);padding:8px;border-radius:7px;resize:vertical;letter-spacing:.03em}
 #storyEditor textarea{background:repeating-linear-gradient(to bottom,#fffef7 0 2.9em,#edf2eb 2.9em 5.8em) content-box,var(--cream);background-attachment:local}
+#soundtrack .row{margin:10px 0}
+#soundtrack label{flex:1;min-width:0}
+#compose label{display:block;margin-top:9px}
+#notes{font-size:16px}
+#soundtrack select{width:100%;display:block;color:var(--ink);padding:6px 9px;margin:3px 0}
+#soundtrack .row button{align-self:end;margin-bottom:3px;min-width:86px;justify-content:center}
+#soundtrack p{font-size:13px;line-height:1.5;margin:6px 0}
+#soundtrack #musicError{color:#a22e13}
 #storyEditor p{margin:4px 0;font-size:13px}
+#pictures{margin-top:9px}
+#storyEditor #fitOption{font-size:13px}
+#fitPicture{vertical-align:middle;accent-color:var(--green)}
+#pictures .row{flex-wrap:wrap;gap:6px}
+#pictureStrip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));gap:8px}
+#pictureStrip figure{margin:6px 0;min-width:0}
+#pictureStrip canvas{width:100%;max-width:320px;border-radius:4px}
+#pictureStrip figcaption{font-size:12px;font-weight:600;margin-top:4px}
+#pictureStatus{overflow-wrap:anywhere;color:var(--green)}
+#pictureStatus.bad{color:#a22e13}
 #radioPanel{margin:12px 0;background:#101830;color:#fff8dc;padding:12px 14px;border-radius:8px}
 #radioLabel{color:#ffbf40}
 #radioCopy{white-space:pre-wrap;overflow-wrap:anywhere;font:600 15px/1.4 var(--mono);margin:5px 0 0}
@@ -260,14 +291,296 @@ input[type=color]{border:0;background:transparent;height:30px;width:36px;padding
  #reel canvas{grid-column:1;grid-row:1/4;max-height:80vh;object-fit:contain;margin:0}
  #reel .row,#reel .bar,#reelNotice{grid-column:2}
 }
+/* Studio. The proof and the brushes stay visible while editing a long scene. */
+#newProject,#bake,#createProject{background:#b93513;color:white;border-color:#b93513}
+#newProject:hover,#bake:hover:not(:disabled),#createProject:hover{background:#8b2b13}
+#newProject span{font-size:18px;line-height:1}
+.editing{max-width:1430px;padding-inline:clamp(15px,2.6vw,42px)}
+.editing header{padding-block:16px;margin-bottom:20px}
+.editing #edit{grid-template-columns:minmax(0,1.24fr) minmax(0,1fr) minmax(326px,0.94fr);gap:clamp(16px,1.6vw,24px)}
+.editing #edit .side{padding:0}
+.editing #edit .board,.editing #workbench .deck{padding:13px}
+.editing #edit .keys{display:none}
+.editing #map-tools{display:block;margin-top:15px}
+.editing #brushes{grid-template-columns:repeat(6,1fr)}
+.editing #brushes.heights{grid-template-columns:repeat(4,1fr)}
+.editing #brushes button{font-size:12px;min-width:0}
+.editing #brushes canvas{width:26px}
+.editing #brushes button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:1px}
+.editing #grid{margin:10px 0}
+.editing #settings{min-width:0}
+.editing #settings details:not(#cinemaEditor){border-top:1px solid var(--edge);padding:9px 0 0}
+.editing #settings summary{font-size:14px}
+.editing #intro,.editing #info,#liveHelp{font-size:13px}
+#workbench{min-width:0}
+#workbench .deck{background:#203b3a;box-shadow:0 4px 0 #102727}
+#workbench output{color:#c8ecda;font-size:11px}
+#reliefStage{position:relative;margin:14px 0 12px}
+#relief,#focusCell{width:100%;border-radius:4px;touch-action:none;cursor:crosshair}
+#focusCell{position:absolute;inset:0;pointer-events:none}
+#liveDial{flex:1;cursor:ew-resize;accent-color:#ffcb69}
+#bearing{min-width:5ch;text-align:right}
+#sculptTools{margin-top:12px;gap:6px}
+#sculptTools button{flex:1;min-height:38px;padding:6px 2px;color:#ecf5ef;border:1px solid #5d7872}
+#sculptTools [aria-pressed=true]{background:#ffcf78;color:#192325;border-color:#ffcf78}
+#liveHelp{margin-block:13px}
+#workbench #actions button{font-size:14px;padding:10px}
+#workbench #actions #bake{min-height:45px}
+#workbench #export:hover{color:white}
+@media(min-width:851px) and (min-height:765px){
+ .editing #workbench{position:sticky;top:12px}
+}
+@media(min-width:851px) and (max-width:1130px){
+ .editing #edit{grid-template-columns:minmax(0,1.3fr) minmax(326px,1fr)}
+ .editing #edit>div:first-child{grid-column:1;grid-row:1/3}
+ .editing #edit .side{grid-column:2}
+ .editing #workbench{position:static}
+}
+@media(max-width:850px){
+ .editing{max-width:670px}
+ .editing #edit{grid-template-columns:100%;gap:12px}
+ .editing #map-tools{margin:0}
+ .editing #brushes{margin:4px 0}
+ .editing #brushes button{font-size:11px}
+ .editing #brushes canvas{width:22px}
+ .editing #edit .board{padding:10px}
+ #workbench{display:contents}
+ #workbench .deck,#liveHelp,#workbench #actions{order:4}
+ .editing #settings{order:5}
+ #workbench #valid{order:3}
+ #liveHelp{margin:0}
+ #workbench #actions{margin-top:0}
+ .editing #overpasses{order:5}
+}
+@media(max-width:570px){
+ .editing{padding-inline:12px}
+ header:has(#newProject:not([hidden])){gap:4px;padding-block:10px;margin-bottom:12px}
+ header:has(#newProject:not([hidden])) nav{flex:1;max-width:290px}
+ header:has(#newProject:not([hidden])) .brand{font-size:19px}
+ header:has(#newProject:not([hidden])) .brand svg{width:25px}
+ nav:has(#newProject:not([hidden])) button{flex:1 0 auto;min-height:37px;padding-inline:4px;gap:3px}
+ #newProject span{display:none}
+ nav:has(#newProject:not([hidden])) button{font-size:12px}
+}
+@media(max-width:385px){
+ header:has(#newProject:not([hidden])) .brand{font-size:0;letter-spacing:0;gap:0}
+ header:has(#newProject:not([hidden])) .brand svg{display:block;width:32px}
+ .editing #brushes button{font-size:10px}
+ .editing #edit .board{padding:8px}
+ #sculptTools button{font-size:13px}
+}
+#project,#spriteDialog{width:min(720px,95vw);max-width:95vw;max-height:94dvh;border:0;border-radius:16px;background:var(--paper);color:var(--ink);padding:clamp(14px,3vw,26px);overscroll-behavior:contain}
+#project::backdrop,#spriteDialog::backdrop{background:#111d22c4}
+#project .tag,#spriteDialog .tag{color:var(--green)}
+#project h2{font-size:clamp(25px,4vw,36px);margin-bottom:20px}
+#project p,#spriteBody p{font-size:13px}
+#project p:last-child{margin-bottom:0}
+#presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+#presets button{display:block;padding:6px 6px 10px;text-align:left;line-height:1.3;overflow:hidden;border-radius:10px}
+#presets button:hover{box-shadow:0 0 0 2px var(--green);border-color:var(--green)}
+#presets canvas{width:100%;border-radius:5px;margin-bottom:8px}
+#presets strong,#presets small{display:block;margin:2px 4px}
+#presets small{font-size:12px;color:var(--quiet);font-weight:500}
+#projectForm,#spriteBody{display:grid;grid-template-columns:1.22fr 1fr;align-items:center;gap:20px;margin:14px 0 20px}
+#projectForm label{display:block;margin-top:8px;font-size:14px;font-weight:600}
+#projectForm input,#projectForm select{width:100%;display:block;margin-top:4px;font-size:16px}
+#projectName{text-transform:uppercase}
+#projectScene{width:100%;border-radius:7px}
+#projectError,#spriteError{font-size:14px;color:#912d18;margin-bottom:9px}
+#spriteTools{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0 16px}
+#spriteTools button{justify-content:flex-start;font-size:13px;min-height:48px}
+#heroThumb,#itemThumb{width:32px}
+#itemThumb{width:20px;margin-inline:6px}
+#spriteGrid,#spriteSample{background:repeating-conic-gradient(#d3dace 0 25%,#ecf0e7 0 50%) 0 0 / 24px 24px}
+#spriteGrid{width:100%;touch-action:none;cursor:crosshair;box-shadow:0 0 0 1px var(--edge)}
+#spriteSample{width:50px}
+#inks{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#inks button{justify-content:flex-start;font-size:13px;padding:7px}
+#inks span{width:18px;height:18px;border-radius:5px;border:1px solid #888}
+#spriteBody .row{margin:9px 0;flex-wrap:wrap}
+#spriteSave{width:100%}
+@media(max-width:600px){
+ #presets{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ #projectForm,#spriteBody{grid-template-columns:100%;gap:10px}
+ #projectScene,#spriteGrid{width:min(100%,32vh);margin:auto}
+ #projectForm{gap:2px}
+ #spriteBody p{margin-block:5px}
+ #spriteGrid{width:min(100%,35vh)}
+}
+#cuts{width:100%;touch-action:none;cursor:ew-resize;background:#203b3a;border-radius:6px;margin-block:10px 4px}
+#cutTime{color:var(--green)}
+#timeline button{cursor:grab;touch-action:pan-y}
+#timeline .moving{opacity:.6;cursor:grabbing}
+#timeline .destination{outline:3px solid var(--accent)}
+#adventure{width:min(800px,96vw);max-width:96vw;max-height:96dvh;border:0;border-radius:16px;background:var(--paper);color:var(--ink);padding:clamp(12px,2.5vw,24px);overscroll-behavior:contain}
+#adventure::backdrop{background:#111d22c4}
+#adventure[open]{display:flex;flex-direction:column;overflow:hidden}
+#adventure>.bar{margin-bottom:8px;flex:none}
+#advEditor{overflow-y:auto;overscroll-behavior:contain;scroll-padding:8px;min-height:0}
+#advEditor :focus-visible{outline-offset:-3px}
+#advExport{flex:none}
+#advSelect{text-overflow:ellipsis}
+#adventure:has(#advEditor[inert]) #advPreview{display:none}
+#adventure:has(#advView:not([hidden])) :is(#advEditor,#advExport){display:none}
+#advPreview{background:var(--ink);color:var(--paper)}
+#advView{display:grid;grid-template-columns:minmax(0,500px) minmax(234px,1fr);gap:18px;overflow:auto;align-items:start;padding-top:6px}
+#advStage{background:var(--ink);padding:10px;border-radius:10px;color:var(--paper)}
+#advLens{display:block;width:100%;max-width:480px;margin:auto;image-rendering:pixelated;touch-action:pan-y;cursor:grab;border-radius:4px}
+#advLens:active{cursor:grabbing}
+#advTurn,#advZoom{display:flex;align-items:center;gap:5px}
+#advTurn{margin-top:8px}
+#adventure #advTurn button{width:44px;padding:0;background:transparent;color:inherit;border-color:#ffffff55;font-size:22px}
+#advHeading,#advTarget,#advZoom button{flex:auto}
+#advHeading{width:0;accent-color:var(--accent)}
+#advDegrees{font:600 13px var(--mono);width:7ch;text-align:right}
+#advZoom button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#adventure #advSettings label{margin-top:14px;gap:8px}
+#advSettings .tag{margin:3px 0 8px;text-transform:uppercase;color:var(--green)}
+#advSettings #advNote{color:var(--green);font:600 12px var(--mono)}
+#advTarget:disabled{opacity:.7}
+#advView :focus-visible{outline-offset:-3px}
+#advSettings p{line-height:1.5;margin:12px 0}
+#advSettings #advWarning{color:#ac3317}
+#advSettings:has(#advWarning:not(:empty)) #advAbout{display:none}
+@media(max-width:690px) and (orientation:portrait),(max-width:560px){
+ #advView{grid-template-columns:minmax(0,1fr);gap:12px}
+ #advLens{max-width:min(43dvh,400px)}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #advStage{padding:5px}
+ #advView{gap:8px}
+ #advLens{max-width:calc(119dvh - 195px)}
+ #advSettings p{font-size:13px}
+}
+@media(max-width:750px){
+ #adventure #advZoom button{padding-inline:3px}
+ #advView{gap:8px}
+}
+@media(max-width:690px){
+ #advSettings .tag{display:none}
+ #adventure #advSettings label{margin-top:8px}
+ #advSettings p{margin:6px 0}
+ #adventure>.bar{gap:5px}
+ #adventure .bar #advSelect{font-size:clamp(13px,3.8vw,16px);padding-inline:6px 22px;letter-spacing:-.015em}
+ #adventure #advPreview{white-space:nowrap;flex:none}
+ #adventure:has(#advSelect:not([hidden])) #advClose{width:44px;flex:none;font-size:0;padding:0;gap:0}
+ #adventure:has(#advSelect:not([hidden])) #advClose::before{content:"×";font-size:24px}
+}
+@media(max-width:355px){
+ #adventure #advPreview{font-size:13px;padding-inline:4px}
+ #adventure .bar #advSelect{font-size:12px;padding-inline:5px 22px;letter-spacing:-.035em}
+}
+
+@media(max-width:690px) and (orientation:portrait){
+ #adventure #advLayout #advMap{max-width:min(100%,clamp(max(195px,32dvh),96dvh - 452px,440px))}
+ #advLayout>div:last-child{display:flex;flex-direction:column}
+ #advLayout>div:last-child>label{order:1}
+ #advLayout details{order:2}
+ #adventure #advTools{margin:2px 0}
+ #adventure #advError:empty{display:none}
+ #adventure #advTip{line-height:1.35}
+ #advLayout>div:last-child>label{margin-top:16px}
+ #adventure #advPos{margin-top:4px}
+ #adventure #advLayout{gap:4px}
+}
+#advStatus{margin:5px 0 0}
+#adventure:has(#advOpen:disabled) #advEditor>.row{display:none}
+#adventure:has(#advOpen:disabled) #advOrder{border:0;margin-top:0;padding-top:0}
+#adventure:not(:has(#advSelect[hidden])) .bar{border-bottom:1px solid var(--edge);padding-bottom:8px}
+#adventure #advOrder button{flex:auto;gap:4px}
+#advRecovery{display:flex;gap:6px;max-width:100%;min-width:0}
+#advRecent{flex:auto;min-width:0}
+#adventure #advRestore{color:var(--green);border-color:var(--green);overflow-wrap:anywhere}
+@media(max-width:690px){
+ #advRecovery{flex:1 0 100%}
+ #advRecent{font-size:14px}
+ #adventure #advRestore{flex:auto}
+ #adventure #advOrder button{font-size:13px;padding-inline:4px}
+ #advOrder span{display:none}
+ #advLeft,#advRight{text-transform:capitalize}
+}
+@media(max-width:355px){
+ #adventure #advOrder button{font-size:12px;padding-inline:2px}
+}
+@media(max-width:690px),(max-height:540px){
+ #adventure[open]{padding:10px;border-radius:10px}
+ #adventure:has(#advSelect:not([hidden])) h2{display:none}
+ #advSelect{font-size:16px}
+ #advExport{margin-top:6px;padding-top:6px}
+ #advStatus{font-size:13px}
+ #adventure:has(input[type=text]:focus) #advExport{display:none!important}
+}
+@media(max-width:355px){
+ #adventure #advExport button{font-size:12px;padding-inline:5px}
+ #adventure #advSelect{font-size:14px;padding-left:6px}
+}
+#adventure h2{font-size:30px;margin:0}
+#adventure button,#adventure select{min-height:44px}
+#adventure select{appearance:none;padding-right:26px;background:linear-gradient(45deg,transparent 50%,var(--ink) 50%) right 14px center/5px 5px no-repeat,linear-gradient(135deg,var(--ink) 50%,transparent 50%) right 9px center/5px 5px no-repeat,var(--cream)}
+#advBuild,#advSave{background:#b93513;border-color:#b93513}
+#advBuild:hover:not(:disabled),#advSave:hover{background:#8b2b13}
+#adventure .row{flex-wrap:wrap;gap:6px}
+#adventure label{font-size:14px;font-weight:600;display:flex;align-items:center;gap:4px;min-height:40px}
+#adventure input[type=text]{width:100%;flex:1;font:16px var(--mono)}
+#adventure input[type=checkbox]{width:18px;height:18px}
+#adventure details{margin-top:10px}
+#adventure summary{font-size:15px;cursor:pointer;font-weight:650}
+#advLayout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+#advMap{width:100%;border-radius:8px;cursor:crosshair;touch-action:manipulation}
+#advPos{display:block;margin-top:6px}
+#advTools{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:10px 0}
+#advTools button{padding:4px}
+#advSelect{flex:1 1 190px;font-weight:bold}
+#advOrder,#advExport{border-top:1px solid var(--edge);margin:8px 0;padding-top:8px}
+#advOrder button{min-width:44px}
+#advExport{margin-bottom:0}
+#advExport button{flex:auto}
+#advProgress{width:100%}
+#advStatus,#advPos{color:var(--green)}
+#advImportError,#advError{font-size:14px;color:#99260c;overflow-wrap:anywhere;margin-block:6px}
+#advLines label{display:block;margin-top:5px}
+#advLines input{display:block}
+@media(max-width:690px){
+ #advLayout{grid-template-columns:100%;gap:6px}
+ #advMap{margin:auto}
+ #adventure #advTip{margin-block:4px}
+ #adventure details{margin-top:4px}
+ #adventure #advMap{max-width:min(100%,clamp(195px,32dvh,335px))}
+ #adventure button{padding:6px 9px}
+ #adventure .row>button{flex:auto}
+ header:has(#openAdventure:not([hidden])){flex-wrap:wrap}
+ header:has(#openAdventure:not([hidden])) .brand{font-size:21px;letter-spacing:-1px;gap:5px}
+ header:has(#openAdventure:not([hidden])) .brand svg{width:28px}
+ header:has(#openAdventure:not([hidden])) nav{max-width:none;flex-basis:100%;flex-wrap:wrap}
+ nav:has(#openAdventure:not([hidden])) button{padding:4px;font-size:12px}
+}
+@media(max-height:500px) and (orientation:landscape){
+ #adventure #advLayout{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px}
+ #advLayout>div:first-child{position:sticky;top:0;align-self:start}
+ #adventure #advMap{max-width:clamp(145px,96dvh - 173px,270px);margin:auto}
+ #adventure #advExport{display:grid;grid-template-columns:minmax(320px,1.55fr) minmax(0,1fr);align-items:center;gap:8px}
+ #advExport #advStatus{margin:0}
+ #adventure #advExport button{padding-inline:6px;font-size:13px}
+ #advProgress{grid-column:1/-1;grid-row:2}
+ #advPos{text-align:center}
+ #advTools{margin:5px 0}
+ #adventure #advTip{margin-block:4px}
+ #adventure details{margin-top:4px}
+ #advLayout:has(input[type=text]:focus)>div:first-child{position:static}
+}
+@media(max-width:348px){
+ nav:has(#openAdventure:not([hidden])){display:grid;grid-template-columns:1fr 1fr}
+}
 </style>
 </head>
 <body>
 <header>
-<div class="brand"><svg viewBox="0 0 48 40" aria-hidden="true"><circle cx="19" cy="20" r="19"/><circle cx="19" cy="20" r="10" fill="#ea5228"/><circle cx="19" cy="20" r="3" fill="#f6f4ea"/><path d="M45 5v18L30 34" fill="none" stroke="#f6f4ea" stroke-width="9"/><path d="M45 5v18L30 34" fill="none" stroke="#192325" stroke-width="5"/><path d="M34 23l6 8-10 8-6-8z" fill="#ea5228"/></svg>Turntable <span class="version">V1.4</span></div>
+<div class="brand"><svg viewBox="0 0 48 40" aria-hidden="true"><circle cx="19" cy="20" r="19"/><circle cx="19" cy="20" r="10" fill="#ea5228"/><circle cx="19" cy="20" r="3" fill="#f6f4ea"/><path d="M45 5v18L30 34" fill="none" stroke="#f6f4ea" stroke-width="9"/><path d="M45 5v18L30 34" fill="none" stroke="#192325" stroke-width="5"/><path d="M34 23l6 8-10 8-6-8z" fill="#ea5228"/></svg>Turntable <span class="version">V@@VERSION@@</span></div>
 <nav aria-label="Workspace">
 <button id="camera" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>Camera</button>
 <button id="editor" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 16L16 3l5 5L8 21H3zM13 6l5 5"/></svg><span id="editLabel">Map editor</span></button>
+<button id="openAdventure" hidden>Adventure</button>
+<button id="newProject" hidden><span aria-hidden="true">＋</span> New project</button>
 </nav>
 </header>
 <main id="inspect">
@@ -313,6 +626,7 @@ input[type=color]{border:0;background:transparent;height:30px;width:36px;padding
 <div role="status"><div class="tag" id="radioLabel"></div><div id="radioCopy"></div></div>
 <div class="row" id="radioKeys">
 <button id="ccw" aria-label="Turn left">Q ←</button>
+<button id="longTap" hidden>B · Long</button>
 <button id="ack">A · Continue</button>
 <button id="cw" aria-label="Turn right">→ E</button>
 </div></div>
@@ -334,6 +648,41 @@ input[type=color]{border:0;background:transparent;height:30px;width:36px;padding
 </div>
 </div>
 </main>
+<dialog id="project" aria-labelledby="projectHeading">
+<div class="bar"><span class="tag" id="step"></span><button id="cancelProject">Cancel</button></div>
+<h2 id="projectHeading">Choose a starting point</h2>
+<div id="presets"></div>
+<div id="projectForm" hidden>
+<canvas width="256" height="224" id="projectScene" aria-label="Island preview"></canvas>
+<div>
+<label>Game title<input id="projectName" maxlength="16" type="text" autocomplete="off" spellcheck="false" aria-describedby="projectHelp"></label>
+<p id="projectHelp">Up to 16 letters, digits or spaces.</p>
+<label>Hero<select id="projectHero"></select></label>
+<label>Collectible<select id="projectItem"></select></label>
+<p id="projectRule"></p>
+<div id="projectError" role="alert"></div>
+</div>
+</div>
+<div class="bar"><button id="backProject">Back</button><button id="createProject" class="primary">Create project →</button></div>
+<p>Creating a project replaces your draft. Undo brings it back.</p>
+</dialog>
+<dialog id="spriteDialog" aria-labelledby="spriteTitle">
+<div class="bar"><span class="tag" id="spriteTitle"></span><button id="spriteCancel">Cancel</button></div>
+<div id="spriteBody">
+<canvas id="spriteGrid" tabindex="0" aria-label="Sprite pixels. Use arrows to move and Space to paint."></canvas>
+<div>
+<div class="bar"><canvas id="spriteSample" aria-label="Sprite preview"></canvas><button id="spriteLoad">Import PNG</button></div>
+<input type="file" id="spriteFile" hidden accept="image/png">
+<p id="spriteHelp"></p>
+<div id="inks" role="group" aria-label="Pixel brush"></div>
+<p>Drag to paint, or use the arrow keys and Space.</p>
+<output id="spritePosition"></output>
+<div class="row"><button id="spriteUndo">Undo</button><button id="spriteReset">Use original</button></div>
+</div>
+</div>
+<div id="spriteError" role="status"></div>
+<button id="spriteSave" class="primary">Apply sprite</button>
+</dialog>
 <main id="edit" hidden>
 <div>
 <div class="board">
@@ -344,15 +693,27 @@ input[type=color]{border:0;background:transparent;height:30px;width:36px;padding
 </div>
 <div id="pickShot" hidden><span id="pickLabel">Tap the map to aim.</span><button id="cancelPick">Cancel</button></div>
 <canvas id="grid" width="240" height="240" tabindex="0" aria-label="Map painter. Move with arrow keys and press Space to paint."></canvas>
-<label id="lockpanel" hidden>Bridge visible at<select id="lockangle"><option value="">All angles</option><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select></label>
+<label id="lockpanel" hidden><span id="lockLabel">Bridge visible at</span><select id="lockangle"><option value="">All angles</option><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select></label>
+<p id="tideHelp" hidden>All sandbars share one angle at height 0. Choose All angles to keep this tile dry.</p>
 <div class="bar"><output id="cell"></output><output id="altitude"></output></div>
 </div>
 <div class="keys"><span><kbd>Drag</kbd> Paint</span><span><kbd>Shift</kbd> + click to sample</span><span><kbd>⌘ / Ctrl Z</kbd> Undo</span></div>
 </div>
+<div id="workbench" hidden>
+<div class="deck">
+<div class="bar"><span class="tag"><span class="dot"></span>Live terrain</span><output id="liveStatus"></output></div>
+<div id="reliefStage"><canvas id="relief" width="256" height="224" tabindex="0" aria-label="Sculpt terrain. Use arrows to move and Space to apply your tool."></canvas><canvas id="focusCell" width="256" height="224" aria-hidden="true"></canvas></div>
+<div class="transport"><button id="liveLeft" aria-label="Rotate left">↶</button><input type="range" id="liveDial" aria-label="Terrain bearing" min="0" max="63" value="0"><button id="liveRight" aria-label="Rotate right">↷</button><output id="bearing"></output></div>
+<div id="sculptTools" class="row" role="group" aria-label="Terrain sculpting">
+<button id="livePaint" aria-pressed="true">Brush</button><button id="raise" aria-pressed="false">＋ Raise</button><button id="lower" aria-pressed="false">− Lower</button>
+</div>
+</div>
+<p id="liveHelp">Paint in either view, or raise and lower land in the live view.</p>
+</div>
 <div class="side">
 <div id="settings">
 <div class="tag kicker">World draft</div>
-<div class="bar"><h2>Paint your map</h2>
+<div class="bar"><h2>Project</h2>
 <button id="load"><svg viewBox="0 0 24 24"><path d="M12 15V2M6 8l6-6 6 6M3 14v7h18v-7"/></svg>Import JSON</button>
 <input hidden type="file" id="import" accept=".json,application/json"></div>
 <div role="alert" id="problems"></div><div role="status" id="import-status"></div>
@@ -369,13 +730,19 @@ input[type=color]{border:0;background:transparent;height:30px;width:36px;padding
 <div class="fields">
 <label>Title<input type="text" id="name" maxlength="16" autocomplete="off" spellcheck="false"></label>
 <label>Theme<select id="theme"><option value="orbit">Orbit</option><option value="meadow">Meadow</option><option value="ember">Ember</option><option value="frost">Frost</option></select></label>
+<label>Scenery<select id="scenery"><option value="">Use theme</option><option value="city">Neon city</option></select></label>
 <label>Camera<select id="projection"><option value="perspective">Perspective</option><option value="orthographic">Orthographic</option></select></label>
+<label>Landform<select id="landform"><option value="terraced">Terraces</option><option value="rolling">Rolling hills</option></select></label>
 <label>Angles<select id="views"><option>16</option><option>32</option><option>64</option></select></label>
 <label>Goal<select id="rule"><option value="gather">Gather all</option><option value="sequence">In order</option><option value="ferry">Ferry</option></select></label>
 <label>Hold A to follow<select id="auto_walk"><option value="true">Enabled</option><option value="false">Disabled</option></select></label>
 <label>Time limit (seconds)<input id="seconds" type="number" inputmode="numeric" min="1" max="255" placeholder="Untimed"></label>
 <label>Hero<select id="hero"><option value="astronaut">Astronaut</option><option value="scout">Scout</option><option value="mage">Mage</option><option value="bot">Bot</option></select></label>
 <label>Collectible<select id="item"><option value="gem">Gem</option><option value="star">Star</option><option value="key">Key</option></select></label>
+</div>
+<div id="spriteTools" hidden>
+<button id="editHero"><canvas width="16" height="16" aria-hidden="true" id="heroThumb"></canvas>Hero art</button>
+<button id="editItem"><canvas width="8" height="8" aria-hidden="true" id="itemThumb"></canvas>Item art</button>
 </div>
 <details id="cinemaEditor">
 <summary>Camera moves <span id="cinemaSummary">Opening · zoom · flight</span></summary>
@@ -386,10 +753,18 @@ input[type=color]{border:0;background:transparent;height:30px;width:36px;padding
 <label for="unlocks">Unlock flight</label>
 <select id="unlocks" aria-describedby="flightNote"></select>
 <p id="flightNote">Players can fly over water and land on open paths.</p>
+<div class="bar"><strong>Red ghost</strong><button id="setPatrol">Set patrol</button><button id="clearPatrol" hidden>Remove</button></div>
+<p id="patrolNote">Choose two ends of a level path. Leave a detour to each goal.</p>
 <div id="cameraPlan">
 <div class="bar"><strong>Opening shots</strong><button id="preset">Use island fly-in</button></div>
 <label class="check"><input type="checkbox" id="orbit">Orbit the island in the first shot</label>
+<label>Opening light<select id="skyLight"><option value="">Daylight</option><option value="dawn">Sunrise</option><option value="mist">Mist clearing</option></select></label>
 <p id="shotInfo">Add up to eight shots. The camera returns to the player at the end.</p>
+<div id="cutEditor" hidden>
+<canvas id="cuts" width="800" height="132" aria-label="Opening timeline. Drag a diamond to change a shot’s length, or use the Frames field below."></canvas>
+<output id="cutTime"></output>
+<p>Drag a diamond to retime a shot. Drag a shot below to move it.</p>
+</div>
 <div id="timeline" role="group" aria-label="Opening shots"></div>
 <fieldset id="shotControls" aria-labelledby="shotTitle" hidden>
 <div class="bar"><strong id="shotTitle">Shot 1</strong><div class="row" id="arrange">
@@ -402,6 +777,7 @@ input[type=color]{border:0;background:transparent;height:30px;width:36px;padding
 <label>Map X<input type="number" id="shotX" min="0" max="14" step="1" inputmode="numeric"></label>
 <label>Map Z<input type="number" id="shotZ" min="0" max="14" step="1" inputmode="numeric"></label>
 </div>
+<label>Circle target<select id="shotCircle"><option value="">Off</option><option value="left">Left</option><option value="right">Right</option></select></label>
 <p id="shotHint"></p>
 </fieldset>
 <div id="shotTools"><button id="target">Aim on map</button><button id="addShot">+ Shot</button></div>
@@ -410,14 +786,37 @@ input[type=color]{border:0;background:transparent;height:30px;width:36px;padding
 </div>
 </div>
 </details>
+<details id="soundtrack"><summary>Music · <span id="musicSummary"></span></summary>
+<div class="row"><label>Soundtrack<select id="music">
+<option value="">Follow theme</option><option value="coast">Coast</option><option value="orbit">Orbit</option>
+<option value="chase">Chase</option><option value="dusk">Dusk</option><option value="lighthouse">Lighthouse</option><option value="off">Effects only</option>
+<option value="custom">Custom melody</option></select></label>
+<button id="audition" type="button">Listen</button></div>
+<div id="compose" hidden>
+<label>Backing<select id="backing"><option value="coast">Coast</option><option value="orbit">Orbit</option>
+<option value="chase">Chase</option><option value="dusk">Dusk</option><option value="lighthouse">Lighthouse</option></select></label>
+<label>Melody · <span id="noteCount"></span><textarea id="notes" rows="3" spellcheck="false" autocapitalize="characters" aria-describedby="noteHint"></textarea></label>
+<p id="noteHint">Enter 8, 16, 32 or 64 steps separated by spaces. Use C4 to B5, E3, B3, F#4, F#5 or a dash to let the last note ring.</p>
+</div>
+<p id="musicError" role="status"></p>
+<p id="listenHelp">Preview one loop here. Play the ROM to hear the Game Boy sound chip.</p>
+</details>
 <details id="storyEditor"><summary>Story &amp; radio</summary>
 <p>Optional. Each pair of lines makes one screen. Use up to 20 characters per line with A–Z, spaces and digits 1–5.</p>
 <label>Opening · 1 screen<textarea id="storyIntro" rows="2" spellcheck="false" wrap="off" placeholder="YOUR FIRST LINE&#10;YOUR SECOND LINE"></textarea></label>
 <label>Pickup messages · <span id="pageLimit"></span><textarea id="storySignals" rows="4" spellcheck="false" wrap="off"></textarea></label>
 <p>Messages play in collection order. Start each new pair on the next line.</p>
-<label>Exit radio code<input id="frequency" type="text" autocomplete="off" spellcheck="false" placeholder="e.g. WNES"></label>
-<p>Enter up to five compass letters (N, E, S, W). At the gate, turn with B and Left or Right. Press A to lock each heading.</p>
+<label>Exit radio code<input id="frequency" type="text" autocomplete="off" spellcheck="false" placeholder="WNES or AAB"></label>
+<p>Enter up to five signals (A short, B long) or compass headings (N, E, S, W). For headings, turn with B and Left or Right. Press A to lock each one.</p>
 <label>Ending · up to 3 screens<textarea id="storyEnding" rows="4" spellcheck="false" wrap="off"></textarea></label>
+<div id="pictures" hidden>
+<div id="pictureStrip"></div>
+<div class="row"><button id="addPictures" class="small" aria-describedby="pictureHelp">Add ending art</button><button class="small" id="clearPictures" hidden>Remove art</button></div>
+<input type="file" id="pictureFiles" multiple hidden accept="image/png,.png">
+<label id="fitOption"><input type="checkbox" id="fitPicture"> Fit art</label>
+<p id="pictureHelp"></p>
+<p id="pictureStatus" role="status"></p>
+</div>
 </details>
 <details id="custom"><summary>Custom colors</summary>
 <div id="colors"></div>
@@ -428,12 +827,126 @@ input[type=color]{border:0;background:transparent;height:30px;width:36px;padding
 <div id="brushes"></div>
 <p id="info"></p>
 </div>
+<details id="overpasses" class="segment">
+<summary>Build an overpass</summary>
+<p>Cross two trails without joining them. Pick the direction of the high path, then tap a grass or trail tile. This sets its two high neighbors to level 2 and the low pair to 0. Add level 1 slopes to reach the top.</p>
+<div class="row"><button id="deckX">Across ↔</button><button id="deckZ">Down ↕</button><button id="deckOff">Remove</button></div>
+<p id="deckTip"></p>
+</details>
 <div id="valid" role="status"></div>
 <div id="actions"><div class="row"><button id="restore">Reset map</button><button id="export" class="primary"><svg viewBox="0 0 24 24"><path d="M12 3v13m-6-6 6 6 6-6M3 16v5h18v-5"/></svg>Save JSON</button></div>
 <button id="bake" class="primary" hidden>Build &amp; preview →</button><div id="progress" role="status" hidden></div>
 <div id="cliOnly"><p>From the folder with your downloaded map, run</p><code id="build">turntable build world.json -o my-game</code></div></div>
+<details id="journey" class="segment" hidden>
+<summary>Link islands into a journey</summary>
+<p>Add 2–4 saved JSON maps in play order. Finish one island to reach the next. Your open map stays as it is.</p>
+<input type="file" id="journeyFiles" accept=".json,application/json" multiple hidden>
+<ol id="islands" aria-label="Play order"></ol>
+<p id="journeySpecs"></p>
+<label id="raceBox" hidden>Optional race times in seconds
+<input id="raceTimes" autocomplete="off" placeholder="20, 25, 30" style="display:block;width:100%;padding:6px;color:var(--ink)">
+<small>One limit per island in play order. Press Select on a title to switch modes. Leave empty for story only.</small></label>
+<div id="prizeBox" hidden>
+<label>Optional race ending <input type="file" id="prize" accept="image/png" style="width:100%"></label>
+<small>Use a 160 × 112 PNG for players who race from the first island. The last island needs ending pictures.</small>
+<button type="button" id="clearPrize" hidden>Remove picture</button>
+</div>
+<div class="row">
+<button id="addIslands">Add JSON</button>
+<button id="tryTrip">Try Duck Post</button>
+<button id="buildJourney" class="primary" disabled>Build journey</button>
+<button id="cancelJourney" hidden>Cancel</button>
+<button id="saveJourney" class="primary" hidden>Download .gbc</button>
+</div>
+<progress id="journeyProgress" aria-label="Journey build" hidden></progress>
+<div id="journeyStatus" role="status"></div>
+<div id="journeyError" role="alert"></div>
+</details>
 </div>
 </main>
+<dialog id="adventure" aria-labelledby="advTitle">
+<div class="bar"><h2 id="advTitle">Adventure</h2><select aria-label="Area in play order" id="advSelect" hidden></select><button id="advPreview" aria-controls="advView" aria-expanded="false" hidden>Preview</button><button id="advClose" aria-label="Close">Close</button></div>
+<section id="advView" aria-label="Area preview" hidden>
+<div id="advStage">
+<canvas id="advLens" width="160" height="128" tabindex="0" aria-label="Area preview. Drag or use arrow keys to rotate."></canvas>
+<div id="advTurn">
+<button id="advCCW" aria-label="Turn left">←</button>
+<input id="advHeading" type="range" min="0" max="31" value="0" aria-label="Bearing">
+<button id="advCW" aria-label="Turn right">→</button>
+<output id="advDegrees" for="advHeading"></output>
+</div>
+</div>
+<div id="advSettings">
+<div class="tag">Camera distance</div>
+<div role="group" id="advZoom" aria-label="Camera distance">
+<button>Ground</button><button>Survey</button><button>Sky</button>
+</div>
+<label>Focus on <select id="advTarget"></select></label>
+<p id="advAbout"></p>
+<p id="advNote">Still preview · 32 angles</p>
+<p id="advWarning" role="alert"></p>
+</div>
+</section>
+<div id="advEditor">
+<p id="advIntro">Link 2–5 areas with checkpoints. Start with Clockwork Castle, open an Adventure JSON file or add maps in play order. Your open map stays separate.</p>
+<div class="row">
+<div id="advRecovery" hidden><button id="advRestore">Restore</button><select id="advRecent" aria-label="Recently removed areas"></select></div>
+<button id="advTry" class="primary">Try Clockwork Castle</button>
+<input type="file" id="advFile" accept=".json,application/json" multiple hidden>
+<button id="advOpen">Import JSON</button>
+<button id="advCopy">Add current map</button>
+</div>
+<p id="advHint">Single maps become key hunts. Remove timers, radio codes and ending pictures before adding a map.</p>
+<div id="advImportError" role="alert"></div>
+<section id="advArea" hidden>
+<div class="row" id="advOrder">
+<button id="advLeft" aria-label="Move area earlier">↑ <span>Move</span> earlier</button>
+<button id="advRight" aria-label="Move area later">↓ <span>Move</span> later</button>
+<button id="advRemove">Remove<span> area</span></button>
+<button id="advMapFile" title="Download this map without Adventure objects or dialogue"><span>Save </span>Map JSON</button>
+</div>
+<div id="advLayout">
+<div>
+<canvas id="advMap" tabindex="0" width="480" height="480" aria-label="Adventure map. Use arrows and Enter to place the selected object."></canvas>
+<output id="advPos" aria-live="polite"></output>
+</div>
+<div>
+<label>Area title<input id="advName" type="text" maxlength="16" autocomplete="off" spellcheck="false"></label>
+<div id="advTools" role="group" aria-label="Map tools"></div>
+<p id="advTip"></p>
+<div id="advError" role="alert"></div>
+<div class="row">
+<label>Guard hits <select id="advHits"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
+<label><input type="checkbox" id="advRain"> Rain</label>
+<label><input type="checkbox" id="advNight"> Night</label>
+</div>
+<details><summary>Dialogue &amp; options</summary>
+<div class="row">
+<label><input type="checkbox" id="advDirect"> Fast handoff</label>
+<label><input type="checkbox" id="advProjectile"> Guard shots</label>
+<label><input type="checkbox" id="advAirbattle"> Air battle</label>
+<label><input type="checkbox" id="advFastSky"> Fast sky turns</label>
+</div>
+<p>Fast handoff skips the area title and needs no opening shots. Place a guard to enable combat options. Air battles unlock flight at the start. Fast sky turns double the speed at full zoom out when the scenery fits.</p>
+<div id="advLines"></div>
+<p>Use up to 20 letters, spaces or digits 1–5 per line.</p>
+</details>
+</div>
+</div>
+</section>
+</div>
+<div id="advExport" hidden>
+<div class="row">
+<label id="advPackOption" hidden><input type="checkbox" id="advPack"> Compress tiles to 2 MiB</label>
+<button id="advJSON">Save Adventure JSON</button>
+<button id="advBuild" class="primary">Build .gbc ROM</button>
+<button id="advCancel" hidden>Cancel</button>
+<button id="advSave" class="primary" hidden>Download .gbc</button>
+</div>
+<progress id="advProgress" aria-label="Building adventure" hidden></progress>
+<p role="status" id="advStatus"></p>
+</div>
+</dialog>
 <dialog id="reel" aria-labelledby="reelTitle">
 <div class="bar"><span class="tag" id="reelTitle">Opening preview</span><button id="reelDone">Done</button></div>
 <canvas width="160" height="144" id="reelScreen" aria-label="Handheld preview of the opening camera moves"></canvas>
@@ -443,7 +956,8 @@ input[type=color]{border:0;background:transparent;height:30px;width:36px;padding
 <footer><span>Turntable / Game Boy Color</span><span>Offline inspector · Camera shows a simulation. Play the ROM for exact gameplay.</span></footer>
 <script>
 @@MODULES@@
-let {world,views,kit,film}=@@WORLD@@
+let {world,views,kit,film,songbook}=@@WORLD@@
+if(kit)kit.cores.songbook=songbook
 // Pixel symbols from runtime/pixels.h. The inspector uses the neutral animation pose.
 const sprites={"astronaut":[".....oooooo.....", "....o++++++oo...", "...o++oooooo+o..", "...o+oxx+xxxo+o.", "..oo+ox+xxooo+o.", "..ox+oxxooooo+o.", "..oo+ooooooo+o..", ".oo.o+++++++o...", ".o+oooxxxxooo...", ".oxoo++o+++o+o..", ".oxoo+oo+xxo+o..", ".oxoxxo++++oxo..", "..ooooooooooo...", "....o++o.o++o...", "...o+++o.o+++o..", "...ooooo.ooooo.."],"lander":[".......oo.......", "......o++o......", ".....o++++o.....", ".....oxxxxo.....", "....o++++++o....", "....o+oooo+o....", "....o+ox+o+o....", "....o+oxxo+o....", "....o+oooo+o....", "...oo++++++oo...", "..oxo+xxxx+oxo..", "..oxo++++++oxo..", ".oxoooxxxxoooxo.", ".oo..o++++o..oo.", ".o...oooooo...o.", "ooo..........ooo"],"scout":["......ooooo.....","....ooxxxxxoo...","...oxx++++xxxo..","...oxxxxoo+ooo..","..oxxxxo++++++o.","..oxxxo+o+++o+o.","...oxxo+o+++o+o.","..ooooo++++++o..",".oxxxoxoooooo...",".oxxoxxxxxx+xo..",".oxxo++ox++oxo..","..oo+xx+oxxxo...","...oo++o++++o...","....oooooxooo...","....oxxooo+xo...","....oooo.oooo..."],"mage":["........oo......",".......oxxo.....","......oxoxo.....",".....oxxx+xo....","....oxxxxxxxo...","...oo++x++++oo..","..oxxxxxxxxxxxo.","..ooooo+oo+ooo..","....oxo+oo+xo...","...ooxoooooxoo..","...o+oxxx++o+o..","...ooox+x+xxoo..","...oxxxxxxxxo...","..oxxx++++xxxo..","..ooooooxooooo..","....oooo.oooo..."],"bot":[".......oo.......","......o++o......",".......oo.......","...oooooooooo...","..oxxx++++xxxo..","..oxoooooooooo..",".oxxo+oooo+ooxo.",".oxxo+oooo+ooxo.","..oxoooooooooo..","..ooxxxxxxxxo...",".oxxooox+xooxo..",".o++oxxoooxo+o..","..oooxx++xxoo...","....oooooxoo....","...oxxxoo+xxo...","...oooo..oooo..."],"gem":["...oo...","..o++o..",".o++xxo.","o++xxxxo","oxxxx+xo",".oxx+xo.","..oxxo..","...oo..."],"star":["...oo...","...o+o..","..o++o..","oo++++oo",".o++xxo.","..oxxo..",".oxxxxo.",".oo..oo."],"key":["....ooo.","...o++xo","...o+o+o","..o+x+xo",".o+xooo.","o+xxo...","oxoxo...",".oo.o..."],"portal":[".....oooooo.....","...ooxx++xxoo...","..oxxoo++ooxxo..",".ox+o..oo..o+xo.",".o+o........o+o.",".oxo........oxo.",".ooo........ooo.",".o+o........o+o.",".oxo........oxo.",".oxo........oxo.",".ooo........ooo.",".o+o........o+o.",".oxo........oxo.","o+++oooooooo+++o","oxxxxxxxxxxxxxxo","oooooooooooooooo"]}
 const el = id => document.getElementById(id)
@@ -460,21 +974,43 @@ const fromJson = w => ({story:{},frequency:'',bridges:[],rule:"gather",auto_walk
 const cells = w => w.map.flatMap((t,i)=>t==='*'?[i]:[])
 const walkable = t => t && '.=+@*>'.includes(t)
 const shifts = [1,15,-1,-15]
-function pass(w,i,j) {
-  if(!walkable(w.map[i]) || !walkable(w.map[j]) || Math.abs(i%15-j%15)>1)return false
-  return Math.abs(w.heights[i]-w.heights[j])<=1
+const paths=TTCross.paths
+function foot(w,frame,state){
+  const xy=frame.xy[TTCross.cell(w,state)]
+  return state<225 ? xy : [xy[0],frame.actors[state-225]]
 }
-// Up to four neighbors per cell. The predecessor table handles short walks
-// and provides a reachability test for every map edit.
-function paths(w,origin,reverse=false){
-  const prev=new Map()
-  if(origin<0)return prev
-  prev.set(origin,-1)
-  for(const i of prev.keys())for(const d of shifts){
-    const j=reverse?i-d:i+d
-    if(!prev.has(j) && pass(w,i,j))prev.set(j,i)
+function overpassAt(w,i){
+  return w.crossings?.find(d=>d.z*15+d.x===i)
+}
+function crossingLabel(){
+  if(airborne)return ''
+  return position>=225?'ON THE BRIDGE':overpassAt(game,position)?'UNDER THE BRIDGE':''
+}
+function patrolCells(w){
+  if(!w.patrol)return []
+  const [[x,z],[u,v]]=w.patrol, count=Math.abs(x-u)+Math.abs(z-v)
+  const d=x===u?15*Math.sign(v-z):Math.sign(u-x)
+  return Array.from({length:count+1},(_,i)=>15*z+x+i*d)
+}
+function patrolIssue(w,reachable,goals){
+  if(!Object.hasOwn(w,'patrol'))return
+  if(!w.cinema)return 'Enable camera moves to use the red ghost.'
+  const p=w.patrol
+  if(!Array.isArray(p)||p.length!==2||!p.every(pair=>Array.isArray(pair)&&pair.length===2&&
+    pair.every(n=>Number.isInteger(n)&&n>=1&&n<=13)))return 'Patrol needs two [x, z] points from 1 to 13.'
+  if((p[0][0]===p[1][0])===(p[0][1]===p[1][1]))return 'Use two different points on one row or column.'
+  const lane=patrolCells(w)
+  for(const i of lane)if(!'.='.includes(w.map[i])||w.heights[i]!==w.heights[lane[0]]||!reachable.has(i))
+    return 'Use level, reachable grass or trail at '+coords(i)+' for the patrol.'
+  const safe=paths(w,w.map.indexOf('@'),false,lane)
+  for(const goal of goals)if(!safe.has(goal))return 'Leave a safe path around the patrol to '+coords(goal)+'.'
+}
+function markLane(ctx,lane){
+  for(const i of lane){
+    const x=i%15*16,y=Math.floor(i/15)*16
+    pixel(ctx,x+5,y+5,6,6,'#401634')
+    pixel(ctx,x+6,y+6,4,4,'#ff524b')
   }
-  return prev
 }
 function path(prev,end){
   const steps=[]
@@ -490,36 +1026,42 @@ const samples={
   16:[null,[[-1,0,1,2,4,5,6,7,8,9,10,12,13,14,15,-1],[-1,-1,0,1,2,4,5,6,7,8,9,10,12,13,14,15]],
     [[-1,-1,0,2,3,4,6,7,8,10,11,12,14,15,-1,-1],[-1,-1,-1,-1,0,2,3,4,6,7,8,10,11,12,14,15]]]
 }
-function sprite(ctx,name,x,y,active=true,base=0,w=game){
+function spritePalette(name,w,active=true){
   const accent={scout:'#f04838',mage:'#6808c8',bot:'#2898c0',astronaut:'#f8a020'}
-  const colors=name===w.hero?{o:'#181830','+':'#f8f8c8',x:accent[name]}:
+  return name===w.hero?{o:'#181830','+':'#f8f8c8',x:accent[name]}:
     name===w.item?{o:'#281828','+':'#f8f8d0',x:'#f8b000'}:
     active?{o:'#181830','+':'#f8f8b0',x:'#60d8f8'}:{o:'#181030','+':'#c8b8c8',x:'#807898'}
+}
+function sprite(ctx,name,x,y,active=true,base=0,w=game){
+  const colors=spritePalette(name,w,active)
   const rows=(name===w.hero?w.art?.hero:name===w.item?w.art?.item:null)||sprites[name]
   const n=rows.length,scale=samples[n][(base/14)%3]
   const clip=[0,4,6][Math.floor(base/42)],trim=n===8?Math.max(0,clip-4):clip
-  for(let j=0;j<n-trim;j++)for(let i=0;i<n;i++){
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    if(j>=n-trim&&((i+j)&1)===0)continue
     const c=rows[scale?scale[1][j]:j]?.[scale?scale[0][i]:i]
     if(c&&c!=='.')pixel(ctx,x+i,y+j,1,1,colors[c])
   }
 }
 const colorNames=['grass','water','path','roof','tree','rock']
 const paintColors={
+  city:['#5651a7','#111032','#44fada','#fd4083','#201f50','#383477'],
   orbit:["#8992bf","#0c0d29","#63f7ed","#ff825f","#262650","#45457c"],
-  meadow:['#93d34c','#208acd','#f0b45b','#f86a3e','#126165','#636285'],
+  meadow:['#a0e048','#1888d0','#f0a048','#f86a3e','#086048','#606888'],
   ember:['#b26682','#ee4624','#ffb344','#4fe6a7','#3b244b','#544169'],
   frost:['#c1eefb','#486bc0','#9994ca','#fa5773','#2d5990','#665893']
 }
 const names={'~':'Water','.':'Grass','=':'Trail','+':'Bridge','^':'Pine','#':'Rock',T:'Tower',H:'House','@':'Start','*':'Pickup','>':'Exit'}
 const orbitalNames={'^':'Crystal',T:'Dish',H:'Habitat','>':'Lander'}
-const tileName=(w,t)=>(w.theme==='orbit'&&orbitalNames[t])||names[t]
+const cityNames={'.':'Pavement','=':'Street',T:'Skyscraper',H:'High-rise'}
+const tileName=(w,t)=>(w.scenery==='city'&&cityNames[t])||(w.theme==='orbit'&&orbitalNames[t])||names[t]
 function square(ctx,w,t,x,y){
   const c=w.colors||{},orbit=w.theme==="orbit"
-  const [g,a,p,r,v,f]=paintColors[w.theme],ink='#1c2b3e',light='#fff4c4'
+  const [g,a,p,r,v,f]=paintColors[w.scenery||w.theme],ink='#1c2b3e',light='#fff4c4'
   const rect=(i,j,b,h,color)=>pixel(ctx,i+x,j+y,b,h,color)
   rect(0,0,16,16,t==='~'||t==='+'?c.water||a:t==='='?c.path||p:c.grass||g)
   if(t==='~'){
-    if(orbit){rect(4,5,1,1,'#ffffff85');rect(11,10,1,1,'#ffffff45');return}
+    if(orbit&&!w.scenery){rect(4,5,1,1,'#ffffff85');rect(11,10,1,1,'#ffffff45');return}
     rect(3,5,6,1,'#ffffff49');rect(10,11,4,1,'#ffffff40')
   } else if(t==='+'){
     rect(0,2,16,12,ink);rect(0,3,16,10,c.path||p)
@@ -531,6 +1073,11 @@ function square(ctx,w,t,x,y){
       if(span){rect(9-span,j+2,span,1,c.path||p);rect(9,j+2,span,1,c.rock||f)}
     }
     rect(8,2,1,3,light)
+  } else if(w.scenery==='city'&&(t==='H'||t==='T')){
+    const top=t==='T'?3:6
+    rect(3,top,10,15-top,ink);rect(5,top-2,6,2,ink)
+    rect(4,top,8,1,c.roof||r)
+    for(let j=top+2;j<14;j+=3)for(let i=5;i<=11;i+=3)rect(i,j,1,1,i===8?c.path||p:light)
   } else if(orbit&&t==='T'){
     rect(4,12,9,3,ink);rect(6,5,4,8,ink);rect(7,6,2,6,light)
     for(let j=0;j<6;j++){
@@ -567,6 +1114,48 @@ let items=cells(game), start=game.map.indexOf('@'), exit=game.map.indexOf('>')
 let position=start, angle=0, lcd=false, spinner=0, walker=0, drag=null, ready=false
 const taken=new Set()
 let cargo=null
+let lane=[],patrolTimer=0,patrolTick=0,refuge=0,caught=0
+function ghostCell(delta=0){
+  const last=lane.length-1,index=(Math.floor(patrolTick/32)+delta)%(2*last)
+  return lane[last-Math.abs(last-index)]
+}
+function contact(){
+  if(lane.length&&!airborne&&position===ghostCell(patrolTick%32>=24?1:0)){
+    stopWalk()
+    caught=54
+    return true
+  }
+  return false
+}
+function tickPatrol(){
+  if(document.hidden||!el('edit').hidden||showing||introShown||signalPage||atGate()||
+    zoomRequest||spinner||drag||expired())return
+  if(caught){
+    caught-=2
+    if(caught===42)position=refuge
+    if(caught===42||!caught)drawMap()
+    else if(caught>42)renderGame(lens*4)
+    return
+  }
+  patrolTick+=2
+  if(contact())drawMap()
+  else renderGame(lens*4)
+}
+function drawGhost(ctx,frame,x,y){
+  const phase=patrolTick%32, t=Math.max(0,phase-16)/16
+  const from=frame.xy[ghostCell()],to=frame.xy[ghostCell(1)]
+  const u=Math.round(from[0]+(to[0]-from[0])*t)-x-4
+  const v=Math.round(from[1]+(to[1]-from[1])*t)-y-14-((phase>>3)&1)
+  ghostArt(ctx,u,v,phase)
+}
+function ghostArt(ctx,u,v,phase){
+  const body=['..oooo..','.oxxxxo.','oxxxxxxo','ooxxxxoo','o+oooo+o','o++oo++o','oxxxxxxo','oxxooxxo','oxxxxxxo']
+  const tail=phase&8?['oxxoxxoo','ooooxoo.','....oo..']:['ooxxoxxo','.ooxoooo','...oo...']
+  const colors={o:'#280838','+':'#f8f8c8',x:'#f82038'}
+  body.concat(tail).forEach((row,j)=>{
+    for(let i=0;i<8;i++)if(row[i]!=='.')pixel(ctx,u+i,v+j,1,1,colors[row[i]])
+  })
+}
 function active(i){
   return !taken.has(i) && cargo===null && (game.rule!=='sequence'||i===items[taken.size])
 }
@@ -596,9 +1185,11 @@ function syncClock(){
     drawMap()
   }else if(lcd&&!showing)draw()
 }
+const tapCode=()=>/^[AB]/.test(game.frequency)
 function transmission(){
   if(expired())return ['TIME UP','REACH THE EXIT','BEFORE TIME RUNS OUT','Retry']
   if(tuning()){
+    if(tapCode())return ['SEND THE SIGNAL','CODE '+' '.repeat(tuned)+game.frequency.slice(tuned),'NEXT   '+game.frequency[tuned],'Short']
     const now=compass[Math.round(angle/quarter)%4]
     return ['TUNE RECEIVER','CODE '+' '.repeat(tuned)+game.frequency.slice(tuned),
       'NEED '+game.frequency[tuned]+'   NOW '+now,'Lock']
@@ -606,7 +1197,7 @@ function transmission(){
   if(ending())return [endingIndex===2?'SIGNAL SENT':'TRANSMISSION',...ending(),complete()?'':endingIndex===1?'Transmit':'Listen']
   if(signalPage){
     const number=taken.size+Number(cargo!==null)
-    const band=game.frequency[number-1]
+    const band=!tapCode()&&game.frequency[number-1]
     const label=band?'SIGNAL '+number+'   BAND '+band:'INCOMING SIGNAL'
     return [label,...signalPage,'Continue']
   }
@@ -619,16 +1210,19 @@ function drawRadio(){
   if(!page)return
   text('radioLabel',page[0]);text('radioCopy',page.slice(1,3).join('\n'))
   el('radioKeys').hidden=!page[3]
-  el('ccw').hidden=el('cw').hidden=!tuning()
-  text('ack','A · '+page[3])
+  el('ccw').hidden=el('cw').hidden=!tuning()||tapCode()
+  el('longTap').hidden=!(tuning()&&tapCode())
+  text('ack',introShown?'Start':'A · '+page[3])
 }
-function acknowledge(){
+el('longTap').onclick=()=>{stop();acknowledge('B')}
+function acknowledge(key='A'){
   if(expired()){reset();return}
   if(introShown&&hasOpening()){playOpening();return}
   let note
   if(tuning()){
     snap()
-    if(compass[angle/quarter]===game.frequency[tuned])tuned++
+    if((tapCode()?key:compass[angle/quarter])===game.frequency[tuned])tuned++
+    else if(tapCode())note='Static. A is short and B is long.'
     else note='Static. Turn with Q or E, then press A to lock.'
   }else if(signalPage)signalPage=null
   else if(ending()&&!complete())endingIndex++
@@ -710,20 +1304,33 @@ function drawHud(ctx,opening=false){
     return
   }
   const statusInk=game.seconds&&raceSeconds()<=5&&!atGate()?'#ff7353':'#fff8dc'
+  if(caught&&!expired()){
+    center(0,time+'GHOST GOT YOU',statusInk)
+    center(1,'TRY THE LONG WAY','#ffbf40')
+    return
+  }
   if(airborne&&!expired()){
     center(0,time+(lens>1?'HIGH FLIGHT':'LOW FLIGHT'),statusInk)
-    center(1,canLand()?'A LAND  B UP DOWN':'FLY TO A CLEAR PATH','#ffbf40')
+    center(1,position===airGoal()?'LAND BESIDE TARGET':canLand()?'A LAND  B UP DOWN':'FLY TO A CLEAR PATH','#ffbf40')
     return
   }
   if(page){
     center(0,page[0],'#ffbf40')
     center(1,page[1],'#fff8dc');center(2,page[2],'#fff8dc')
-    center(3,tuning()?'Q E TURN   A LOCK':page[3]?'A TO '+page[3].toUpperCase():'R TO RESET','#ffbf40')
+    center(3,tuning()?(tapCode()?'A SHORT   B LONG':'Q E TURN   A LOCK'):page[3]?'A TO '+page[3].toUpperCase():'R TO RESET','#ffbf40')
     return
   }
   center(0,complete()?time+'ROUTE COMPLETE':time+(cargo!==null?(game.theme==='orbit'?'TAKE TO SHIP':'TAKE TO GATE'):taken.size===items.length?(game.theme==='orbit'?'RETURN TO SHIP':'GATE OPEN'):
     (game.art?.item?'':game.item.toUpperCase()+' ')+taken.size+' OF '+items.length),statusInk)
-  center(1,complete()?'RESET TO PLAY AGAIN':angle%quarter?'TURNING':flightReady()?'B A FLY  START HELP':canZoom()?'B UP DOWN ZOOM':'TAP MAP TO WALK','#ffbf40')
+  if(!taken.size&&cargo===null&&!lane.length&&game.cinema&&angle%quarter===0&&position===game.map.indexOf('@')&&!flightReady()){
+    const next=paths(game,items[0],true).get(position)
+    const dir=[1,15,-1,-15].indexOf(TTCross.cell(game,next)-position)
+    if(dir>=0&&!bridgeAt(game,next)){
+      center(1,'ARROWS  WALK '+['RIGHT','DOWN','LEFT','UP'][(dir+angle/quarter)%4],'#ffbf40')
+      return
+    }
+  }
+  center(1,crossingLabel()||(complete()?'RESET TO PLAY AGAIN' :angle%quarter?'TURNING':flightReady()?'B A FLY  START HELP':canZoom()?'B UP DOWN ZOOM':'TAP MAP TO WALK'),'#ffbf40')
 }
 // Views are grouped by lens, with intermediate distances at the four compass
 // points. The director reads the very same grade and crop bytes as the ROM.
@@ -733,8 +1340,9 @@ const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)')
 const hasOpening=()=>!!film?.length
 const lockedBridge=()=>!airborne&&bridgeAt(game,position)
 const canZoom=()=>airborne||!!game.cinema?.zoom
+const airGoal=()=>cargo!==null?exit:items.find(i=>!taken.has(i))??exit
 const flightReady=()=>game.cinema?.flight!=null&&taken.size+Number(cargo!==null)>=game.cinema.flight
-const canLand=()=>'.=@'.includes(game.map[position])&&paths(game,exit).has(position)
+const canLand=()=>!bridgeAt(game,position)&&!overpassAt(game,position)&&'.=@'.includes(game.map[position])&&!lane.includes(position)&&paths(game,exit).has(position)
 const lenses=['ground','survey','sky']
 function drawControls(){
   const c=game.cinema
@@ -749,11 +1357,11 @@ function drawControls(){
     c.flight!=null?'Hold B and press A to fly. Press A to land on clear ground.':''
   ].filter(Boolean).join(' '))
   el('stageProgress').hidden=!showing
-  el('tour').disabled=airborne||showing||expired()
+  el('tour').disabled=airborne||showing||expired()||!!caught
   el('opening').hidden=!hasOpening()
   pressed('opening',showing)
   el('opening').classList.toggle('start',introShown&&!showing)
-  text('openingLabel',showing?'Skip opening':'Play opening')
+  text('openingLabel',showing?'Skip opening':introShown?'Start':'Replay opening')
   el('lensKeys').hidden=!canZoom()
   lenses.forEach((id,n)=>{
     el(id).disabled=showing||!!lockedBridge()||airborne&&n===0
@@ -761,20 +1369,25 @@ function drawControls(){
   })
   el('flight').hidden=c?.flight==null
   text('flightLabel',airborne?'Land':'Take off')
-  el('flight').disabled=expired()||showing||!airborne&&(!flightReady()||!!transmission()||complete()||game.map[position]==='+')
+  el('flight').disabled=expired()||showing||!!caught||!airborne&&(!flightReady()||!!transmission()||complete()||crossingLabel()||lockedBridge()||game.map[position]==='+')
   pressed('flight',airborne)
   let hint=''
   if(showing)hint='Tap the screen or press A to skip.'
-  else if(introShown&&hasOpening())hint='Tap the screen or press A to start.'
+  else if(introShown)hint='Tap the screen to start.'
+  else if(tuning()&&tapCode())hint='A sends a short signal. B sends a long one.'
   else if(transmission()&&!complete())hint=tuning()?'Turn with Q or E. Tap the screen to lock.':'Tap the screen or press A to continue.'
+  else if(crossingLabel())hint=position>=225?'On the bridge. Walk straight across.':'Under the bridge. Follow the low path.'
+  else if(airborne&&lane.includes(position))hint='Fly beyond the red dots to land.'
   else if(airborne)hint=canLand()?'Tap Land or press A to land here.':'Keep flying. Land on grass or a trail connected to the start.'
+  else if(lane.length&&!atGate()&&!taken.size)hint='Dodge the red ghost or follow the safe route.'
   else if(c?.flight!=null&&!flightReady())hint='Flight unlocks after '+c.flight+(c.flight===1?' pickup.':' pickups.')
+  else if(lockedBridge()&&game.map[position]==='=')hint='Cross the sandbar before turning or flying.'
   else if(lockedBridge()||c?.flight!=null&&game.map[position]==='+')hint='Cross the bridge first.'
   else if(c)hint=[c.zoom?'− / + to zoom':'',flightReady()&&!complete()?'F to fly':''].filter(Boolean).join(' · ')
   text('cameraState',hint)
   const move=airborne?'fly':'walk'
   const help=showing?'This is the opening from your camera plan. Skip it to take control.':
-    introShown&&hasOpening()?'Play the opening to follow the camera down to the player. Drag the island to turn it.':
+    kit&&introShown&&hasOpening()?'Start the game here, or make your own island with New project.':
     'Drag the island to turn. Tap the scene or map to '+move+'. '+(lcd?'Terrain shows the whole scene.':'Try 160 × 144 for the handheld view.')
   text('viewHelp',help)
   el('view').setAttribute('aria-label',help)
@@ -820,8 +1433,17 @@ function travelTo(target){
 }
 function glide(ctx,x,y,icon=false){
   if(!icon){
-    pixel(ctx,x-2,y-2,4,3,'#201848')
-    pixel(ctx,x-3,y-1,6,1,'#201848')
+    if(canLand()){
+      pixel(ctx,x-3,y-3,6,1,'#201848')
+      pixel(ctx,x-4,y-2,8,1,'#201848')
+      pixel(ctx,x-3,y-2,6,1,'#f8f0b8')
+      pixel(ctx,x-4,y-1,8,1,'#f8f0b8')
+      pixel(ctx,x-3,y-1,6,1,'#201848')
+      pixel(ctx,x-3,y,6,1,'#f8f0b8')
+    }else{
+      pixel(ctx,x-2,y-2,4,3,'#201848')
+      pixel(ctx,x-3,y-1,6,1,'#201848')
+    }
     if(!reducedMotion.matches)y-=Math.floor(performance.now()/134)%2
   }
   const ink={o:'#201848',x:'#f86018','+':'#f8f0b8'}
@@ -830,29 +1452,57 @@ function glide(ctx,x,y,icon=false){
     for(let i=0;i<16;i++)if(row[i]!=='.')pixel(ctx,x+i-8,y+j-24,1,1,ink[row[i]])
   })
 }
-function renderScene(ctx,w,frame,image,x,y,actor,gate,pickups,opening,showHero=true){
+function expose(ctx,kind,step){
+  if(!kind||step>=16)return
+  const frame=ctx.getImageData(0,0,160,128),pixels=frame.data,inks=new Map()
+  for(let i=0;i<pixels.length;i+=4){
+    const key=pixels[i]<<16|pixels[i+1]<<8|pixels[i+2]
+    if(!inks.has(key))inks.set(key,TTExport.tint(kind,step,pixels[i]>>3,pixels[i+1]>>3,pixels[i+2]>>3))
+    const ink=inks.get(key)
+    pixels[i]=ink[0]*8;pixels[i+1]=ink[1]*8;pixels[i+2]=ink[2]*8
+  }
+  ctx.putImageData(frame,0,0)
+}
+function renderScene(ctx,w,frame,image,x,y,actor,gate,pickups,opening,showHero=true,step=16){
   ctx.drawImage(image,-x,-y)
+  if(opening)expose(ctx,w.cinema?.light,step)
   const [ex,ey]=frame.xy[gate]
   sprite(ctx,w.theme==='orbit'?'lander':'portal',ex-x-8,ey-y-16,!opening&&(cargo!==null||taken.size===items.length),frame.actors?.[gate],w)
   for(const item of pickups)if(opening?w.rule!=='sequence'||item===pickups[0]:active(item)){
     const [u,v]=frame.xy[item]
     sprite(ctx,w.item,u-x-4,v-y-12,true,frame.actors?.[item],w)
   }
-  const [px,py]=frame.xy[actor],base=frame.actors?.[actor]||0,air=!opening&&airborne
-  if(air)glide(ctx,px-x,py-y)
-  else if(showHero)sprite(ctx,w.hero,px-x-8,py-y-16,true,base,w)
-  if(!opening&&!air&&cargo!==null)sprite(ctx,w.item,px-x-4,py-y-26,true,0,w)
+  const [px,py]=foot(w,frame,actor),base=frame.actors?.[actor>=225?actor-222:actor]||0,air=!opening&&airborne
+  if(!opening&&lane.length&&!introShown&&!atGate()&&!expired())drawGhost(ctx,frame,x,y)
+  if(air){
+    const next=airGoal()
+    const [u,v]=frame.xy[next]
+    const left=Math.max(0,Math.min(152,u-x-4)),top=Math.max(0,Math.min(120,v-y-(next===gate?25:22)))
+    const rows=['oooooooo','o++++++o','.o+xx+o.','..oxxo..','...oo...']
+    rows.forEach((row,j)=>[...row].forEach((c,i)=>{
+      if(c!=='.')pixel(ctx,left+i,top+j+2,1,1,{o:'#281828','+':'#f8f8d0',x:'#f8b000'}[c])
+    }))
+    glide(ctx,px-x,py-y)
+  }
+  else if(showHero&&(opening||!(caught>42&&(caught&4))))sprite(ctx,w.hero,px-x-8,py-y-16,true,base,w)
+  if(!opening&&cargo!==null){
+    const offset=air?(px-x<16?8:-16):-4
+    sprite(ctx,w.item,px-x+offset,py-y-(air?14:26),true,0,w)
+  }
   if(opening||lcd)drawHud(ctx,opening)
 }
 const rate=59.7275
+function filmPose(code){
+    return code<=8 ? [0,code/4] : [(code-8)%64,2-Math.floor((code-8)/64)]
+  }
 function northPage(n,grade){
   return grade%4===0?n*grade/4:3*n+4*[1,2,3,5,6,7].indexOf(grade)
 }
 function showFrame(screen,w,track,frame,frames,pictures){
-  const offset=frame*3,grade=track[offset]
-  const index=grade>=8?2*w.views+grade-8:northPage(w.views,grade)
+  const offset=frame*3,[bearing,height]=filmPose(track[offset])
+  const index=northPage(w.views,height*4)+bearing
   renderScene(screen.getContext('2d'),w,frames[index],pictures[index],track[offset+1],track[offset+2],
-    w.map.indexOf('@'),w.map.indexOf('>'),cells(w),true,frame+49>=track.length/3)
+    w.map.indexOf('@'),w.map.indexOf('>'),cells(w),true,frame+48>=track.length/3,(frame+1)>>2)
 }
 function finishOpening(){
   if(!showing)return
@@ -875,9 +1525,9 @@ function playOpening(){
     const frame=Math.max(0,Math.floor((now-started)*rate/1000))
     if(frame>=film.length/3){finishOpening();return}
     showFrame(el('view'),game,film,frame,views,images)
-    const grade=film[frame*3],depth=Math.round(Math.min(grade,8)/4)
+    const grade=film[frame*3],[bearing,height]=filmPose(grade),depth=Math.round(height)
     if(previous!==grade){
-      displayStats(Math.max(0,grade-8),depth)
+      displayStats(bearing,depth)
       lenses.forEach((id,i)=>pressed(id,depth===i))
       previous=grade
     }
@@ -888,14 +1538,52 @@ function playOpening(){
 }
 el('opening').onclick=playOpening
 
+// Decode the exact bytes destined for VRAM. A saved picture and a screenshot
+// therefore show the same colors after RGB555 rounding, including dark pixels.
+const pictureCache=new WeakMap()
+function pictureFrame(card){
+  let frame=pictureCache.get(card)
+  if(frame)return frame
+  const {data,count}=TTExport.packCard(card)
+  const canvas=document.createElement('canvas')
+  canvas.width=160;canvas.height=112
+  const ctx=canvas.getContext('2d'),image=ctx.createImageData(160,112)
+  for(let y=0;y<112;y++)for(let x=0;x<160;x++){
+    const cell=(y>>3)*32+(x>>3),row=(data[3840+cell]^128)*16+2*(y&7),bit=7-(x&7)
+    const shade=(data[row]>>bit&1)|((data[row+1]>>bit&1)<<1)
+    const at=6082+8*(data[4736+cell]&7)+2*shade,color=data[at]|(data[at+1]<<8)
+    const k=4*(y*160+x)
+    image.data[k]=(color&31)<<3
+    image.data[k+1]=(color>>5&31)<<3
+    image.data[k+2]=(color>>10&31)<<3
+    image.data[k+3]=255
+  }
+  ctx.putImageData(image,0,0)
+  frame={canvas,count}
+  pictureCache.set(card,frame)
+  return frame
+}
+function displayEnding(card){
+  const ctx=el('view').getContext('2d')
+  ctx.save()
+  if(!lcd){
+    pixel(ctx,0,0,256,224,'#080b14')
+    ctx.translate(48,40)
+  }
+  ctx.drawImage(pictureFrame(card).canvas,0,0)
+  drawHud(ctx)
+  ctx.restore()
+}
 function renderGame(grade){
   if(!ready||showing)return
+  if(game.postcards&&ending()&&!expired())return displayEnding(game.postcards[endingIndex])
   const fractional=grade%4!==0
   const index=northPage(total,grade)+(fractional?angle/quarter:angle)
-  const frame=views[index],[px,py]=frame.xy[position]
+  const frame=views[index],[px,py]=foot(game,frame,position)
   if(lcd&&introShown&&hasOpening()&&grade===film[0]){
     const ctx=el('view').getContext('2d')
     ctx.drawImage(images[index],-48,game.theme==='orbit'?8:grade===8?-16:-32)
+    expose(ctx,game.cinema?.light,0)
     masthead(ctx)
     drawHud(ctx)
     return
@@ -960,16 +1648,26 @@ function spin(){
   el('play').title='Pause rotation'
   el('symbol').setAttribute('d','M7 5v14m1-14v14m8-14v14m1-14v14')
   el('play').setAttribute('aria-label','Pause rotation')
-  spinner=setInterval(()=>{angle=(angle+1)%total;draw()},4000/total)
+  spinner=setInterval(()=>{
+    angle=(angle+1)%total
+    if(game.tides?.length||game.bridges.length)drawMap()
+    else draw()
+  },4000/total)
 }
 function drawMap(message){
   syncClock()
   const ctx=el('mini').getContext('2d')
   game.map.forEach((tile,i)=>{
     let t=i===start||(tile==='*'&&!active(i))?'.':tile
+    if(t==='='||t==='+'){
+      const gate=bridgeAt(game,i)
+      if(gate&&gate.bearing*quarter!==angle)t='~'
+    }
     square(ctx,game,t,16*(i%15),16*Math.floor(i/15))
   })
-  const x=16*(position%15), y=16*Math.floor(position/15)
+  if(lane.length)markLane(ctx,lane)
+  drawDecks(ctx,game)
+  const at=TTCross.cell(game,position),x=16*(at%15),y=16*Math.floor(at/15)
   pixel(ctx,x-2,y-2,20,20,'#fffce8')
   if(airborne)glide(ctx,x+8,y+26,true)
   else sprite(ctx,game.hero,x,y)
@@ -979,14 +1677,14 @@ function drawMap(message){
   drawRadio()
   drawControls()
   const targetName=game.theme==='orbit'?'ship':'portal'
-  const action=airborne?'Land on a path to interact.':tuning()?'Q or E turns. A locks the heading.':signalPage||ending()&&!complete()?'Press A for the next message.':complete()?'Route complete!':done?'Go to the '+targetName+'.':
+  const action=airborne?'Land on a path to interact.':tuning()?(tapCode()?'A sends short. B sends long.':'Q or E turns. A locks the heading.'):signalPage||ending()&&!complete()?'Press A for the next message.':complete()?'Route complete!':done?'Go to the '+targetName+'.':
     cargo!==null&&game.art?.item?'Return to the '+targetName+'.':
     cargo!==null?'Carry the '+noun+' to the '+targetName+'.':
     game.art?.goal?game.art.goal:
     game.rule==='ferry'?'Ferry each '+noun+' to the '+targetName+'.':
     game.rule==='sequence'?'Get '+noun+' '+(taken.size+1)+' in order.':
     'Collect '+(items.length===1?'the '+noun:'all '+items.length+' '+noun+'s')+'.'
-  text('mission',expired()?'Time up. Press R to try again.':message||action)
+  text('mission',expired()?'Time up. Press R to try again.':caught?'Ghost got you! Try the long way.':message||action)
   draw()
 }
 function startWalking(){
@@ -995,7 +1693,7 @@ function startWalking(){
 }
 function step(next){
   syncClock()
-  if(expired())return
+  if(expired()||caught)return
   if(airborne){
     if(next<0||next>=225||Math.abs(next%15-position%15)>1){stopWalk();drawMap('Island boundary.');return}
     position=next
@@ -1003,14 +1701,18 @@ function step(next){
   }
   if(signalPage||atGate()&&(transmission()||game.frequency||game.seconds)){drawMap();return}
   startWalking()
-  if(!pass(game,position,next)){drawMap('Blocked. Choose a path.');return}
+  const delta=TTCross.cell(game,next)-TTCross.cell(game,position)
+  next=TTCross.move(game,position,delta)
+  if(next<0){stopWalk();drawMap(crossingLabel()?'Walk straight through the crossing.':'Blocked. Choose a path.');return}
   const gate=bridgeAt(game,next)
   if(gate && gate.bearing*quarter!==angle){
-    stopWalk();drawMap('Turn to '+gate.bearing*90+'° to reveal the bridge.');return
+    stopWalk();drawMap('Turn to '+gate.bearing*90+'° to cross.');return
   }
   position=next
+  if(contact()){drawMap();return}
   if(next===exit && cargo!==null){taken.add(cargo);cargo=null}
   if(game.map[next]==='*' && active(next)){
+    refuge=next
     signalPage=game.story.signals?.[taken.size]||null
     if(game.rule!=='ferry')taken.add(next)
     else if(cargo===null)cargo=next
@@ -1019,7 +1721,7 @@ function step(next){
 }
 function snap(){angle=mod(Math.round(angle/quarter)*quarter,total)}
 function walk(target){
-  if(expired())return
+  if(expired()||caught)return
   stop();snap()
   const auto=target===undefined
   if(airborne){
@@ -1036,13 +1738,17 @@ function walk(target){
   if(auto && complete())reset()
   if(!auto&&(signalPage||atGate()&&(transmission()||game.frequency))){drawMap();return}
   startWalking()
+  if(!auto && overpassAt(game,target)){
+    const via=paths(game,position),high=TTCross.high(game,target)
+    if(!via.has(target)||via.has(high)&&path(via,high).length<path(via,target).length)target=high
+  }
   delayWalk=0
   function advance(){
     if(auto&&(signalPage||atGate())){
       if(complete()){stopWalk();return}
       if(delayWalk++<8)return
-      if(tuning())angle=compass.indexOf(game.frequency[tuned])*quarter
-      acknowledge()
+      if(tuning()&&!tapCode())angle=compass.indexOf(game.frequency[tuned])*quarter
+      acknowledge(tuning()&&tapCode()?game.frequency[tuned]:'A')
       if(complete())stopWalk()
       return
     }
@@ -1050,7 +1756,8 @@ function walk(target){
     // and walks a reverse flood from that target, including tie breaks.
     const goal=!auto ? target : cargo!==null || taken.size===items.length ? exit :
       items.find(i=>active(i))
-    const next=auto?paths(game,goal,true).get(position):path(paths(game,position),goal)[0]
+    const next=auto?(paths(game,goal,true,lane).get(position)??paths(game,goal,true).get(position)):
+      path(paths(game,position),goal)[0]
     if(next===undefined){
       stopWalk()
       drawMap(goal===position?null:'Choose a reachable spot.')
@@ -1066,7 +1773,9 @@ function walk(target){
   advance()
 }
 function reset(){
-  stop();clearInterval(hoverTimer)
+  stop();clearInterval(hoverTimer);clearInterval(patrolTimer)
+  lane=patrolCells(game);refuge=start;caught=patrolTick=0
+  if(lane.length)patrolTimer=setInterval(tickPatrol,2000/rate)
   airborne=false
   lens=hasOpening()?film[0]/4:0
   introShown=!!game.story.intro||hasOpening()||!!game.seconds
@@ -1155,11 +1864,14 @@ const past=[],future=[]
 const coords=i=>'X '+(i%15)+' / Z '+Math.floor(i/15)
 function describe(i){
   text('cell',coords(i)+' · '+tileName(draft,draft.map[i]))
-  text('altitude','Level '+draft.heights[i])
-  el('lockpanel').hidden=draft.map[i]!=='+'
+  const over=overpassAt(draft,i)
+  text('altitude',over?'Overpass '+(over.axis==='x'?'↔':'↕'):'Level '+draft.heights[i])
+  el('lockpanel').hidden=!['+','='].includes(draft.map[i])||!!over
+  el('tideHelp').hidden=draft.map[i]!=='='||!!over
+  text('lockLabel',draft.map[i]==='='?'Low tide at':'Bridge visible at')
   el('lockangle').value=bridgeAt(draft,i)?.bearing??''
 }
-function bridgeAt(w,i){return (w.bridges||[]).find(a=>15*a.z+a.x===i)}
+function bridgeAt(w,i){return w.bridges?.find(a=>15*a.z+a.x===i)||w.tides?.find(a=>15*a.z+a.x===i)}
 // A cinema block is optional. Maps saved by older versions remain unchanged
 // unless the author explicitly enables the three camera distances.
 const lensNames=['Ground','Survey','Sky']
@@ -1167,29 +1879,46 @@ let currentShot=0, picking=false
 function cameraIssue(w){
   if(!Object.hasOwn(w,'cinema'))return
   const c=w.cinema
-  if(!c||typeof c!=='object'||Array.isArray(c)||Object.keys(c).some(k=>!['shots','flight','zoom','orbit'].includes(k)))return 'Camera moves take shots, orbit, flight and zoom only.'
+  if(!c||typeof c!=='object'||Array.isArray(c)||Object.keys(c).some(k=>!['shots','flight','zoom','orbit','light'].includes(k)))return 'Camera moves take shots, orbit, flight and zoom only.'
   if(w.camera!=='perspective')return 'Choose Perspective or disable camera moves.'
   if(typeof c.orbit!=='boolean')return 'Orbit must be true or false.'
   if(typeof c.zoom!=='boolean')return 'Zoom must be true or false.'
+  if('light' in c&&(!['dawn','mist'].includes(c.light)||!c.shots?.length))return 'Opening light needs a shot and either dawn or mist.'
   const limit=cells(w).length
   if(c.flight!==null&&(!Number.isInteger(c.flight)||c.flight<0||c.flight>limit))
     return 'Set flight to Off, available at the start or after up to '+limit+' pickups.'
   if(!Array.isArray(c.shots)||c.shots.length>8)return 'Choose up to eight opening shots.'
   for(const [i,shot] of c.shots.entries()){
     const name='Shot '+(i+1)
-    if(!shot||typeof shot!=='object'||Object.keys(shot).sort().join()!=='frames,lens,x,z')return name+' needs x, z, lens and frames.'
+    if(!shot||typeof shot!=='object'||Object.keys(shot).filter(k=>k!=='circle').sort().join()!=='frames,lens,x,z')return name+' needs x, z, lens and frames.'
     if(![shot.x,shot.z].every(n=>Number.isInteger(n)&&n>=0&&n<=14))return name+' needs whole X and Z coordinates from 0 to 14.'
     if(![0,1,2].includes(shot.lens))return name+' needs a lens from 0 to 2.'
+    if(Object.hasOwn(shot,'circle')){
+      if(!['left','right'].includes(shot.circle))return name+' needs a left or right circle.'
+      if(i===0&&c.orbit)return 'Use either the Sky orbit or Circle target for the first shot.'
+      const min=2*w.views+1+(i?48:0)
+      if(shot.frames<min)return name+' needs at least '+min+' frames to circle.'
+    }
     if(!Number.isInteger(shot.frames)||shot.frames<12||shot.frames>240)return name+' needs 12 to 240 whole frames.'
   }
   if(c.orbit&&(c.shots[0]?.lens!==2||c.shots[0].frames<2*w.views+1))
     return 'Orbit needs Sky on shot 1 and at least '+(2*w.views+1)+' frames.'
 }
+let patrolFirst=-1
 function setPicking(on){
   picking=on
   el('pickShot').hidden=!on
   grid.classList.toggle('picking',on)
-  if(on){
+  if(isDeckPick(on)){
+    text('pickLabel',on==='remove'?'Tap an overpass to remove it.':on==='x'?'Tap the center of a horizontal deck.':'Tap the center of a vertical deck.')
+    grid.focus({preventScroll:true})
+    el('pickShot').parentElement.scrollIntoView({block:'nearest'})
+  }else if(on==='patrol'){
+    patrolFirst=-1
+    text('pickLabel','Choose the first end of the patrol.')
+    grid.focus({preventScroll:true})
+    el('pickShot').parentElement.scrollIntoView({block:'nearest'})
+  }else if(on){
     const shot=draft.cinema.shots[currentShot]
     if([shot.x,shot.z].every(v=>Number.isInteger(v)&&v>=0&&v<15))cursor=shot.z*15+shot.x
     updateGrid()
@@ -1198,7 +1927,69 @@ function setPicking(on){
     el('pickShot').parentElement.scrollIntoView({block:'nearest'})
   }
 }
+function isDeckPick(v){return ['x','z','remove'].includes(v)}
+function drawDecks(ctx,w){
+  for(const d of w.crossings||[]){
+    ctx.save()
+    ctx.translate(d.x*16+8,d.z*16+8)
+    if(d.axis==='z')ctx.rotate(Math.PI/2)
+    pixel(ctx,-4,-8,8,16,'#452e3b')
+    pixel(ctx,-8,-5,16,10,'#142a41')
+    pixel(ctx,-8,-3,16,6,'#ffc35e')
+    for(const x of [-6,4])pixel(ctx,x,-3,2,6,'#c77344')
+    ctx.restore()
+  }
+}
+function removeDeck(w,i){
+  if(!w.crossings)return
+  w.crossings=w.crossings.filter(c=>15*c.z+c.x!==i)
+  if(!w.crossings.length)delete w.crossings
+}
+function editDeck(i){
+  const fail=s=>text('pickLabel',s),x=i%15,z=Math.floor(i/15)
+  if(picking==='remove'){
+    if(!overpassAt(draft,i))return fail('Choose an existing overpass.')
+    checkpoint();removeDeck(draft,i)
+  }else{
+    if(x<2||x>12||z<2||z>12)return fail('Move at least two cells in from the edge.')
+    if(!'.='.includes(draft.map[i])||!shifts.every(d=>'.=@*>'.includes(draft.map[i+d])))
+      return fail('Choose grass or trail with four walkable neighbors. Leave rotating bridges clear.')
+    const next=JSON.parse(JSON.stringify(draft))
+    removeDeck(next,i)
+    next.crossings=[...(next.crossings||[]),{x,z,axis:picking}]
+    next.map[i]='=';next.heights[i]='0'
+    for(const d of shifts)next.heights[i+d]=(Math.abs(d)===1)===(picking==='x')?'2':'0'
+    const error=TTCross.issue(next)
+    if(error)return fail(error)
+    checkpoint()
+    draft=next
+  }
+  cursor=i
+  setPicking(false)
+  redraw()
+}
+for(const [id,key] of [['deckX','x'],['deckZ','z'],['deckOff','remove']])
+  el(id).onclick=()=>setPicking(key)
 function aimAt(i){
+  if(isDeckPick(picking)){editDeck(i);return}
+  if(picking==='patrol'){
+    if(!'.='.includes(draft.map[i])){text('pickLabel','Choose grass or trail.');return}
+    const first=patrolFirst
+    if(first<0){
+      patrolFirst=i
+      text('pickLabel','Choose the other end on this row or column.')
+      updateGrid();return
+    }
+    if(first===i||(i%15!==first%15&&Math.floor(i/15)!==Math.floor(first/15))){
+      text('pickLabel','Pick a different square on the same row or column.');return
+    }
+    checkpoint()
+    draft.patrol=[first,i].map(j=>[j%15,Math.floor(j/15)])
+    redraw()
+    el('setPatrol').focus({preventScroll:true})
+    el('setPatrol').scrollIntoView({block:'nearest'})
+    return
+  }
   const shot=draft.cinema?.shots[currentShot]
   if(shot&&i>=0){
     checkpoint()
@@ -1225,7 +2016,12 @@ function drawDirector(){
   el('enableCamera').checked=!!c
   el('cameraOptions').hidden=!c
   if(!c){text('cinemaSummary','Opening · zoom · flight');return}
+  el('clearPatrol').hidden=!draft.patrol
+  text('setPatrol',draft.patrol?'Move patrol':'Set patrol')
+  text('patrolNote',draft.patrol?'Patrol '+draft.patrol.map(p=>'('+p.join(', ')+')').join(' to ')+'. Contact returns players to their last pickup.':'Choose two ends of a level path. Leave a detour to each goal.')
   el('zoom').checked=c.zoom
+  el('skyLight').value=c.light||''
+  el('skyLight').disabled=!c.shots.length
   el('orbit').checked=c.orbit
   const s=el('unlocks')
   s.replaceChildren(new Option('Off',''),new Option('At the start','0'))
@@ -1247,11 +2043,12 @@ function drawDirector(){
 }
 function updateTimeline(){
   const c=draft.cinema
+  if(kit)drawCuts()
   if(!c)return
   const shots=c.shots,n=shots.length
   const sequence=[n?(n+' shot'+(n===1?'':'s')):'',c.orbit?'orbit':'',c.zoom?'zoom':'',c.flight!==null?'flight':''].filter(Boolean)
   text('cinemaSummary',sequence.join(' · ')||'No moves selected')
-  const first=c.orbit?'Turn once in Sky':'Hold the first shot'
+  const first=c.orbit?'Turn once in Sky':shots[0]?.circle?'Circle the first target':'Hold the first shot'
   text('shotInfo',n?first+', then pan to each target. The camera returns to the player in 48 frames.':'Optional. Use the fly-in or add up to eight shots.')
   const roll=el('timeline')
   roll.replaceChildren()
@@ -1262,13 +2059,16 @@ function updateTimeline(){
     button.setAttribute('aria-pressed',i===currentShot)
     button.append(i===0&&c.orbit?'↻ Sky':lensNames[shot.lens],span)
     button.onclick=()=>{currentShot=i;drawDirector();updateGrid();roll.children[i].focus({preventScroll:true})}
+    if(kit)dragShot(button,i)
     roll.append(button)
   })
   const shot=shots[currentShot]
   if(shot){
-    const target=shot.lens===2?'Sky frames the whole island.':'Enter X and Z, or choose Aim on map.'
+    const target=shot.circle&&currentShot?'Approach for 48 frames, then circle once.':shot.lens===2?'Sky frames the whole island.':'Enter X and Z, or choose Aim on map.'
     const orbit=currentShot===0&&c.orbit
-    const min=orbit?draft.views*2+1:12
+    el('shotCircle').value=shot.circle||''
+    el('shotCircle').disabled=orbit
+    const min=shot.circle?draft.views*2+1+(currentShot?48:0):orbit?draft.views*2+1:12
     el('shotFrames').min=min
     el('shotLens').disabled=orbit
     text('shotHint',(orbit?'Orbit uses Sky.':target)+' Use '+min+'–240 frames, about 60 per second.')
@@ -1284,7 +2084,7 @@ el('enableCamera').onchange=e=>{
   if(e.target.checked){
     draft.camera='perspective'
     draft.cinema={shots:flyIn(draft),zoom:true,flight:null,orbit:false}
-  }else delete draft.cinema
+  }else {delete draft.cinema;delete draft.patrol}
   redraw()
 }
 el('zoom').onchange=e=>{checkpoint();draft.cinema.zoom=e.target.checked;redraw()}
@@ -1294,9 +2094,16 @@ function fitOrbit(){
   const shots=draft.cinema.shots,min=2*draft.views+1
   if(!shots.length)shots.push(pointAt(112,2,Math.max(min,96)))
   const first=shots[0]
+  delete first.circle
   first.lens=2
   for(const key of ['x','z'])if(!Number.isInteger(first[key])||first[key]<0||first[key]>14)first[key]=7
   if(!Number.isInteger(first.frames)||first.frames<min||first.frames>240)first.frames=min
+}
+el('skyLight').onchange=e=>{
+  checkpoint()
+  if(e.target.value)draft.cinema.light=e.target.value
+  else delete draft.cinema.light
+  redraw()
 }
 el('orbit').onchange=e=>{
   checkpoint();draft.cinema.orbit=e.target.checked;currentShot=0
@@ -1312,10 +2119,13 @@ el('addShot').onclick=()=>{
   draft.cinema.shots.push(pointAt(cursor>=0?cursor:112))
   redraw()
 }
+el('setPatrol').onclick=()=>setPicking('patrol')
+el('clearPatrol').onclick=()=>{checkpoint();delete draft.patrol;redraw()}
 el('target').onclick=()=>setPicking(true)
-el('cancelPick').onclick=()=>setPicking(false)
+el('cancelPick').onclick=()=>{setPicking(false);updateGrid()}
 el('removeShot').onclick=()=>{
   checkpoint();draft.cinema.shots.splice(currentShot,1)
+  if(!draft.cinema.shots.length)delete draft.cinema.light
   if(!currentShot)draft.cinema.orbit=false
   redraw()
 }
@@ -1326,6 +2136,15 @@ for(const [id,d] of [['earlier',-1],['later',1]])el(id).onclick=()=>{
   shots.splice(currentShot+d,0,...shots.splice(currentShot,1))
   if(!currentShot||currentShot+d===0)draft.cinema.orbit=false
   currentShot+=d
+  redraw()
+}
+el('shotCircle').onchange=e=>{
+  const shot=draft.cinema.shots[currentShot]
+  checkpoint()
+  if(e.target.value){
+    shot.circle=e.target.value
+    shot.frames=Math.max(shot.frames,2*draft.views+1+(currentShot?48:0))
+  }else delete shot.circle
   redraw()
 }
 const shotFields={x:'shotX',z:'shotZ',frames:'shotFrames',lens:'shotLens'}
@@ -1354,7 +2173,7 @@ el('filmSetup').onclick=()=>{
   el('enableCamera').focus({preventScroll:true})
 }
 function storyIssue(w){
-  if(typeof w.frequency!=='string'||!/^[NESW]{0,5}$/.test(w.frequency))return 'Radio code needs up to five letters from N, E, S and W.'
+  if(typeof w.frequency!=='string'||!/^(?:[NESW]{0,5}|[AB]{1,5})$/.test(w.frequency))return 'Use up to five headings (NESW) or signal taps (AB).'
   const s=w.story
   if(!s||typeof s!=='object'||Array.isArray(s)||Object.keys(s).some(k=>!['intro','signals','ending'].includes(k)))return 'Story takes intro, signals and ending only.'
   const page=p=>Array.isArray(p)&&p.length===2&&p.every(l=>typeof l==='string'&&l.trim()===l&&/^[A-Z1-5 ]{1,20}$/.test(l))
@@ -1386,9 +2205,16 @@ function artIssue(w){
   if(art.wing&&w.cinema?.flight==null)return 'Enable flight to use custom wings.'
 }
 function issue(w=draft){
+  if('scenery' in w){
+    if(w.scenery!=='city')return 'Choose Neon city or omit scenery.'
+    if(w.camera!=='perspective'||w.terrain==='rolling')return 'Neon city needs Perspective and Terraces.'
+  }
+  if('terrain' in w&&!['terraced','rolling'].includes(w.terrain))return 'Choose terraces or rolling hills.'
+  if(w.terrain==='rolling'&&(w.camera!=='perspective'||w.theme==='orbit'))return 'Rolling hills need Perspective and a Meadow, Frost or Ember theme. Choose Terraces for other settings.'
   if('seconds' in w&&(!Number.isInteger(w.seconds)||w.seconds<1||w.seconds>255))return 'Use a time limit of 1 to 255 whole seconds or leave it blank.'
-  const problem=storyIssue(w)||cameraIssue(w)||artIssue(w)
+  const problem=TTCross.issue(w)||storyIssue(w)||cameraIssue(w)||artIssue(w)||musicIssue(w)
   if(problem)return problem
+  try{TTExport.postcards(w)}catch(err){return err.message}
   if(!Array.isArray(w.bridges))return 'Expected a list of bridges.'
   const used=new Set()
   for(const a of w.bridges){
@@ -1409,7 +2235,7 @@ function issue(w=draft){
   for(const i of [...targets,w.map.indexOf('>')]){
     if(!reachable.has(i))return names[w.map[i]]+' at '+coords(i)+' is cut off. Add a path with height changes of one or less.'
   }
-  return ''
+  return patrolIssue(w,reachable,[...targets,w.map.indexOf('>')])||''
 }
 const levelColors=['#b9d795','#72b795','#387d77','#243f61']
 function tileIcon(ctx,t,w){
@@ -1432,6 +2258,7 @@ function tools(){
       if(levels)heightBrush=t;else brush=t
       for(const other of el('brushes').children)other.setAttribute('aria-pressed',String(button===other))
       describe(cursor)
+      if(kit)selectSculpt('livePaint')
     }
     el('brushes').append(button)
   }
@@ -1454,8 +2281,18 @@ function updateGrid(){
       c.strokeStyle='#ce1c14';c.lineWidth=2;c.strokeRect(x+1,y+1,14,14)
     }
   })
+  if(!levels)for(const tile of draft.tides||[]){
+    const x=tile.x*16,y=tile.z*16
+    for(const [dx,dy] of [[0,0],[5,-1],[10,0]]){
+      pixel(c,x+dx,y+9+dy,6,7,draft.colors?.water||paintColors[draft.scenery||draft.theme][1])
+      pixel(c,x+dx,y+8+dy,6,1,'#fff4c4')
+    }
+  }
+  drawDecks(c,draft)
   const shot=draft.cinema?.shots[currentShot]
-  if(el('cinemaEditor').open&&shot&&shot.lens!==2&&Number.isInteger(shot.x)&&Number.isInteger(shot.z)){
+  if(picking==='patrol'&&patrolFirst>=0)markLane(c,[patrolFirst])
+  else if(draft.patrol)markLane(c,patrolCells(draft))
+  if(picking!=='patrol'&&el('cinemaEditor').open&&shot&&shot.lens!==2&&Number.isInteger(shot.x)&&Number.isInteger(shot.z)){
     const x=16*shot.x,y=16*shot.z
     for(const [size,color] of [[4,'#192325'],[2,'#ffcf78']]){
       const inset=(4-size)/2
@@ -1469,16 +2306,25 @@ function updateGrid(){
   c.lineWidth=2;c.strokeStyle='#152324';c.strokeRect(x+1,y+1,14,14)
   c.strokeStyle='white';c.strokeRect(x+3,y+3,10,10)
   describe(cursor)
+  if(kit)markLive()
 }
 const slug=s=>s.trim().toLowerCase().replace(/ +/g,'-')
 function unbuilt(){
   if(!kit)return false
+  if(JSON.stringify(game.music)!==JSON.stringify(draft.music))return true
+  if(JSON.stringify(game.patrol)!==JSON.stringify(draft.patrol))return true
   if(JSON.stringify(game.art)!==JSON.stringify(draft.art))return true
-  return !!game.cinema!==!!draft.cinema || Object.keys(game).some(key=>{
-    if(key==='art')return false
+  // The first change can add an optional key (e.g. seconds or terrain).
+  const fields=new Set([...Object.keys(game),...Object.keys(draft)])
+  return Array.from(fields).some(key=>{
+    if(key==='art'||key==='patrol'||key==='music')return false
     if(key==='story')return JSON.stringify(game.story)!==JSON.stringify(draft.story)
     if(key==='cinema')return JSON.stringify(game.cinema)!==JSON.stringify(draft.cinema)
-    if(key==='bridges')return JSON.stringify(game.bridges)!==JSON.stringify(draft.bridges)
+    if(key==='postcards'){
+      const canonical=cards=>JSON.stringify(cards?.map(c=>[c.palettes,c.tiles,c.rows]))
+      return canonical(game.postcards)!==canonical(draft.postcards)
+    }
+    if(key==='bridges'||key==='tides'||key==='crossings')return JSON.stringify(game[key])!==JSON.stringify(draft[key])
     if(key==='colors')return colorNames.some(k=>draft.colors?.[k]!==game.colors?.[k])
     if(key==='map'||key==='heights')return draft[key].join('')!==game[key].join('')
     return draft[key]!==game[key]
@@ -1491,13 +2337,54 @@ function buildState(){
   el('rombar').hidden=!kit||changed
   el('origin').hidden=changed
 }
+let lastPictures=null,loadingPictures=false
+function pictureControls(){
+  const cards=draft.postcards,count=draft.story.ending?.length||0
+  const valid=count&&count<=3&&draft.story.ending.every(p=>p.length===2)
+  el('pictures').hidden=!kit&&!cards
+  el('addPictures').hidden=el('fitOption').hidden=!kit
+  el('fitPicture').disabled=loadingPictures||!valid||draft.theme==='orbit'
+  el('addPictures').disabled=loadingPictures||!valid||draft.theme==='orbit'
+  el('clearPictures').hidden=!cards
+  el('clearPictures').disabled=loadingPictures
+  text('addPictures',cards?'Replace PNGs':'Add ending art')
+  text('pictureHelp',!kit?'These pictures travel with your JSON.':
+    !valid?'Write two lines of ending text to add a picture.':
+    draft.theme==='orbit'?'Choose Meadow, Frost or Ember to add pictures.':
+    (count===1?'Choose a PNG.':'Choose one PNG to repeat or '+count+' in page order.')+
+    (el('fitPicture').checked?' Center crop to 160 × 112, fill transparency with navy and simplify colors and detail to fit.':
+      ' Use 160 × 112 pixels, no transparency and up to four colors per 8 × 8 tile. Turn on Fit art for other PNGs.')+
+    (draft.cinema?'':' This enables the Perspective camera.'))
+  if(cards===lastPictures)return
+  lastPictures=cards
+  text('pictureStatus','')
+  const strip=el('pictureStrip')
+  strip.replaceChildren()
+  for(const [i,card] of (cards||[]).entries()){
+    const {canvas,count}=pictureFrame(card),item=document.createElement('figure')
+    const caption=document.createElement('figcaption'),preview=document.createElement('canvas')
+    preview.width=160;preview.height=112
+    preview.getContext('2d').drawImage(canvas,0,0)
+    caption.textContent='Page '+(i+1)+' · '+count+'/240 tiles'
+    item.append(preview,caption)
+    strip.append(item)
+  }
+}
+el('fitPicture').onchange=pictureControls
+el('clearPictures').onclick=()=>{checkpoint();delete draft.postcards;redraw()}
 function feedback(){
+  pictureControls()
   const limit=cells(draft).length
   text('pageLimit','up to '+limit+(limit===1?' screen':' screens'))
   text('problems','');text('import-status','')
+  const allowed=draft.camera==='perspective'&&draft.terrain!=='rolling'
+  const decks=draft.crossings?.length||0
+  text('deckTip',allowed?decks+' / 3 overpasses. Removing one leaves its approaches in place.':'Choose Perspective and Terraces to place an overpass.')
+  el('deckX').disabled=el('deckZ').disabled=!allowed
+  el('deckOff').disabled=!decks
   const problem=issue()
   const n=limit
-  const unreachable=problem?0:draft.map.filter(walkable).length-paths(draft,draft.map.indexOf('@')).size
+  const unreachable=problem?0:draft.map.filter(walkable).length+(draft.crossings?.length||0)-paths(draft,draft.map.indexOf('@')).size
   const note=unreachable?' · '+unreachable+' isolated ground tile'+(unreachable===1?'':'s'):''
   text('valid',problem||'Route open · '+n+' pickup'+(n===1?'':'s')+' and exit reachable'+note)
   el('valid').classList.toggle('bad',!!problem)
@@ -1510,13 +2397,14 @@ function feedback(){
   text('state',unbuilt()?'· UNBUILT':json===original?'':json===saved?'· EXPORTED':'· EDITED')
   if(!kit)text('build','turntable build '+(problem?'world':slug(draft.title))+'.json -o my-game')
   el('restore').disabled=json===original
+  if(kit)refreshLive()
 }
 function colorFields(){
   el('colors').replaceChildren()
   colorNames.forEach((key,j)=>{
     const label=document.createElement('label'),swatch=document.createElement('input')
     swatch.type='color'
-    swatch.value=draft.colors?.[key]||paintColors[draft.theme][j]
+    swatch.value=draft.colors?.[key]||paintColors[draft.scenery||draft.theme][j]
     swatch.onchange=()=>{
       checkpoint()
       draft.colors={...draft.colors,[key]:swatch.value}
@@ -1550,12 +2438,16 @@ for(const [key,id] of Object.entries({...storyFields,frequency:'frequency'})){
   }
   field.onblur=()=>{typing=false}
 }
+@@MUSIC@@
 function redraw(){
+  drawMusic()
   el('frequency').value=draft.frequency
   for(const [k,id] of Object.entries(storyFields))el(id).value=(draft.story[k]||[]).flat().join('\n')
   el('name').value=draft.title
   el('seconds').value=draft.seconds??''
   el('projection').value=draft.camera||'orthographic'
+  el('scenery').value=draft.scenery||''
+  el('landform').value=draft.terrain||'terraced'
   for(const key of ['theme','views','hero','item','rule','auto_walk'])el(key).value=draft[key]
   drawDirector();tools();colorFields();updateGrid();feedback()
 }
@@ -1590,6 +2482,23 @@ el('seconds').oninput=e=>{
   feedback()
 }
 el('seconds').onblur=()=>{typing=false}
+el('scenery').onchange=e=>{
+  checkpoint()
+  if(e.target.value==='city'){
+    draft.scenery='city'
+    draft.camera='perspective'
+    if(draft.terrain==='rolling')delete draft.terrain
+  }else delete draft.scenery
+  redraw()
+}
+el('landform').onchange=e=>{
+  checkpoint()
+  if(e.target.value==='rolling'){
+    draft.terrain='rolling'
+    draft.camera='perspective'
+  }else delete draft.terrain
+  redraw()
+}
 el('projection').onchange=e=>{checkpoint();draft.camera=e.target.value;redraw()}
 for(const key of ['theme','views','hero','item','rule','auto_walk'])el(key).onchange=e=>{
   checkpoint()
@@ -1604,6 +2513,7 @@ function paint(i){
   if(!levels && map[i]===brush)return
   if(!paintStroke || !paintStroke.applied)checkpoint()
   if(paintStroke)paintStroke.applied=true
+  if(!levels)removeDeck(draft,i)
   if(levels)heights[i]=heightBrush
   else{
     if(brush==='@'||brush==='>'){
@@ -1611,6 +2521,10 @@ function paint(i){
       if(previous!==-1)map[previous]='.'
     }
     draft.bridges=draft.bridges.filter(a=>15*a.z+a.x!==i)
+    if(draft.tides){
+      draft.tides=draft.tides.filter(a=>15*a.z+a.x!==i)
+      if(!draft.tides.length)delete draft.tides
+    }
     const pickupsChanged=map[i]==='*'||brush==='*'
     map[i]=brush
     if(draft.cinema&&pickupsChanged)drawDirector()
@@ -1620,17 +2534,35 @@ function paint(i){
 }
 el('lockangle').onchange=e=>{
   checkpoint()
-  draft.bridges=draft.bridges.filter(a=>15*a.z+a.x!==cursor)
-  if(e.target.value!=='')draft.bridges.push({x:cursor%15,z:Math.floor(cursor/15),bearing:+e.target.value})
+  const field=draft.map[cursor]==='='?'tides':'bridges'
+  const list=draft[field]??=[]
+  const i=list.findIndex(a=>15*a.z+a.x===cursor)
+  if(e.target.value===''){
+    if(i!==-1)list.splice(i,1)
+  }else{
+    const bearing=+e.target.value
+    if(i===-1)list.push({x:cursor%15,z:Math.floor(cursor/15),bearing})
+    else list[i].bearing=bearing
+    if(field==='tides'){
+      draft.heights[cursor]='0'
+      for(const tile of list)tile.bearing=bearing
+    }
+  }
+  if(!draft.tides?.length)delete draft.tides
   redraw()
 }
 const grid=el('grid')
+// Touch dispatches a click after pointerup. Moving the editor during
+// pointerdown can send that click to a newly exposed checkbox instead.
+grid.onclick=e=>{
+  if(picking&&e.button===0)aimAt(cellAt(e,15))
+}
 grid.onpointerdown=e=>{
   if(paintStroke || e.button!==0)return
   const i=cellAt(e,15)
   if(i<0)return
   cursor=i
-  if(picking){aimAt(i);return}
+  if(picking)return
   if(e.shiftKey){
     if(levels)heightBrush=draft.heights[i];else brush=draft.map[i]
     tools()
@@ -1655,16 +2587,18 @@ grid.onpointermove=e=>{
 grid.onlostpointercapture=()=>{paintStroke=null}
 // Parse untrusted local files with the same shape and limits as world.py.
 // Never insert an imported string as HTML, script or CSS.
-function parseDraft(source){
+function readObject(source,strictNumbers){
   const raw=JSON.parse(source)
   const check=(ok,message)=>{if(!ok)throw new Error(message)}
-  const record=v=>v!==null && typeof v==='object' && !Array.isArray(v)
-  check(record(raw),'Choose a world JSON object.')
+  check(raw!==null && typeof raw==='object' && !Array.isArray(raw),'Choose a world JSON object.')
   // Parsing succeeded, so each quoted key before a colon belongs to
   // exactly one open object. Reject duplicate or escaped duplicate keys.
   const stack=[]
-  for(const match of source.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[{}]/g)){
+  for(const match of source.matchAll(/"(?:[^"\\]|\\.)*"\s*:?|[{}]|\d[.Ee]/g)){
     const token=match[0]
+    // Python rejects 32.0 and 32e0 for integer fields. After skipping quoted
+    // strings, look for a decimal point or exponent next to digits.
+    if(strictNumbers)check(!/^\d/.test(token),'Write numbers as integers without decimals or exponents.')
     if(token==='{')stack.push(new Set())
     else if(token==='}')stack.pop()
     else if(token.endsWith(':')){
@@ -1674,7 +2608,13 @@ function parseDraft(source){
       seen.add(key)
     }
   }
-  const fields=['seconds','art','cinema','frequency','story','bridges','camera','title','map','theme','hero','item','views','heights','rule','colors','auto_walk']
+  return raw
+}
+function parseDraft(source,strictNumbers=false){
+  const raw=readObject(source,strictNumbers)
+  const check=(ok,message)=>{if(!ok)throw new Error(message)}
+  const record=v=>v!==null && typeof v==='object' && !Array.isArray(v)
+  const fields=['postcards','terrain','scenery','patrol','music','seconds','art','cinema','frequency','story','bridges','tides','crossings','camera','title','map','theme','hero','item','views','heights','rule','colors','auto_walk']
   for(const key of Object.keys(raw))check(fields.includes(key),'Unknown field '+key+'.')
   const w={camera:'orthographic',theme:'meadow',hero:'scout',item:'gem',views:32,rule:'gather',
     heights:Array(15).fill('0'.repeat(15)),colors:{},auto_walk:true,...raw}
@@ -1720,7 +2660,7 @@ el('import').onchange=async e=>{
   el('load').disabled=true
   text('problems','');text('import-status','')
   try{
-    if(file.size>65536)throw new Error('World JSON must be at most 64 KiB.')
+    if(file.size>131072)throw new Error('World JSON must be at most 128 KiB.')
     const next=parseDraft(await file.text())
     checkpoint();draft=next;cursor=next.map.indexOf('@')
     redraw()
@@ -1755,7 +2695,9 @@ el('export').onclick=()=>{
   saved=JSON.stringify(draft);feedback()
 }
 function workspace(edit){
+  stopMusic()
   stop();pressed('camera',!edit);pressed('editor',edit)
+  document.body.classList.toggle('editing',edit&&!!kit)
   el('inspect').hidden=edit;el('edit').hidden=!edit
   syncClock()
   buildState()
@@ -1766,7 +2708,7 @@ el('camera').onclick=()=>workspace(false)
 el('editor').onclick=()=>workspace(true)
 document.addEventListener('keydown',e=>{
   const key=e.key.toLowerCase(),d=['arrowright','arrowdown','arrowleft','arrowup'].indexOf(key)
-  if(el('transfer').open || el('reel').open || ['SELECT','TEXTAREA'].includes(e.target.tagName) || ['text','number'].includes(e.target.type) || e.altKey)return
+  if(document.querySelector('dialog[open]') || ['SELECT','TEXTAREA'].includes(e.target.tagName) || ['text','number'].includes(e.target.type) || e.altKey)return
   if(el('edit').inert)return
   if(!el('edit').hidden){
     if(key==='z' && (e.metaKey||e.ctrlKey)){e.preventDefault();el(e.shiftKey?'redo':'undo').click()}
@@ -1774,7 +2716,7 @@ document.addEventListener('keydown',e=>{
       e.preventDefault()
       const next=cursor+shifts[d]
       if(next>=0 && next<225 && Math.abs(next%15-cursor%15)<2){cursor=next;updateGrid()}
-    } else if(picking&&key==='escape'){e.preventDefault();setPicking(false)}
+    } else if(picking&&key==='escape'){e.preventDefault();setPicking(false);updateGrid()}
     else if(e.target===grid && (key===' '||picking&&key==='enter')){
       e.preventDefault()
       if(picking)aimAt(cursor)
@@ -1790,6 +2732,7 @@ document.addEventListener('keydown',e=>{
     e.preventDefault();playOpening();return
   }
   if(expired()&&key==='a'){e.preventDefault();if(!e.repeat)reset();return}
+  if(key==='b'&&tuning()&&tapCode()){e.preventDefault();if(!e.repeat){stop();acknowledge('B')}return}
   if(key==='b'&&game.cinema){heldB=true;return}
   if(heldB&&game.cinema){
     if(d>=0){
@@ -1807,12 +2750,12 @@ document.addEventListener('keydown',e=>{
   if(['=','+','-','_'].includes(key)&&canZoom()){
     e.preventDefault();if(!e.repeat)changeLens(lens+('=+'.includes(key)?1:-1));return
   }
-  if(d>=0 && e.target!==el('dial')){e.preventDefault();stop();snap();step(position+shifts[mod(d-angle/quarter,4)])}
+  if(d>=0 && e.target!==el('dial')){e.preventDefault();stop();snap();step(TTCross.cell(game,position)+shifts[mod(d-angle/quarter,4)])}
   if(key==='a'&&!e.repeat&&transmission()&&!complete()){stop();acknowledge()}
   if(key==='q'||key==='e'){
     const delta=key==='q'?-1:1
     if(tuning())tuneBy(delta)
-    else turn(angle+delta*(game.bridges.length||game.cinema?quarter:1))
+    else turn(angle+delta*(game.bridges.length||game.tides?.length||game.cinema?quarter:1))
   }
   if(key==='r')reset()
   if(key===' ' && e.target.tagName!=='BUTTON'){e.preventDefault();if(!e.repeat)spin()}

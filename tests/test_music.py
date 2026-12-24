@@ -35,3 +35,18 @@ def test_music_keeps_playing(tmp_path):
         finally:
             player.stop(False)
     assert not np.array_equal(*melodies)
+
+
+def test_lighthouse_preset_and_custom_lead():
+    from turntable import music
+    from turntable.world import validate
+
+    w = example("lighthouse")
+    preset = music.song_bytes(validate({**w, "music": "lighthouse"}))
+    assert len(preset) == 105 and preset[:9] == b"TTSCORE1\x0e"
+    assert preset[9:12] == bytes([8, 8, 6])
+    assert preset[73:] != music.song_bytes({**w, "music": "coast"})[73:]
+    phrase = ["D5", "D5", "B4", "-", "-", "G4", "A4", "-"]
+    custom = music.song_bytes(validate({**w, "music": {"backing": "lighthouse", "notes": phrase}}))
+    assert custom[8] == preset[8] and custom[73:] == preset[73:]
+    assert custom[9:73] == bytes(music.NOTES.index(n) for n in phrase) * 8

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "turntable-gbc"
-version = "1.4.0"
+version = "1.7.0"
 description = "Turn a grid of terrain into a rotating Game Boy Color adventure."
 readme = "README.md"
 authors = [{name = "Jay Margalus"}]
@@ -25,8 +25,8 @@ packages = ["turntable","turntable.runtime","turntable.examples"]
 package-dir = {"turntable.runtime" = "runtime", "turntable.examples" = "examples"}
 
 [tool.setuptools.package-data]
-turntable = ["*.html","*.json","*.js","*.txt"]
-"turntable.runtime" = ["*.c","*.h"]
+turntable = ["*.html","*.json","*.js","*.txt","*.b64"]
+"turntable.runtime" = ["*.c","*.h","adventure/*.c","adventure/*.h"]
 "turntable.examples" = ["*.json"]
 
 [tool.ruff]

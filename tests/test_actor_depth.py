@@ -36,7 +36,7 @@ def test_depth_in_cartridge(tmp_path):
         m = r.m
         assert m[0xC501] == hero
         # Standing, stride, pickup and exit tiles have separate 8x16 pairs.
-        # Masked variants retain exactly the visible rows of each source.
+        # Deep and shallow shadows keep alternating pixels below the cut.
         for tile in range(0, 42, 2):
             addr = 0x8000 + 16 * tile
             raw = bytes(m[addr : addr + 32])
@@ -44,7 +44,8 @@ def test_depth_in_cartridge(tmp_path):
             for offset, crop in ((42, 4), (84, 6)):
                 start = addr + offset * 16
                 cut = 2 * ((12 if tile % 14 == 8 else 16) - crop)
-                assert bytes(m[start : start + 32]) == raw[:cut].ljust(32, b"\0")
+                stipple = bytes(raw[i] & (0x55 if i & 2 else 0xAA) for i in range(cut, 32))
+                assert bytes(m[start : start + 32]) == raw[:cut] + stipple
         seen = set()
         for _ in range(64):
             angle = m[0xC502]

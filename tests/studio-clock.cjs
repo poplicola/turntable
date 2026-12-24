@@ -1,10 +1,10 @@
 // node tests/studio-clock.cjs <offline editor HTML> <timed world JSON> <new output folder>
 // Run tests/verify_downloads.py on the output to compare byte-for-byte and play the ROM.
 const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url')
-const {chromium}=require('playwright'),assert=require('node:assert/strict')
+const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict')
 async function run(editor,worldFile,out){
   fs.mkdirSync(out)
-  const browser=await chromium.launch({channel:process.env.TURNTABLE_BROWSER||'chrome'})
+  const browser=process.env.TURNTABLE_BROWSER==='webkit'?await webkit.launch():await chromium.launch({channel:process.env.TURNTABLE_BROWSER||'chrome'})
   try{
     const page=await browser.newPage({offline:true,reducedMotion:'reduce',viewport:{width:1240,height:950}})
     const source=JSON.parse(fs.readFileSync(worldFile))
@@ -21,6 +21,7 @@ async function run(editor,worldFile,out){
       const data=await page.locator('#view').evaluate(canvas=>canvas.toDataURL().split(',')[1])
       fs.writeFileSync(path.join(out,name+'.png'),Buffer.from(data,'base64'))
     }
+    assert(Number.isInteger(source.seconds),'Pass a map with a time limit')
     await page.goto(pathToFileURL(editor).href)
     await page.waitForSelector('#loading',{state:'hidden'})
     await click('editor')

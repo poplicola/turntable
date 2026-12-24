@@ -1,0 +1,68 @@
+// node tests/studio-patrol.cjs <watch build folder> <fresh output folder>
+const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url')
+const {chromium,webkit}=require('playwright'),assert=require('node:assert/strict')
+async function run(dir,dest){
+  fs.mkdirSync(dest)
+  const browser=process.env.TURNTABLE_BROWSER==='webkit'?await webkit.launch():await chromium.launch({channel:process.env.TURNTABLE_BROWSER||'chrome'})
+  try{
+    const p=await browser.newPage({offline:true,viewport:{width:1300,height:940}})
+    const errors=[]
+    p.on('pageerror',e=>{errors.push(String(e));console.error(e)})
+    p.setDefaultTimeout(14000)
+    const click=id=>p.locator('#'+id).click()
+    const key=k=>p.keyboard.press(k)
+    const val=id=>p.textContent('#'+id)
+    const shot=async name=>{
+      await p.screenshot({path:path.join(dest,name+'.png')})
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name)
+    }
+    const save=async(id,f)=>{
+      const [dl]=await Promise.all([p.waitForEvent('download'),click(id)])
+      const out=path.join(dest,f)
+      await dl.saveAs(out)
+      return fs.readFileSync(out)
+    }
+    const original=fs.readFileSync(path.join(dir,'game.gbc'))
+    const world=JSON.parse(fs.readFileSync(path.join(dir,'world.json')))
+    await p.goto(pathToFileURL(path.join(dir,'inspector.html')).href)
+    await p.waitForSelector('#loading',{state:'hidden'})
+    assert(original.equals(await save('rom','watch.gbc')),'initial ROM parity')
+    await click('ack')
+    await key('a')
+    for(let i=0;i<5;i++)await key('ArrowRight')
+    await p.waitForFunction(()=>document.querySelector('#mission').textContent.includes('Ghost got you'))
+    await shot('caught')
+    await p.waitForFunction(()=>!document.querySelector('#tour').disabled)
+    await click('tour')
+    await p.waitForFunction(()=>document.querySelector('#radioCopy').textContent.includes('THE WATCH IS OVER'))
+    await shot('win')
+    await click('filmSetup')
+    await click('clearPatrol')
+    assert(await p.isHidden('#clearPatrol'))
+    await click('undo')
+    assert(!await p.isHidden('#clearPatrol'))
+    await click('setPatrol')
+    const grid=p.locator('#grid')
+    const point=async(x,z)=>{
+      const {width,height}=await grid.boundingBox()
+      await grid.click({position:{x:width*(x+.5)/15,y:height*(z+.5)/15}})
+    }
+    await point(7,7);await point(6,6)
+    assert.match(await val('pickLabel'),/row or column/)
+    await point(7,5)
+    const doc=JSON.parse(await save('export','watch.json'))
+    assert.deepEqual(doc.patrol,world.patrol)
+    await shot('patrol')
+    await click('paste')
+    await p.fill('#transferText',JSON.stringify({...world,patrol:[[7,7],[3,7]]}))
+    await click('applyTransfer')
+    assert.match(await val('transferError'),/grass or trail/)
+    await click('cancelTransfer')
+    await click('bake')
+    await p.waitForSelector('#rom')
+    assert(original.equals(await save('rom','edited.gbc')),'edited ROM parity')
+    assert.deepEqual(errors,[])
+    console.log('PASS red ghost contact, safe route, placement, validation, ROM parity')
+  }finally{await browser.close()}
+}
+run(...process.argv.slice(2)).catch(e=>{console.error(e);process.exitCode=1})

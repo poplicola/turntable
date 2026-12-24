@@ -33,11 +33,41 @@ Add `cinema` to a perspective world. The following is a complete settings object
 
 - Use up to eight shots. The first holds its position or circles the island. Each later shot sets the destination and travel time. The last move takes 48 ticks to reach the starting square at ground level. Leave shots empty to start in play.
 - X and Z count from 0 to 14. Lens 0 is ground, 1 is survey and 2 is sky. Sky always frames the whole island. Each move takes 12–240 ticks, about 60 ticks per second. A new projection takes two frames to load. The game borrows the extra frame from a hold when it can. Fast moves can run longer on the ROM.
-- Set `orbit` to true for one full rotation in the first shot. Start with lens 2 and allow at least 33, 65 or 129 ticks for 16, 32 or 64 views. Without this option, shots face north.
+- Set `orbit` to true for one full rotation in the first shot. Start with lens 2 and allow at least 33, 65 or 129 ticks for 16, 32 or 64 views. A shot with `circle` can orbit a landmark. Other shots face north.
 - Manual `zoom` defaults to true. Hold B and tap Up or Down between steps. The camera stays put while crossing a rotating bridge. Set `flight` to the number of pickups needed to launch. Zero allows an immediate takeoff. Null or omission disables flight.
 - B and A launch the glider. The D-pad flies over any terrain. Use B and Up or Down for the two flight heights even when ground zoom is off. Press A to land on connected ground, a trail or the starting square. Pickups and exits activate only on foot. The solver still requires a walking route.
 
 Ground, survey and sky use camera distances of 18, 25 and 36 map units. There are six extra projections along each compass direction to smooth the zoom. The builder samples the height map again at each step. It precomputes a smoothstep camera path with integer arithmetic. The handheld streams the views and controls the crop, characters and input. The browser previews the same script.
+
+## Give a shortcut a guard
+
+Try [Ember Watch](../examples/watch.json). Start the game and go right as soon as the camera lands. The red ghost catches you. Wait until it moves off the crossing or use Select to find the long way around.
+
+To add a ghost to a perspective game, enable **Camera moves** in the map editor. Choose **Set patrol** and pick two ends of a straight row or column of level grass or trail. The red dots mark the lane. Keep a safe route around it to every pickup and the exit. The guide, auto walk and recorded playtest all use those safe paths. The reported shortest route excludes patrol tiles.
+
+In JSON, include `"cinema": {}` if you don't already have camera settings. Add `"patrol": [[7,7],[7,5]]` at the top level to send the ghost from column 7, row 7 to column 7, row 5 and back. The coordinates start at zero. Leave out `patrol` to disable it.
+
+The ghost holds for 16 ticks and moves for 16 ticks per square. It pauses for turns, lens changes, messages and help. A hit sends you to your latest pickup or the start. You keep your items and the clock keeps ticking. You can fly across the lane but must land outside it.
+
+The last three bytes of `TTFILM01` hold the first and last cell and signed step. Zero disables the patrol. Read-only probes C516, C517 and C518 report the ghost cell, recovery ticks and checkpoint. The controller reports them as `ghost`, `caught` and `refuge`.
+
+## Rolling hills, light and depth
+
+`terrain` defaults to `terraced`. Set it to `rolling` for perspective meadow, frost or ember. Heights and movement rules stay the same. In a rolling meadow, patches of grass stay fixed to the land as the camera turns. Snow keeps its pines. Snow and lava use continuous shading so you can follow the trail through a turn. The artist can still force a steep edge or cross level water with a bridge. The renderer selects one of three sprite scales and uses a checkerboard on the lower four or six rows behind scenery. That keeps the player visible without another sprite.
+
+Set `circle` on a shot to `left` or `right` to hold the target while the camera moves. Allow at least `2 × views + 1` ticks and another 48 on later shots. The first shot can use a circle or `orbit`. Set `cinema.light` to `dawn` or `mist` to change the first 64 frames of the opening. Dawn also places a sun behind the mountains for the whole game. The orbit theme keeps its starfield. The runtime changes only the seven terrain palettes during vertical blank. Skipping restores daylight before play.
+
+During flight the yellow pointer follows the projected pickup or exit, even when the player turns. Land on an adjacent clear square. The bright ring marks legal ground. Flight keeps the carried object visible. The Game Boy Color can show ten sprites on one scanline. In a crowded scene the courier and guide have priority over the locked gate.
+
+Between islands the display stays on. A chapter card occupies rows 19–22 of the second background map. The runtime builds the new cover in a 320-byte scratch row beginning at DB00. It waits for the terrain transfer to finish before changing video banks.
+
+## Link islands
+
+Run `python3 make.py journey a.json b.json -o trip` to make a 4 MiB MBC5 ROM. Two chapters get 64 views each. Three or four get 32. All use perspective. The compiler lengthens short circles when it raises the number of views. Each chapter has 896 shot frames plus the 48-frame return.
+
+The fixed bank holds the shared game code. Each switchable view bank contains two projections, at offsets 0 and 8192. Banks 250–253 store per-island map, sprite, music and camera records. The runtime copies one island into WRAM at C700–DAFF. The LCD stays on between islands. Bank 254 holds camera code and bank 255 holds the notice. The chapter index at C51B survives a timeout. Power off clears the session.
+
+After testing each standalone game, the compiler replays its buttons through the joined ROM, checks the active world and arrival pixels and confirms the final restart. A second player reads the visible guide from the linked game with no map or memory access. Run `python3 make.py guide trip/game.gbc --turns 2 -o guide-check` to repeat it with a different starting angle. The browser assembles the same bytes but skips the emulator pass. Use the command line or the connector for a controller replay.
 
 ## Layout
 
@@ -50,9 +80,24 @@ The cartridge uses a fixed code bank and one 16 KiB switchable bank for each vie
 | 4,736 | 896 | Palette, flip and VRAM bank attributes |
 | 5,632 | 450 | Foot positions for 225 map squares |
 | 6,082 | 64 | Color data |
-| 6,146 | 225 | Sprite size and foreground clipping by cell |
+| 6,146 | 225 | Sprite size and foreground stipple by cell |
+| 6,371 | 897 | Optional 0x71 marker followed by 16 sets of 28 packed colours |
 
-The fixed bank's `TTABLE03` record stores six routes of 57 bytes each starting at offset 263. Each byte holds four two-bit directions, lowest bits first. Byte 605 holds the time limit, with zero for untimed play. The story starts at 606. The clock uses three sprites in slots 10 through 12, leaving the background tile budget unchanged.
+The fixed bank's `TTABLE03` record stores six routes of 57 bytes each starting at offset 263. Each byte holds four two-bit directions, lowest bits first. Byte 605 holds the time limit, with zero for untimed play. The story starts at 606. The clock uses three sprites in slots 10 through 12 on classic cartridges and 12 through 14 on camera cartridges, leaving the background tile budget unchanged.
+
+## Crossing at two heights
+
+Try [Double Back](../examples/overpass.json). A tile in the height table with a value of 8 or more represents a crossing. Subtract 8 and divide by two for the crossing index. The low bit selects the upper road's axis (0 for X and 1 for Z). Route slots 225–227 address the three possible upper roads. The original squares address the lower roads. Ground and deck can be connected only by a path outside the crossing.
+
+The outer border is water. The first six bytes of the actor table use that space for three deck foot positions and three sprite bases. Probe C51D is zero on the ground or the one-based upper road index. Camera games draw the keeper in a smaller pose through the arch. Classic games use stippling.
+
+## Ending pictures
+
+[Harbor Bell](../examples/harbor.json) uses a sandbar and an ABA signal. Its ending fills the 160 × 112 pixels above the message. [Make your own with a PNG](diorama.md). The importer allocates up to seven palettes of four colors, preserves the eighth for text and rejects more than 240 distinct tile patterns. Cinema flag bit 1 at offset 8 enables pictures. Bit 0 still enables zoom.
+
+A single island reserves banks 122–124 (250–252 for 64 views). A journey packs two half-bank pictures per bank from 241 through 248, just above the biggest four-island terrain set. The last half-bank per island is free for a race prize. Each picture uses the standard terrain transfer and flips to the inactive page. The verifier checks the top 112 LCD rows against the indexed source pixels.
+
+In a linked game, press Left or Right at the title to change islands. Optional race seconds occupy byte 1023 of the island metadata, outside the normal settings record. Byte 1022 identifies the final picture to swap when the player finishes a race that started on island one. C51E is nonzero during a race. The game uses no battery-backed memory.
 
 ## Rotating bridges
 
@@ -113,7 +158,7 @@ Read-only probes for camera games are C50F for zoom grade (four steps per lens),
 
 ## Story and receiver
 
-The fixed bank record starts with `TTABLE02`. Its first 1,613 bytes hold game settings and routes. The next 385 hold the space flag, a six-byte terminated compass code, and nine 42-byte text pages. Each page has two terminated strings of up to 20 characters. Page zero is the opening, pages 1–5 are pickup messages and 6–8 are ending pages. Omitting the story keeps the default instructions. Old JSON maps still build.
+The `TTABLE03` record uses 606 bytes for settings and routes. The next 385 hold the space flag, a six-byte terminated compass or tap code, and nine 42-byte text pages. Each page has two terminated strings of up to 20 characters. Page zero is the opening, pages 1–5 are pickup messages and 6–8 are ending pages. Omitting the story keeps the default instructions. Old JSON maps still build.
 
 The Orbit theme uses the second sprite bank for the capsule and pulse. Every ROM plays a looping score from the title through gameplay. Pulse 1 handles action cues. Pulse 2 plays the island or Orbit melody and occasional chimes. The wave channel plays triangle bass and the noise channel adds percussion. The sequencer advances every 12 VBlanks, including during camera moves. The browser shows a simulation. Use the ROM to hear the music and see the final camera movement.
 

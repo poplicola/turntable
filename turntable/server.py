@@ -9,7 +9,7 @@ from PIL import Image as Picture
 from . import __version__, toolchain
 from .build import analyze, build
 from .compare import compare
-from .create import EXAMPLES, example, generate
+from .create import EXAMPLES, LAYOUTS, example, generate
 from .pack import pack_view
 from .world import WorldError, validate
 
@@ -43,6 +43,10 @@ def edit(world, edits, settings):
     result = {**scene, **settings}
     if settings.get("cinema", False) is None:
         result.pop("cinema", None)
+    if settings.get("patrol", False) is None:
+        result.pop("patrol", None)
+    if settings.get("music", False) is None:
+        result.pop("music", None)
     if settings.get("seconds", False) is None:
         result.pop("seconds", None)
     return validate(result)
@@ -69,6 +73,7 @@ def make_server(workspace, gbdk=None):
     records = {}
     branches = {}
     recordings = {}
+    rounds = {}
 
     def fresh(label):
         return root / (label + "-" + secrets.token_hex(6))
@@ -91,9 +96,14 @@ def make_server(workspace, gbdk=None):
         return {
             "version": __version__,
             "workspace": str(root),
+            "playtest": "Call playtest_world for a verified build, visible guide check and GIF. export_clips takes its id or a verified build or journey id. deploy_check performs a local preflight only.",
+            "blind": "Call blind_round with two world objects. Give a fresh judge only the judge packet. Use vote_round to record both scores and reveal the order.",
             **toolchain.status(gbdk),
             "examples": list(EXAMPLES),
-            "adventure": "Use heights for visible relief, a custom story with ending for the ROM, and frequency for a final puzzle. The orbit theme replaces water, towers, pines and cottages with space, dishes, crystals and habitats. Use colors={} to start.",
+            "layouts": list(LAYOUTS),
+            "adventure": "Use build_adventure for 2 to 5 areas with keepers, pressure plates, patrol combat, weather and battery-backed chapter saves.",
+            "journey": "Pass 2–4 world objects to build_journey in order. The 4 MiB ROM uses perspective with 64 views per island for two islands, 32 for three or four. START advances after winning. Left and Right select a chapter on the title. Optional race adds a Select toggle on the title. Supply one time in seconds per untimed island.",
+            "scenery": "Use heights for visible relief, a custom story with ending for the ROM, and frequency for a final puzzle. The orbit theme replaces water, towers, pines and cottages with space, dishes, crystals and habitats. Use colors={} to start.",
             "map": "15 rows of 15 chars, x east, z south, zero based. Border water. Heights 0–3, water and bridges 0. Walk changes at most one level.",
             "legend": "~ water, . ground, = trail, + bridge, ^ tree, # rock, T tower, H cottage, @ start, * pickup (1–5), > exit",
             "settings": {
@@ -103,6 +113,7 @@ def make_server(workspace, gbdk=None):
                 "item": ["gem", "star", "key"],
                 "rule": ["gather", "sequence", "ferry"],
                 "camera": ["perspective", "orthographic"],
+                "terrain": "terraced (default) or rolling (perspective with meadow, frost or ember)",
                 "cinema": {
                     "example": {
                         "zoom": True,
@@ -113,12 +124,17 @@ def make_server(workspace, gbdk=None):
                             {"x": 4, "z": 3, "lens": 1, "frames": 68},
                         ],
                     },
-                    "rules": "Optional. Requires perspective. zoom enables B+Up/Down, flight is pickups to unlock B+A (0 immediate, null off). Use up to 8 shots. x,z 0–14. lens 0 near, 1 middle, 2 whole island. frames 12–240 per shot. For a full opening spin set orbit=true, start with lens 2 and allow at least 2*views+1 ticks for the first shot. Returns to spawn automatically. In edit_world pass cinema=null to remove.",
+                    "rules": "Optional. Requires perspective. zoom enables B+Up/Down, flight is pickups to unlock B+A (0 immediate, null off). Use up to 8 shots. x,z 0–14. lens 0 near, 1 middle, 2 whole island. frames 12–240 per shot. For a full opening spin set orbit=true, start with lens 2 and allow at least 2*views+1 ticks for the first shot. With shots, optional light=dawn or mist reveals daylight over 64 frames. For a circle around a landmark add circle=left or right to a shot. Omit orbit. Allow 2*views+1 frames, plus 48 on later shots. Returns to spawn automatically. In edit_world pass cinema=null to remove.",
                 },
+                "postcards": "One 160 x 112 illustration per story ending page. Use turntable postcards on PNGs to prepare the data. Requires cinema and a non-orbit theme.",
+                "crossings": 'Optional [{"x":7,"z":7,"axis":"x"}] for up to three overpasses on terraced perspective maps. Put = at height 0, x and z 2–12. The deck runs east–west on x or north–south on z. Set both approaches along that axis to walkable tiles at height 2 or 3 and both underpass approaches to 0 or 1. Leave a tile between crossings. Keep patrols off them. You can’t change levels, launch or land there. In edit_world, send tile and height edits together with settings.crossings. Use [] to clear all decks.',
+                "tides": 'Optional [{"x":5,"z":7,"bearing":1},{"x":6,"z":7,"bearing":1}] for up to 16 tidal tiles. Use = at height 0. All sandbars emerge together at one bearing (0–3 right quarter turns from start). Adjacent tide tiles are allowed. Leave one landing before a rotating bridge or crossing. Keep patrols off tides. Turn, launch and land on shore. In edit_world use settings.tides=[] to clear.',
                 "bridges": "Optional list of {x,z,bearing} on separated + cells. Bearing 0..3 counts right quarter turns from start.",
                 "views": [16, 32, 64],
-                "frequency": "Optional final radio puzzle. 1 to 5 NESW letters, e.g. WEN. Turn to a heading with B and press A for each letter at the exit.",
+                "music": 'Optional soundtrack. coast, orbit, chase, dusk, lighthouse, off (effects only), or {"backing":"coast","notes":["E4","G4","B4","-","D5","B4","G4","-"]}. Use 8, 16, 32 or 64 notes, C4 to B5 plus E3 B3 F#4 F#5 and - for a rest. Pass music=null in edit_world to follow the theme.',
+                "frequency": "Optional final radio puzzle. Use 1 to 5 A/B buttons (A short, B long), or 1 to 5 NESW letters, e.g. WEN. Turn to a heading with B and press A for each letter at the exit.",
                 "story": 'Optional in-ROM story object. intro is one page, signals is an array of pages in pickup order (up to item count), ending is an array of up to three pages. A page is an array of exactly two lines, each 1-20 uppercase A-Z, spaces or digits 1-5. For adventures put the ending here. Example: {"intro":["THE MILL IS STILL","FIND THE WIND"],"ending":[["THE SAILS TURN","BREAD FOR EVERYONE"]]}',
+                "patrol": "Optional [[x,z],[x,z]] on one level row or column of reachable grass/path. Requires cinema and a safe route around it. Pass patrol=null to remove.",
                 "seconds": "Optional time limit from 1 to 255 seconds to reach the exit. Pauses for dialogue, help and radio. In edit_world pass seconds=null to remove.",
                 "auto_walk": "boolean",
                 "colors": "#RRGGBB overrides for grass, water, path, roof, tree, rock",
@@ -127,10 +143,20 @@ def make_server(workspace, gbdk=None):
 
     @server.tool()
     def create_world(
-        template: str = "moonfall", seed: int | None = None, title: str | None = None, count: int = 3
+        template: str = "moonfall",
+        seed: int | None = None,
+        title: str | None = None,
+        count: int = 3,
+        layout: str | None = None,
     ) -> dict:
-        """Return a complete editable world. Choose lighthouse for scripted zoom, orbiting at three heights and unlockable flight, last-orbit for a space story, moonfall for a raised perspective island, willow, north, cinder or pass a numeric seed for a new layout with count items."""
-        w = example(template) if seed is None else generate(seed, count=count)
+        """Return a complete editable world. Choose overpass to walk over and under the same spot or lighthouse for scripted zoom, orbiting at three heights and unlockable flight, watch for a patrolling ghost, last-orbit for a space story, moonfall for a raised perspective island, willow, north, cinder or pass a numeric seed for a new layout with count items. With seed, choose layout river (default), crater or causeways. The latter two unlock flight after one pickup."""
+        if layout is not None and seed is None:
+            raise WorldError("layout requires seed")
+        w = (
+            example(template)
+            if seed is None
+            else generate(seed, count=count, layout="river" if layout is None else layout)
+        )
         if title is not None:
             w["title"] = title
         return validate(w)
@@ -202,6 +228,43 @@ def make_server(workspace, gbdk=None):
         return [json.dumps(result), *images]
 
     @server.tool(structured_output=False)
+    def build_adventure(worlds: list[dict], quests: list[dict], gift: str = "reach"):
+        """Link and play 2 to 5 sequential perspective areas. Use gift heart or reach for the keeper test. Use press_buttons with checkpoint choice to try the other outcome. Use gather, key and no timer or radio code. Each quest can have keeper [x,z], crate and plate [x,z], lift [x,z], guard strength 1 to 5 if a patrol exists, and rain boolean. Use an empty object for a quiet area. MBC5 battery RAM, 8 KiB. Returns a proof from the actual game."""
+        from .adventure import build as assemble
+
+        path = fresh("adventure")
+        report = assemble({"worlds": worlds, "quests": quests}, path, verify=True, gift=gift)
+        recordings[path.name] = path / "test"
+        return [
+            json.dumps({"id": remember(path), "rom": str(path / "game.gbc"), **report}),
+            Image(path=path / "test/proof.png"),
+        ]
+
+    @server.tool(structured_output=False)
+    def build_journey(worlds: list[dict], race: list[int] | None = None, prize: dict | None = None):
+        """Link two to four ordered worlds into a single GBC game. Play every chapter, verify the wrap to chapter one and return the ROM, GIF, report and arrival pictures. Optionally supply race with one time limit in seconds per untimed island. Select on a title toggles race mode. The prize can be a postcard object replacing the last illustration after a complete race. The automatic playthrough checks the story. Use build_rom for interactive tests of an individual chapter."""
+        from .journey import journey
+
+        path = fresh("journey")
+        report = journey(worlds, path, record=True, race=race, prize=prize)
+        result = {
+            "id": remember(path),
+            "rom": str(path / "game.gbc"),
+            "replay": str(path / "playthrough.gif"),
+            "report": str(path / "report.json"),
+            "worlds": [str(path / f"island-{i + 1}" / "world.json") for i in range(len(worlds))],
+            "cartridge": report["rom"],
+            "chapters": report["chapters"],
+            "guide": report["guide"],
+            "views": report["views"],
+            "race": report.get("race"),
+        }
+        return [
+            json.dumps(result),
+            *[Image(path=path / "test" / f"spawn-{i + 1}.png") for i in range(len(worlds))],
+        ]
+
+    @server.tool(structured_output=False)
     def test_rom(build_id: str, guide_turns: int | None = None):
         """Replay a built ROM with screenshots and timing. Set guide_turns to 0–3 for a second run using only the visible directions after that many right turns."""
         if guide_turns is not None and guide_turns not in range(4):
@@ -244,7 +307,7 @@ def make_server(workspace, gbdk=None):
         from .pad import normalize, play_inputs
 
         path = existing(build_id)
-        if not build_id.startswith("build-"):
+        if not build_id.startswith(("build-", "adventure-")):
             raise ValueError("A build id is required")
         prior = []
         if checkpoint is not None and build_id not in recordings:
@@ -272,6 +335,71 @@ def make_server(workspace, gbdk=None):
         folder = fresh("compare")
         info = compare(existing(before_id), existing(after_id), folder)
         return [json.dumps({"folder": str(folder), **info}), Image(path=folder / "comparison.png")]
+
+    @server.tool(structured_output=False)
+    def blind_round(first: dict, second: dict, focus: str, seconds: int = 300, frames: int = 36000):
+        """Build and replay two worlds. Give only the packet to a fresh judge. Budget seconds per pair, frames per tape. No model calls."""
+        import tempfile
+
+        from .blind import blind
+        from .build import dump
+
+        folder = fresh("round")
+        with tempfile.TemporaryDirectory(dir=root) as temp:
+            files = [Path(temp) / f"{n}.json" for n in (1, 2)]
+            for file, world in zip(files, (first, second)):
+                dump(file, validate(world))
+            result = blind(*files, folder, focus, seconds, frames, inline=True)
+        rounds[folder.name] = folder
+        return [json.dumps({"id": folder.name, **result}), Image(path=folder / "judge/pair.png")]
+
+    @server.tool()
+    def vote_round(round_id: str, a: int, b: int, reason: str, judge: str) -> dict:
+        """Record a single human or ai judge's scores (1 to 5), reveal inputs and report a tie or winner."""
+        from .blind import vote
+
+        if round_id not in rounds:
+            raise ValueError("Use a blind_round id from this session")
+        folder = rounds[round_id]
+        if folder.resolve() != folder or any(p.is_symlink() for p in folder.rglob("*")):
+            raise ValueError("Round paths changed")
+        return vote(folder, a, b, reason, judge)
+
+    @server.tool(structured_output=False)
+    def playtest_world(world: dict):
+        """Build a fresh ROM, test victory and restart, follow the on-screen guide and save a replay."""
+        from .handoff import playtest
+
+        path = fresh("build")
+        info = playtest(validate(world), path)
+        recordings[path.name] = path / "test"
+        return [json.dumps({"id": remember(path), **info}), Image(path=path / "test/proof.png")]
+
+    def cartridge_path(build_id):
+        path = existing(build_id)
+        if not build_id.startswith(("build-", "journey-", "adventure-")) or any(
+            p.is_symlink() for p in path.rglob("*")
+        ):
+            raise ValueError("Choose a verified build or journey id with unchanged files")
+        return path
+
+    @server.tool(structured_output=False)
+    def export_clips(build_id: str, layout: str = "all"):
+        """Export 15-second gameplay MP4s via FFmpeg. Choose horizontal, square, portrait or all."""
+        from .clips import clips
+
+        path = fresh("clips")
+        source = cartridge_path(build_id)
+        tape = source / "test/buttons.json" if build_id.startswith("adventure-") else None
+        result = clips(source, path, layout, buttons=tape)
+        return [json.dumps(result), *[Image(path=path / item["still"]) for item in result["movies"]]]
+
+    @server.tool()
+    def deploy_check(build_id: str) -> dict:
+        """Check ROM integrity and replay the guide or Adventure with temporary checkpoint tests. No hardware or user save access."""
+        from .handoff import deploy_check as preflight
+
+        return preflight(cartridge_path(build_id))
 
     return server
 

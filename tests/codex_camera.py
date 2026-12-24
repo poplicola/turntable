@@ -119,8 +119,8 @@ def play(codex, env, project, workspace, profile, out, plugin):
             name = "turntable:turntable" if plugin else "turntable"
             assert any(s["name"] == name and s["enabled"] for s in skills["data"][0]["skills"])
             status = call("mcpServerStatus/list", limit=100, detail="toolsAndAuthOnly")
-            assert any(s["name"] == "turntable" and len(s["tools"]) == 9 for s in status["data"])
-            print("Skill and nine tools available in fresh session", flush=True)
+            assert any(s["name"] == "turntable" and len(s["tools"]) == 16 for s in status["data"])
+            print("Skill and 16 tools available in fresh session", flush=True)
             assert "lighthouse" in tool("describe_kit")["examples"]
             game = tool("create_world", template="lighthouse")
             check = tool("check_world", world=game)
@@ -141,6 +141,14 @@ def play(codex, env, project, workspace, profile, out, plugin):
             down = tool("press_buttons", build_id=result["id"], from_id=demo["id"], actions=["a"])
             assert not down["flying"] and down["lens"] == 0
             (out / "codex-result.json").write_text(json.dumps(result, indent=2))
+            campaign = json.loads(
+                (Path(__file__).resolve().parents[1] / "turntable/castle.json").read_text()
+            )
+            castle = tool("build_adventure", **campaign)
+            assert Path(castle["rom"]).resolve().is_relative_to(workspace)
+            assert castle["gameplay"]["won"] and len(castle["gameplay"]["chapters"]) == 5
+            assert hashlib.sha256(Path(castle["rom"]).read_bytes()).hexdigest() == castle["sha256"]
+            tool("deploy_check", build_id=castle["id"])
             print("PASS", rom, result["test"]["sha256"])
         finally:
             signal.alarm(0)

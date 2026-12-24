@@ -102,6 +102,32 @@ async function run(file,dest){
    await click('full')
    console.log('PASS',example,width)
   }
+  // A blank map has no flight or mission yet. Keep the reusable sprites,
+  // and ensure Undo can still restore the whole custom island.
+  await click('editor')
+  const fileWithWings=path.resolve(__dirname,'../examples/duck-1.json')
+  const {title,art}=JSON.parse(fs.readFileSync(fileWithWings))
+  await page.setInputFiles('#import',fileWithWings)
+  await page.waitForFunction(t=>document.querySelector('#name').value===t,title)
+  await click('blank')
+  assert.match(await page.textContent('#valid'),/start/)
+  await click('undo')
+  assert.deepEqual(await page.evaluate(()=>draft.art),art)
+  await click('blank')
+  for(const name of ['Start','Pickup','Exit']){
+    await page.locator('#brushes').getByRole('button',{name,exact:true}).click()
+    await page.locator('#grid').press('Space')
+    await page.locator('#grid').press('ArrowRight')
+  }
+  assert(await page.isEnabled('#bake'))
+  await save('export','new-island.json')
+  const fresh=JSON.parse(fs.readFileSync(path.join(dest,'new-island.json')))
+  assert.deepEqual(fresh.art,{hero:art.hero,item:art.item})
+  assert.equal(fresh.cinema,undefined)
+  await click('bake')
+  await page.waitForSelector('#rom')
+  await save('rom','new-island.gbc')
+  console.log('PASS blank map after custom wings')
   assert.deepEqual(errors,[])
  }finally{await browser.close()}
 }

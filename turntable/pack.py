@@ -1,32 +1,40 @@
 """Palette fit, pattern reuse and reconstruction for CGB backgrounds."""
 
+from functools import lru_cache
+
 import numpy as np
-from PIL import Image
+from PIL import ImageChops
 
 from .cartridge import bank_data
-from .render import palettes, render
+from .render import _colors, colorize, indexed_render, palettes
 
 
 def _flip(tiles, mode):
     return tiles[:, :: -1 if mode & 2 else 1, :: -1 if mode & 1 else 1]
 
 
-def _fit(rgb, pal):
-    # Rendering uses a compact set of colors. Price each swatch once and
-    # aggregate error for an entire cell before picking its single palette.
-    flat = rgb.astype(np.uint32)
-    codes = (flat[:, :, 0] << 16) | (flat[:, :, 1] << 8) | flat[:, :, 2]
-    keys, idx = np.unique(codes, return_inverse=True)
-    colors = ((keys[:, None] >> [16, 8, 0]) & 255).astype(np.int32)
-    tiles = idx.reshape(28, 8, 32, 8).transpose(0, 2, 1, 3).reshape(-1, 64)
-    diff = colors[:, None, None, :] - pal.astype(np.int32)
-    errors = ((diff**2) * [3, 4, 2]).sum(axis=-1)
-    closest = errors.argmin(axis=-1)
-    # A small area of a high-contrast accent carries more information than
-    # another patch of midtone. Squared error protects those accents.
-    costs = errors.min(axis=2)[tiles].sum(axis=1)
+@lru_cache(maxsize=32)
+def _swatches(source, target):
+    """Price the fixed source colors once per palette, across all bearings."""
+    colors = np.frombuffer(source, np.uint8).reshape(-1, 1, 1, 3).astype(np.int32)
+    pal = np.frombuffer(target, np.uint8).reshape(-1, 4, 3)
+    errors = (((colors - pal) ** 2) * [3, 4, 2]).sum(axis=-1)
+    return errors.argmin(axis=-1).astype(np.uint8), errors.min(axis=2).astype(np.int32)
+
+
+def _fit(pixels, colors, pal):
+    closest, losses = _swatches(colors.tobytes(), pal.tobytes())
+    tiles = pixels.reshape(28, 8, 32, 8).transpose(0, 2, 1, 3).reshape(-1, 64)
+    # Count each ink per cell, then price all seven palettes in one pass.
+    # 64 pixels times 9*255**2 comfortably fits in a signed 32-bit sum.
+    key = tiles + len(colors) * np.arange(len(tiles), dtype=np.int32)[:, None]
+    counts = np.bincount(key.ravel(), minlength=len(tiles) * len(colors))
+    costs = counts.reshape(len(tiles), -1).astype(np.int32) @ losses
     choices = costs.argmin(axis=1)
-    return closest[tiles, choices[:, None]].astype(np.uint8).reshape(-1, 8, 8), choices
+    # Flatten the (palette, ink) lookup to a single byte per pixel.
+    offsets = (choices * len(colors)).astype(np.uint8)
+    indices = tiles + offsets[:, None]
+    return np.take(closest.T.ravel(), indices, mode="clip").reshape(-1, 8, 8), choices
 
 
 def _reuse(tiles):
@@ -47,9 +55,12 @@ def _reuse(tiles):
 
 
 def project(world, index, actors=None, lens=0):
-    raw, xy = render(world, index, actors, lens) if lens else render(world, index, actors)
-    pal = np.asarray(palettes(world), dtype=np.uint8) & 248
-    tiles, choices = _fit(np.asarray(raw), pal)
+    pixels, xy = indexed_render(world, index, actors, lens)
+    colors = _colors(world)
+    raw = colorize(pixels, colors)
+    # Nearest RGB555 value, saturating at 31 instead of wrapping white.
+    pal = (np.minimum(palettes(world), 248) + 4) & 248
+    tiles, choices = _fit(pixels, colors, pal)
     patterns, ids, modes, counts = _reuse(tiles)
     return raw, xy, pal, patterns, ids, modes, counts, choices
 
@@ -64,28 +75,31 @@ def _reduce(patterns, ids, modes, counts, choices, pal, limit=240):
     deltas = pal[:, :, None, :].astype(np.int32) - pal[:, None, :, :]
     costs = ((deltas**2) * [3, 4, 2]).sum(axis=3).astype(np.int32)
     # Reduce matrix cost by finding the nearest candidates in Hamming space.
-    # Four uint64 masks encode the 64 positions of each color in a pattern.
-    masks = np.packbits(patterns.reshape(n, 1, 64) == np.arange(4)[None, :, None], axis=2)
-    masks = masks.view(np.uint64).reshape(n, 4)
-    equal = np.zeros((n, n), dtype=np.uint8)
+    # XOR both bit planes. A mismatch on either plane costs one pixel.
     if hasattr(np, "bitwise_count"):
-        for k in range(4):
-            equal += np.bitwise_count(masks[:, None, k] & masks[None, :, k])
+
+        def plane(bit):
+            packed = np.packbits(patterns.reshape(n, 64) & bit, axis=1)
+            return packed.view(np.uint64).reshape(n)
+
+        low, high = plane(1), plane(2)
+        mismatches = (low[:, None] ^ low) | (high[:, None] ^ high)
+        distance = np.bitwise_count(mismatches)
     else:
+        distance = np.zeros((n, n), dtype=np.uint8)
         for k in range(64):
             col = patterns.reshape(n, -1)[:, k]
-            equal += col[:, None] == col[None, :]
-    np.fill_diagonal(equal, 0)
+            distance += col[:, None] != col[None, :]
+    np.fill_diagonal(distance, 64)
     rows = np.arange(n)
-    shortlist = np.argsort(-equal.astype(np.int16), axis=1, kind="stable")[:, :8]
+    shortlist = np.argsort(distance, axis=1, kind="stable")[:, :8]
     # A shared tile can appear under more than one palette.
-    weight = np.zeros((n, 4, 4), dtype=np.int64)
-    np.add.at(weight, ids, costs[choices])
-    losses = weight[
-        rows[:, None, None],
-        patterns.reshape(n, 1, 64),
-        patterns[shortlist].reshape(n, 8, 64),
-    ].sum(axis=2)
+    usage = np.bincount(ids * len(pal) + choices, minlength=n * len(pal))
+    weight = usage.reshape(n, -1).astype(np.int64) @ costs.reshape(len(pal), 16)
+    # Address each pair of colors in the 4 x 4 error table for its pattern.
+    source = rows[:, None] * 16 + patterns.reshape(n, 64) * 4
+    pairs = source[:, None, :] + patterns.reshape(n, 64)[shortlist]
+    losses = np.take(weight, pairs, mode="clip").sum(axis=2)
     best = np.lexsort((shortlist, losses), axis=1)
     keep = np.ones(n, dtype=bool)
     lock = np.zeros(n, dtype=bool)
@@ -141,7 +155,7 @@ def pack_view(world, index, lens=0):
     # Decode from the binary payload, including CGB flip flags, before
     # computing metrics. The inspector sees the same tiles as the handheld.
     image = decode(data)
-    error = np.abs(np.asarray(raw).astype(np.int16) - np.asarray(image)).mean()
+    error = np.asarray(ImageChops.difference(raw, image)).mean()
     stats = {"tiles": len(patterns), "unique": before, "error": round(float(error), 3)}
     return data, (image, xy), stats
 
@@ -159,5 +173,5 @@ def decode(data):
     indices = pixels + 4 * (attrs[:, None, None] & 7)
     palette = np.frombuffer(data[6082:6146], dtype="<u2")
     rgb = (((palette[:, None] >> [0, 5, 10]) & 31) * 8).astype("uint8")
-    canvas = rgb[indices.reshape(28, 32, 8, 8).transpose(0, 2, 1, 3).reshape(224, 256)]
-    return Image.fromarray(canvas)
+    canvas = indices.reshape(28, 32, 8, 8).transpose(0, 2, 1, 3).reshape(224, 256)
+    return colorize(canvas, rgb)

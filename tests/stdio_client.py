@@ -3,11 +3,14 @@
 import asyncio
 import base64
 import json
+import shutil
 import sys
 from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
 async def main(root):
@@ -29,7 +32,18 @@ async def main(root):
                 return
             tested.add(name)
             data = result.structuredContent or json.loads(result.content[0].text)
-            if name in ("preview_world", "build_rom", "test_rom", "compare_builds", "press_buttons"):
+            if name in (
+                "preview_world",
+                "build_rom",
+                "build_adventure",
+                "build_journey",
+                "test_rom",
+                "compare_builds",
+                "blind_round",
+                "playtest_world",
+                "export_clips",
+                "press_buttons",
+            ):
                 image = base64.b64decode(result.content[1].data)
                 assert image.startswith(b"\x89PNG")
                 if "folder" in data:
@@ -39,6 +53,24 @@ async def main(root):
 
         info = await call("describe_kit")
         assert info["ready"] and info["build_method"] == "bundled"
+        assert "crossings" in info["settings"]
+        overpass = {
+            "title": "TWICE",
+            "camera": "perspective",
+            "map": ["~" * 15] * 6
+            + ["~~~~~~~=~~~~~~~", "~~~~~~@=*=~~~~~", "~~~~~~~>==~~~~~"]
+            + ["~" * 15] * 6,
+        }
+        # The exit below the deck must be reached via the ramp to its east.
+        span = await call(
+            "edit_world",
+            world=overpass,
+            edits=[{"x": x, "z": 7, "height": h} for x, h in [(6, 2), (8, 2), (9, 1)]],
+            settings={"crossings": [{"x": 7, "z": 7, "axis": "x"}]},
+        )
+        stats = await call("check_world", world=span)
+        assert stats["crossings"] == 1 and stats["shortest_steps"] == 6
+        await call("check_world", world={**span, "terrain": "rolling"}, negative=True)
         w = await call("create_world", seed=50, title="WISP WOODS")
         await call("edit_world", world=w, edits=[{"x": 0, "z": 0, "tile": "H"}], negative=True)
         await call("check_world", world={**w, "views": 17}, negative=True)
@@ -98,6 +130,37 @@ async def main(root):
         assert flight["flying"] and flight["angle"] == 90 and flight["lens"] == 2
         landed = await call("press_buttons", build_id=film["id"], from_id=flight["id"], actions=["a"])
         assert not landed["flying"] and landed["lens"] == 0
+        await call("build_journey", worlds=[isle], negative=True)
+        from turntable.create import example
+
+        simple = {**example("willow"), "item": "key", "rule": "gather", "auto_walk": False}
+        adv = await call("build_adventure", worlds=[simple, simple], quests=[{}, {}])
+        await call("deploy_check", build_id=adv["id"])
+        trip = await call("build_journey", worlds=[w, isle])
+        assert trip["guide"]["won"] and trip["guide"]["chapters"] == 2
+        assert trip["views"] == 64 and len(trip["chapters"]) == 2
+        assert all(x["won"] and x["lcd_checked"] for x in trip["chapters"])
+        assert Path(trip["rom"]).stat().st_size == 4 * 1024 * 1024
+        assert Path(trip["replay"]).read_bytes()[:3] == b"GIF"
+        pair = await call("blind_round", first=w, second=isle, focus="Which path reads better?")
+        assert Path(pair["packet"], "B.gif").is_file() and "candidates" not in pair
+        ballot = {"round_id": pair["id"], "a": 3, "b": 3, "judge": "ai", "reason": "Test tie"}
+        await call("vote_round", **{**ballot, "round_id": "../other"}, negative=True)
+        choice = await call("vote_round", **ballot)
+        assert choice["winner"] == "tie"
+        assert {c["title"] for c in choice["candidates"].values()} == {w["title"], isle["title"]}
+        await call("vote_round", **ballot, negative=True)
+        trial = await call("playtest_world", world=w)
+        assert trial["guide_won"] and trial["restarted"]
+        ready = await call("deploy_check", build_id=trial["id"])
+        assert ready["expectedSha256"] == trial["sha256"] and not ready["written"]
+        await call("deploy_check", build_id=pre["id"], negative=True)
+        if shutil.which("ffmpeg"):
+            films = await call("export_clips", build_id=trip["id"], layout="square")
+            assert films["seconds"] == 15 and films["movies"][0]["width"] == 1080
+        else:
+            await call("export_clips", build_id=trip["id"], negative=True)
+            tested.add("export_clips")
         assert tested == tools, tools - tested
         print("PASS", len(tested), "tools")
 

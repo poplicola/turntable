@@ -1,30 +1,55 @@
 TURNTABLE
 Make a Game Boy Color game with AI
 
-Open this folder in Codex or Claude Code. Paste this into a new chat and
-change the last sentence to describe your game.
+Unzip the whole folder. Open the folder containing make.py in Codex or
+Claude Code. Give it file and terminal access and paste this into chat.
 
-    Read SKILL.md and use Turntable to make my game. Build it, play it,
-    fix anything confusing and show me the gameplay and ROM.
-    Make a lighthouse keeper who earns a glider and flies across a
-    flooded island to bring the last fishing boat home.
+    Read SKILL.md and run python3 make.py demo castle. Make a copy of
+    adventure.json and turn the Brass Foundry into an icehouse. Move the
+    pressure plate one square left. Give me a clue about where to push
+    the crate. Play through the new game, fix anything that gets in the
+    way and show me the puzzle before and after. Give me the game and
+    the file I can edit.
 
-For a timed challenge, try this last sentence instead.
+To start from your own idea, try this instead. Change the last sentence.
 
-    Give me 45 seconds to collect three signal flags and reach the
-    rescue boat. Make me steer. Show me what happens if I run out of time.
+    Read SKILL.md and make my game with Turntable. Play it through,
+    fix any problems and show me the replay. Give me the game and the
+    file I can edit. Make a lighthouse keeper who earns a glider and
+    flies across a flooded island to bring the last fishing boat home.
 
-Your game goes in Games. Open inspector.html to explore the island.
-Keep world.json to make changes. Play game.gbc in a Game Boy Color
-emulator or on compatible hardware. Watch playthrough.gif for a replay.
+To look around, open Turntable.html. Choose Adventure, import your
+adventure.json and click Preview. Drag to rotate. Choose Edit map to
+change the puzzle. Save the JSON before closing.
 
-The AI needs file and terminal access. First use can download a few
-Python packages. Use uv or Python 3.12 with pip. On Windows choose x64
-Python. No separate Turntable app, plugin or account is required.
+How to play
 
-If your AI can't download packages, open a terminal in this folder and
-run python3 make.py prepare once while online. Then retry your prompt.
+Open Games and look for your new numbered folder. Ask your AI to open
+game.gbc with the included player, or load it in a Game Boy Color emulator.
+In the included player, press Enter to start. Move with the arrows.
+A and S are the handheld's A and B buttons. Backspace is Select.
 
-The ROM plays a looping tune automatically. Orbit games get a different
-melody. Open game.gbc in an emulator with sound on to hear it. The GIF
-and map preview are silent.
+For Clockwork Castle, walk right to the clocksmith and press A. Choose
+a tool with A or S. Press Enter after each ending. To keep your area
+and gift between games, ask your AI to add --resume to the Adventure
+play command each time. Leave it off to practice from the beginning.
+
+How to make another version
+
+Ask your AI to change one thing in a copy and play it again. Each run of
+make.py with a JSON file creates a new folder. Keep the earlier one.
+
+  Adventure       Edit adventure.json. See test/proof.png for screenshots.
+  Single island   Edit world.json. Open playthrough.gif to watch the run
+                  or inspector.html to explore the island.
+
+For a flight battle, ask for python3 make.py demo salvage. To try three
+islands in a row, ask for python3 make.py journey. In a journey, keep
+each island's world.json. Play the game.gbc in the main folder.
+
+If setup stalls
+
+Use Python 3.12 with pip or uv. The first build may download packages.
+If your AI can't download them, open a terminal in this folder while
+online and run python3 make.py prepare once. On Windows with x64 Python
+3.12, use py -3.12 make.py prepare. Then retry the prompt in this folder.

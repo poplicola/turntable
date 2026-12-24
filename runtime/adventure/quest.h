@@ -1,0 +1,15 @@
+extern uint8_t airbattle,direct,night,bolt,aim,shot,attacker,origin,miss,impact;
+extern char lines[4][21];
+extern uint8_t panel, props[4], hp, flash, lift, weather, unready;
+void quest_text(uint8_t ch,uint8_t count,uint8_t guide,uint8_t blocked,uint8_t bridge,uint8_t flying,int8_t turn) BANKED;
+void quest_init(uint8_t ch) BANKED;
+uint8_t load_game(void) BANKED;
+void clear_game(void) BANKED;
+void save_game(uint8_t ch) BANKED;
+uint8_t obstruct(uint8_t target,uint8_t face) BANKED;
+uint8_t answer(uint8_t key) BANKED;
+uint8_t interact(uint8_t foe) BANKED;
+uint8_t advance(void) BANKED;
+void launch(void) BANKED;
+void hurt(void) BANKED;
+extern uint8_t spans[4], nspan, pushed, oldpos;

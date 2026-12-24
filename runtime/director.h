@@ -7,8 +7,14 @@ volatile uint8_t __at(0xc511) target_grade;
 volatile uint16_t __at(0xc512) reel;
 static uint8_t display_page;
 volatile uint8_t __at(0xc514) film_angle;
-static uint8_t flight_hint, beat;
-extern uint8_t can_zoom, launch_at, shot_x, shot_y, shot_lens, repeat_view;
+static uint8_t flight_hint, departure;
+/* Read-only QA probes. The ghost occupies the nearest point on its lane. */
+volatile uint8_t __at(0xc516) ghost;
+volatile uint8_t __at(0xc517) caught;
+volatile uint8_t __at(0xc518) refuge;
+extern uint8_t source_cell, target_cell, phase;
+uint8_t haunt(uint8_t at) BANKED;
+extern uint8_t danger, can_zoom, tunnels, postcard, launch_at, shot_x, shot_y, shot_lens, repeat_view;
 extern uint16_t film_length;
 extern uint8_t landing[225];
 void prepare_film(uint8_t who,uint8_t token,uint8_t space) BANKED;

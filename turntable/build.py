@@ -61,17 +61,22 @@ def pickup_plan(w, plan):
 def analyze(w):
     grid = cells(w)
     plan = route(w)
+    # Count both levels as separate walkable positions.
+    decks = len(w.get("crossings", []))
     reachable = 1 + sum(d != 255 for d in directions(w, grid.index("@")))
     return {
         "title": w["title"],
         "rule": w["rule"],
         "camera": w["camera"],
+        "terrain": w.get("terrain", "terraced"),
         "relief": max(int(h) for row in w["heights"] for h in row),
         "rotating_bridges": len(w.get("bridges", [])),
         "ending_pages": len(w.get("story", {}).get("ending", [])),
         "radio_steps": len(w.get("frequency", "")),
         "views": w["views"],
-        "walkable": sum(c in WALK for c in grid),
+        **({"crossings": decks} if decks else {}),
+        **({"tidal_tiles": len(w["tides"])} if w.get("tides") else {}),
+        "walkable": sum(c in WALK for c in grid) + decks,
         "reachable": reachable,
         "items": grid.count("*"),
         "shortest_steps": len(plan),

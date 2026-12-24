@@ -1,0 +1,40 @@
+// node tests/studio-race.cjs JOURNEY OUTPUT_DIR
+// Uses the JSON inputs saved alongside a Python journey built with --race.
+const fs=require('node:fs'),path=require('node:path'),{pathToFileURL}=require('node:url')
+const {chromium,webkit}=require('playwright')
+const assert=require('node:assert/strict')
+const [source,out]=process.argv.slice(2).map(p=>path.resolve(p))
+const {race}=JSON.parse(fs.readFileSync(path.join(source,'report.json')))
+const islands=race.map((_,j)=>path.join(source,'island-'+(j+1),'world.json'))
+async function run(engine,label,width){
+  const browser=await engine.launch()
+  try{
+    const p=await browser.newPage({offline:true,viewport:{width,height:900}})
+    const errors=[]
+    p.on('pageerror',e=>errors.push(e.message))
+    await p.goto(pathToFileURL(path.join(source,'island-1','inspector.html')).href)
+    await p.waitForSelector('#loading',{state:'hidden'})
+    await p.click('#editor')
+    await p.click('#journey summary')
+    await p.setInputFiles('#journeyFiles',islands)
+    await p.fill('#raceTimes','1')
+    await p.click('#buildJourney')
+    await p.waitForFunction(()=>document.querySelector('#journeyError').textContent.includes('255'))
+    await p.fill('#raceTimes',race.join(', '))
+    if(process.argv[4])await p.setInputFiles('#prize',path.resolve(process.argv[4]))
+    await p.click('#buildJourney')
+    await p.waitForSelector('#saveJourney',{timeout:60000})
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    await p.locator('#journey').screenshot({path:path.join(out,label+'.png')})
+    const [download]=await Promise.all([p.waitForEvent('download'),p.click('#saveJourney')])
+    const file=path.join(out,label+'.gbc')
+    await download.saveAs(file)
+    assert(fs.readFileSync(file).equals(fs.readFileSync(path.join(source,'game.gbc'))))
+    await p.fill('#raceTimes','')
+    assert(await p.isHidden('#saveJourney'))
+    assert.deepEqual(errors,[])
+    console.log('PASS',label, 'race input, ROM parity and invalidation')
+  }finally{await browser.close()}
+}
+fs.mkdirSync(out)
+run(chromium,'chrome',1100).then(()=>run(webkit,'mobile',360)).catch(e=>{console.error(e);process.exitCode=1})

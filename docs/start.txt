@@ -1,4 +1,4 @@
-TURNTABLE   /   1.4
+TURNTABLE   /   1.6
 
 Double-click Turntable.html in this folder. You can do the whole thing offline.
 
@@ -8,15 +8,23 @@ In Map editor, open Story & radio and change the first message. Shift-click
 a bridge to change the angle that makes it appear. Save JSON to keep your work.
 Build & preview updates the view. Download ROM gives you a .gbc game.
 
-Using Codex on an Apple silicon Mac? The separate Turntable Setup app
-installs the skill and local tools. See Developer/docs/install-mac.md.
+Choose DOUBLE BACK in Map editor to cross a bridge on two levels.
+Try HARBOR BELL to see the tide, play a signal and draw an ending.
+Press Left or Right on a journey title to choose an island.
+
+Try a longer game under Games / Duck Post. Press Start after each win.
+In Map editor, open Link islands into a journey and choose Try Duck Post.
+Build journey puts all three on one cartridge. Download .gbc to play.
+To change a chapter, save its JSON and import that map in Map editor.
+
+For a coding agent, open Developer and ask it to read SKILL.md.
 
 Working with AI? Click Copy AI prompt in Map editor. Paste that into a chat,
 add your idea, then bring the answer back with Paste JSON. For a remix,
 check Include this map before copying. For coding agents, see
 Developer/docs/connector.md and Developer/skills/turntable.
 
-The Games folder has seven playable examples and their editable maps.
+The Games folder has nine playable examples and their editable maps.
 Open a .gbc file in a Game Boy Color emulator or on compatible hardware.
 The browser view is a simulation. Play the ROM to feel the actual timing.
 

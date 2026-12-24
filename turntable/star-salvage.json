@@ -1,0 +1,344 @@
+{
+  "worlds": [
+    {
+      "title": "STAR SALVAGE",
+      "map": [
+        "~~~~~~~~~~~~~~~",
+        "~~~~~~...~~~~~~",
+        "~~~~.T.>.T.~~~~",
+        "~~~~..===..~~~~",
+        "~~~~~~.=.~~~~~~",
+        "~~~~.H.=.H.~~~~",
+        "~~..*..=..*..~~",
+        "~..=========..~",
+        "~~..^..=..^..~~",
+        "~~.....=.....~~",
+        "~~~~~..=..~~~~~",
+        "~~~~~..@..~~~~~",
+        "~~~~~~...~~~~~~",
+        "~~~~~~~~~~~~~~~",
+        "~~~~~~~~~~~~~~~"
+      ],
+      "theme": "orbit",
+      "hero": "astronaut",
+      "item": "key",
+      "camera": "perspective",
+      "views": 32,
+      "art": {
+        "wing": [
+          "................",
+          ".......oo.......",
+          "......o++o......",
+          "......o++o......",
+          ".....o+xx+o.....",
+          "..o..o+xx+o..o..",
+          "..o.o++xx++o.o..",
+          "..oo+x+xx+x+oo..",
+          ".o++xx+xx+xx++o.",
+          "o++x+x++++x+x++o",
+          "o+x+++xxxx+++x+o",
+          "oxxo+xxxxxx+oxxo",
+          "o+oo+o++++o+oo+o",
+          "oo..oo+oo+oo..oo",
+          "......xoox......",
+          ".......oo......."
+        ],
+        "hero": [
+          ".....oooooo.....",
+          "....o++++++o....",
+          "...o++xxxx++o...",
+          "..o+xxxxxxxx+o..",
+          "..o+xoooooox+o..",
+          "..o+xo++++ox+o..",
+          "..o+xooxxoox+o..",
+          "..o++oooooo++o..",
+          "...o++++++++o...",
+          "..o+oxxxxxxo+o..",
+          "..o+oxoxxoxo+o..",
+          "..o+oxxxxxxo+o..",
+          "..oooxxxxxxooo..",
+          "....o++oo++o....",
+          "...o++oooo++o...",
+          "...oooo..oooo..."
+        ],
+        "item": [
+          "........",
+          ".oooooo.",
+          "o+x++x+o",
+          "oxoxxoxo",
+          "o+xoox+o",
+          "ox+xx+xo",
+          ".oooooo.",
+          "........"
+        ]
+      },
+      "patrol": [
+        [
+          4,
+          7
+        ],
+        [
+          10,
+          7
+        ]
+      ],
+      "cinema": {
+        "flight": 0,
+        "zoom": true,
+        "orbit": true,
+        "shots": [
+          {
+            "x": 7,
+            "z": 7,
+            "lens": 2,
+            "frames": 96
+          },
+          {
+            "x": 7,
+            "z": 11,
+            "lens": 0,
+            "frames": 68
+          }
+        ]
+      },
+      "auto_walk": false,
+      "story": {
+        "intro": [
+          "THE DOCK IS UNDER",
+          "DRONE CONTROL"
+        ],
+        "ending": [
+          [
+            "THE LOCKS RELEASE",
+            "FOLLOW THE DISTRESS"
+          ],
+          [
+            "SIGNAL TO THE RING",
+            "WATCH FOR RED FIRE"
+          ]
+        ]
+      }
+    },
+    {
+      "title": "DEBRIS RING",
+      "map": [
+        "~~~~~~~~~~~~~~~",
+        "~~~~.T.>.T.~~~~",
+        "~~~..=====..~~~",
+        "~~..==.~.==..~~",
+        "~~.*=.~~~.=*.~~",
+        "~~..=.~~~.=..~~",
+        "~.H.=.~~~.=.H.~",
+        "~...=.~~~.=...~",
+        "~~..=~~~~~=..~~",
+        "~~..=======..~~",
+        "~~...........~~",
+        "~~~~..===..~~~~",
+        "~~~~~..@..~~~~~",
+        "~~~~~~~~~~~~~~~",
+        "~~~~~~~~~~~~~~~"
+      ],
+      "theme": "orbit",
+      "hero": "astronaut",
+      "item": "key",
+      "camera": "perspective",
+      "views": 32,
+      "art": {
+        "wing": [
+          "................",
+          ".......oo.......",
+          "......o++o......",
+          "......o++o......",
+          ".....o+xx+o.....",
+          "..o..o+xx+o..o..",
+          "..o.o++xx++o.o..",
+          "..oo+x+xx+x+oo..",
+          ".o++xx+xx+xx++o.",
+          "o++x+x++++x+x++o",
+          "o+x+++xxxx+++x+o",
+          "oxxo+xxxxxx+oxxo",
+          "o+oo+o++++o+oo+o",
+          "oo..oo+oo+oo..oo",
+          "......xoox......",
+          ".......oo......."
+        ],
+        "hero": [
+          ".....oooooo.....",
+          "....o++++++o....",
+          "...o++xxxx++o...",
+          "..o+xxxxxxxx+o..",
+          "..o+xoooooox+o..",
+          "..o+xo++++ox+o..",
+          "..o+xooxxoox+o..",
+          "..o++oooooo++o..",
+          "...o++++++++o...",
+          "..o+oxxxxxxo+o..",
+          "..o+oxoxxoxo+o..",
+          "..o+oxxxxxxo+o..",
+          "..oooxxxxxxooo..",
+          "....o++oo++o....",
+          "...o++oooo++o...",
+          "...oooo..oooo..."
+        ],
+        "item": [
+          "........",
+          ".oooooo.",
+          "o+x++x+o",
+          "oxoxxoxo",
+          "o+xoox+o",
+          "ox+xx+xo",
+          ".oooooo.",
+          "........"
+        ]
+      },
+      "patrol": [
+        [
+          5,
+          9
+        ],
+        [
+          9,
+          9
+        ]
+      ],
+      "cinema": {
+        "flight": 0,
+        "zoom": true
+      },
+      "auto_walk": false,
+      "story": {
+        "intro": [
+          "MOVE AFTER EACH HIT",
+          "BREAK THEIR SHIELDS"
+        ],
+        "ending": [
+          [
+            "WE HAVE A SURVIVOR",
+            "HER BEACON IS WEAK"
+          ]
+        ]
+      }
+    },
+    {
+      "title": "THE LAST RELAY",
+      "map": [
+        "~~~~~~~~~~~~~~~",
+        "~~~~~H.>.H~~~~~",
+        "~~~~~..=..~~~~~",
+        "~..^...=...^.~~",
+        "~.*===.=.===*.~",
+        "~...=..=..=...~",
+        "~~..=..=..=..~~",
+        "~~.=========.~~",
+        "~~..=..=..=..~~",
+        "~...=..=..=...~",
+        "~..===.*.===..~",
+        "~~.T...=...T.~~",
+        "~~~~...@...~~~~",
+        "~~~~~.....~~~~~",
+        "~~~~~~~~~~~~~~~"
+      ],
+      "theme": "orbit",
+      "hero": "astronaut",
+      "item": "key",
+      "camera": "perspective",
+      "views": 32,
+      "art": {
+        "wing": [
+          "................",
+          ".......oo.......",
+          "......o++o......",
+          "......o++o......",
+          ".....o+xx+o.....",
+          "..o..o+xx+o..o..",
+          "..o.o++xx++o.o..",
+          "..oo+x+xx+x+oo..",
+          ".o++xx+xx+xx++o.",
+          "o++x+x++++x+x++o",
+          "o+x+++xxxx+++x+o",
+          "oxxo+xxxxxx+oxxo",
+          "o+oo+o++++o+oo+o",
+          "oo..oo+oo+oo..oo",
+          "......xoox......",
+          ".......oo......."
+        ],
+        "hero": [
+          ".....oooooo.....",
+          "....o++++++o....",
+          "...o++xxxx++o...",
+          "..o+xxxxxxxx+o..",
+          "..o+xoooooox+o..",
+          "..o+xo++++ox+o..",
+          "..o+xooxxoox+o..",
+          "..o++oooooo++o..",
+          "...o++++++++o...",
+          "..o+oxxxxxxo+o..",
+          "..o+oxoxxoxo+o..",
+          "..o+oxxxxxxo+o..",
+          "..oooxxxxxxooo..",
+          "....o++oo++o....",
+          "...o++oooo++o...",
+          "...oooo..oooo..."
+        ],
+        "item": [
+          "........",
+          ".oooooo.",
+          "o+x++x+o",
+          "oxoxxoxo",
+          "o+xoox+o",
+          "ox+xx+xo",
+          ".oooooo.",
+          "........"
+        ]
+      },
+      "patrol": [
+        [
+          4,
+          7
+        ],
+        [
+          10,
+          7
+        ]
+      ],
+      "cinema": {
+        "flight": 0,
+        "zoom": true
+      },
+      "auto_walk": false,
+      "story": {
+        "intro": [
+          "THE RELAY IS LIVE",
+          "FIND THE LAST CREW"
+        ],
+        "ending": [
+          [
+            "A VOICE CUTS IN",
+            "IS SOMEONE THERE"
+          ],
+          [
+            "WE SEE YOUR LIGHTS",
+            "WELCOME HOME"
+          ]
+        ]
+      }
+    }
+  ],
+  "quests": [
+    {
+      "airbattle": true,
+      "guard": 2
+    },
+    {
+      "airbattle": true,
+      "guard": 4,
+      "projectile": true
+    },
+    {
+      "airbattle": true,
+      "guard": 5,
+      "projectile": true,
+      "night": true
+    }
+  ]
+}

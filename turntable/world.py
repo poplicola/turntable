@@ -41,8 +41,8 @@ def _pairs(pairs):
 
 def load(path):
     path = Path(path)
-    if path.stat().st_size > 65536:
-        raise WorldError("World JSON must fit in 64 KiB")
+    if path.stat().st_size > 131072:
+        raise WorldError("World JSON must fit in 128 KiB")
     try:
         return validate(json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=_pairs))
     except (json.JSONDecodeError, RecursionError, UnicodeError) as exc:
@@ -62,58 +62,117 @@ def targets(world):
     return [i for i, ch in enumerate(grid) if ch == "*"] + [grid.index(">")]
 
 
-def directions(world, goal):
-    """Reverse BFS from a goal. Edge cells must be sea."""
-    terrain = cells(world)
-    elevation = list(map(int, "".join(world["heights"])))
-    queue = deque([goal])
-    result = [255] * 225
-    seen = {goal}
-    while queue:
-        current = queue.popleft()
-        for direction, delta in enumerate(STEPS):
-            neighbor = current - delta
-            if neighbor in seen or terrain[neighbor] not in WALK:
-                continue
-            if abs(elevation[current] - elevation[neighbor]) <= 1:
+def patrol_cells(world):
+    """One straight lane. Zero is always water, so it can disable the patrol in ROM."""
+    if "patrol" not in world:
+        return ()
+    pair = world["patrol"]
+    if (
+        not isinstance(pair, list)
+        or len(pair) != 2
+        or not all(
+            isinstance(point, list)
+            and len(point) == 2
+            and all(type(n) is int and 1 <= n <= 13 for n in point)
+            for point in pair
+        )
+    ):
+        raise WorldError("patrol needs two [x, z] endpoints, each coordinate 1 to 13")
+    (x, z), (u, v) = pair
+    if (x == u) == (z == v):
+        raise WorldError("patrol endpoints must differ along just one row or column")
+    a, b = 15 * z + x, 15 * v + u
+    sign = 1 if a < b else -1
+    return tuple(range(a, b + sign, sign * (15 if x == u else 1)))
+
+
+class _Paths:
+    """A route node is a cell, or 225 + the crossing index for an upper deck."""
+
+    def __init__(self, world):
+        self.terrain = cells(world)
+        self.height = list(map(int, "".join(world["heights"])))
+        self.decks = {}
+        self.cells = list(range(225))
+        for crossing in world.get("crossings", []):
+            cell = crossing["z"] * 15 + crossing["x"]
+            self.decks[cell] = (len(self.cells), 1 if crossing["axis"] == "x" else 15)
+            self.cells.append(cell)
+            self.height.append(2)
+
+    def node(self, cell, step):
+        deck = self.decks.get(cell)
+        return deck[0] if deck and abs(step) == deck[1] else cell
+
+    def move(self, node, step, ignore_height=False):
+        cell = self.cells[node]
+        other = cell + step
+        if self.terrain[other] not in WALK or self.node(cell, step) != node:
+            return None
+        dest = self.node(other, step)
+        if not ignore_height and abs(self.height[node] - self.height[dest]) > 1:
+            return None
+        return dest
+
+    def hints(self, goal, avoid=(), ignore_height=False):
+        queue = deque([goal])
+        result = [255] * len(self.cells)
+        seen = {goal}
+        while queue:
+            current = queue.popleft()
+            for direction, delta in enumerate(STEPS):
+                neighbor = self.move(current, -delta, ignore_height)
+                if neighbor is None or neighbor in seen or self.cells[neighbor] in avoid:
+                    continue
                 seen.add(neighbor)
                 result[neighbor] = direction
                 queue.append(neighbor)
-    return result
+        return result
+
+
+def directions(world, goal, avoid=()):
+    """Reverse BFS. First 225 entries are ground cells, followed by decks in input order."""
+    return _Paths(world).hints(goal, avoid)
 
 
 def packed_directions(world, goal):
     """Four 2-bit moves per byte. The guide never steps from an unreachable square."""
     row = bytearray(57)
-    for cell, direction in enumerate(directions(world, goal)):
+    guide = directions(world, goal)
+    lane = patrol_cells(world)
+    if lane:
+        # Normal guidance still lets a human who took a shortcut leave it.
+        safe = directions(world, goal, lane)
+        guide = [d if d != 255 else fallback for d, fallback in zip(safe, guide, strict=True)]
+    for cell, direction in enumerate(guide):
         row[cell // 4] |= (direction & 3) << (2 * (cell % 4))
     return row
 
 
 def obstruction(world, goal):
     """Identify the first steep step on a shortest land route, if one exists."""
-    flat = {**world, "heights": DEFAULTS["heights"]}
-    grid = cells(world)
-    guide = directions(flat, goal)
-    pos = grid.index("@")
-    heights = "".join(world["heights"])
+    paths = _Paths(world)
+    guide = paths.hints(goal, ignore_height=True)
+    pos = paths.terrain.index("@")
     while pos != goal:
         if guide[pos] == 255:
             return "Connect it to the start by land or bridge. Flight is optional."
-        other = pos + STEPS[guide[pos]]
-        if abs(int(heights[other]) - int(heights[pos])) > 1:
+        other = paths.move(pos, STEPS[guide[pos]], ignore_height=True)
+        if abs(paths.height[other] - paths.height[pos]) > 1:
             return (
-                f"Steep step on a land route from {coord(pos)} height {heights[pos]} "
-                f"to {coord(other)} height {heights[other]}. Change height by at most 1 per step."
+                f"Steep step on a land route from {coord(paths.cells[pos])} height {paths.height[pos]} "
+                f"to {coord(paths.cells[other])} height {paths.height[other]}. "
+                "Change height by at most 1 per step."
             )
         pos = other
     return "Connect it to the start."
 
 
 def route(world):
-    """Find a shortest button solution through (position, items, carrying)."""
-    terrain = cells(world)
-    height = list(map(int, "".join(world["heights"])))
+    """Find a shortest safe button solution through (position, items, carrying)."""
+    lane = patrol_cells(world)
+    paths = _Paths(world)
+    terrain = paths.terrain
     items = targets(world)[:-1]
     goal = terrain.index(">")
     full = (1 << len(items)) - 1
@@ -127,12 +186,12 @@ def route(world):
             result = []
             while state != first:
                 prior, direction = prev[state]
-                result.append({"button": DIRECTIONS[direction], "cell": state[0]})
+                result.append({"button": DIRECTIONS[direction], "cell": paths.cells[state[0]]})
                 state = prior
             return result[::-1]
         for d, step in enumerate(STEPS):
-            other = cell + step
-            if terrain[other] not in WALK or abs(height[cell] - height[other]) > 1:
+            other = paths.move(cell, step)
+            if other is None or other in lane:
                 continue
             bits, held = collected, carrying
             if other == goal:
@@ -149,10 +208,102 @@ def route(world):
     raise WorldError("No solution found")
 
 
+def _check_crossings(world):
+    crossings = world.get("crossings", [])
+    if not isinstance(crossings, list) or len(crossings) > 3:
+        raise WorldError("crossings needs a list of up to three crossings")
+    if not crossings:
+        return
+    if world["camera"] != "perspective" or world.get("terrain", "terraced") != "terraced":
+        raise WorldError("Crossings need perspective and terraced terrain")
+    grid = cells(world)
+    heights = "".join(world["heights"])
+    lane = patrol_cells(world)
+    used = set()
+    for entry in crossings:
+        if (
+            not isinstance(entry, dict)
+            or set(entry) != {"x", "z", "axis"}
+            or any(type(entry[k]) is not int or not 2 <= entry[k] <= 12 for k in ("x", "z"))
+            or entry["axis"] not in ("x", "z")
+        ):
+            raise WorldError("Each crossing needs integer x, z from 2 to 12 and axis 'x' or 'z'")
+        cell = 15 * entry["z"] + entry["x"]
+        if grid[cell] != "=" or heights[cell] != "0":
+            raise WorldError(f"Crossing at {coord(cell)} needs a path (=) at height 0")
+        if cell in lane:
+            raise WorldError(f"Keep patrol off the crossing at {coord(cell)}")
+        if cell in used or any(cell + d in used for d in STEPS):
+            raise WorldError("Leave a landing between crossings")
+        used.add(cell)
+    for entry in crossings:
+        cell = 15 * entry["z"] + entry["x"]
+        axis = 1 if entry["axis"] == "x" else 15
+        for step in STEPS:
+            other = cell + step
+            allowed = "23" if abs(step) == axis else "01"
+            if grid[other] not in WALK or heights[other] not in allowed:
+                raise WorldError(
+                    f"Crossing at {coord(cell)} needs walkable land at {coord(other)} "
+                    f"at height {allowed[0]} or {allowed[1]}"
+                )
+
+
+def _check_tides(world, bridges):
+    """One shared tide means the entire sandbar is safe without turning on it."""
+    tides = world.get("tides", [])
+    if not isinstance(tides, list) or len(tides) > 16:
+        raise WorldError("tides needs a list of up to 16 tiles")
+    if not tides:
+        return
+    blocked = bridges | {15 * c["z"] + c["x"] for c in world.get("crossings", [])}
+    lane = patrol_cells(world)
+    seen = set()
+    for entry in tides:
+        if (
+            not isinstance(entry, dict)
+            or set(entry) != {"x", "z", "bearing"}
+            or any(type(v) is not int for v in entry.values())
+        ):
+            raise WorldError("Each tide needs integer x, z and bearing")
+        x, z, bearing = entry["x"], entry["z"], entry["bearing"]
+        if not (1 <= x <= 13 and 1 <= z <= 13 and 0 <= bearing <= 3):
+            raise WorldError("Use tide coordinates from 1 to 13 and a bearing from 0 to 3")
+        cell = 15 * z + x
+        if world["map"][z][x] != "=" or world["heights"][z][x] != "0":
+            raise WorldError(f"Tide at {coord(cell)} needs a path (=) at height 0")
+        if bearing != tides[0]["bearing"]:
+            raise WorldError("Use one bearing for all tides on an island")
+        if cell in seen:
+            raise WorldError(f"Duplicate tide at {coord(cell)}")
+        if cell in blocked or any(cell + d in blocked for d in STEPS):
+            raise WorldError("Leave a landing between tides and rotating bridges or crossings")
+        if cell in lane:
+            raise WorldError(f"Keep patrol off the tide at {coord(cell)}")
+        seen.add(cell)
+
+
 def validate(value):
     if not isinstance(value, dict):
         raise WorldError("Expected one JSON object")
-    extra = value.keys() - DEFAULTS.keys() - {"map", "title", "cinema", "art", "seconds"}
+    extra = (
+        value.keys()
+        - DEFAULTS.keys()
+        - {
+            "map",
+            "title",
+            "cinema",
+            "art",
+            "seconds",
+            "patrol",
+            "music",
+            "terrain",
+            "scenery",
+            "crossings",
+            "tides",
+            "postcards",
+        }
+    )
     if extra:
         raise WorldError(f"Unknown field(s): {', '.join(sorted(extra))}")
     w = {**DEFAULTS, **value}
@@ -195,8 +346,21 @@ def validate(value):
     ):
         if w[key] not in opts:
             raise WorldError(f"{key} must be one of {', '.join(opts)}")
+    if "scenery" in w:
+        if w["scenery"] != "city":
+            raise WorldError("scenery must be city or omitted")
+        if w["camera"] != "perspective" or w.get("terrain", "terraced") != "terraced":
+            raise WorldError("City scenery needs perspective and terraced terrain")
+    if w.get("terrain", "terraced") not in ("terraced", "rolling"):
+        raise WorldError("terrain must be terraced or rolling")
+    if w.get("terrain") == "rolling" and (w["camera"] != "perspective" or w["theme"] == "orbit"):
+        raise WorldError("Rolling terrain needs perspective and a meadow, frost or ember theme")
     if type(w["views"]) is not int or w["views"] not in (16, 32, 64):
         raise WorldError("views must be 16, 32 or 64")
+    if "music" in w:
+        from .music import song_bytes
+
+        song_bytes(w)
     if "seconds" in w and (type(w["seconds"]) is not int or not 1 <= w["seconds"] <= 255):
         raise WorldError("seconds must be an integer from 1 to 255. Omit it for untimed play.")
     if not isinstance(w["auto_walk"], bool):
@@ -219,8 +383,10 @@ def validate(value):
                     raise WorldError(f"Leave a water border (~) at ({x},{z})")
                 if key == "heights" and w["map"][z][x] in "~+" and c != "0":
                     raise WorldError(f"Water and bridges need height 0 at ({x},{z})")
-    if not isinstance(w["frequency"], str) or not re.fullmatch("[NESW]{0,5}", w["frequency"]):
-        raise WorldError("Use up to five compass letters N E S W for frequency")
+    if not isinstance(w["frequency"], str) or not re.fullmatch(
+        "(?:[NESW]{0,5}|[AB]{1,5})", w["frequency"]
+    ):
+        raise WorldError("Use up to five compass letters N E S W or signal buttons A B for frequency")
     story = w["story"]
     if not isinstance(story, dict) or story.keys() - {"intro", "signals", "ending"}:
         raise WorldError("Story accepts intro, signals and ending")
@@ -266,6 +432,8 @@ def validate(value):
         used.add(i)
     if grid.count("@") != 1 or grid.count(">") != 1 or not 1 <= grid.count("*") <= 5:
         raise WorldError("Place one start (@), one exit (>) and 1 to 5 pickups (*)")
+    _check_crossings(w)
+    _check_tides(w, used)
     reach = directions(w, grid.index("@"))
     for goal in targets(w):
         if reach[goal] == 255:
@@ -276,14 +444,35 @@ def validate(value):
         if w["camera"] != "perspective":
             raise WorldError("Camera shots, zoom and flight need perspective")
         w["cinema"] = settings(w["cinema"], grid.count("*"), w["views"])
+    if "postcards" in w:
+        from . import postcards
+
+        postcards.check(w)
+    lane = patrol_cells(w)
+    if lane:
+        if "cinema" not in w:
+            raise WorldError("patrol needs a perspective camera and cinema ({} is enough)")
+        heights = "".join(w["heights"])
+        for i in lane:
+            if grid[i] not in ".=" or heights[i] != heights[lane[0]] or reach[i] == 255:
+                raise WorldError(
+                    f"patrol needs a level, reachable lane of grass (.) or path (=) at {coord(i)}"
+                )
+        safe = directions(w, grid.index("@"), lane)
+        for goal in targets(w):
+            if safe[goal] == 255:
+                raise WorldError(f"Leave a safe path around the patrol to {coord(goal)}")
     return json.loads(json.dumps(w))
 
 
 def encoded_heights(w):
-    """The cartridge uses the high bit of a three-bit value for locks."""
+    """Heights 0–3, locks 4–7, crossings 8–13 (index and axis), obstacles 255."""
     heights = [int(h) if c in WALK else 255 for h, c in zip("".join(w["heights"]), cells(w))]
-    for a in w.get("bridges", []):
+    for a in w.get("bridges", []) + w.get("tides", []):
         heights[15 * a["z"] + a["x"]] = 4 + a["bearing"]
+    for index, crossing in enumerate(w.get("crossings", [])):
+        cell = 15 * crossing["z"] + crossing["x"]
+        heights[cell] = 8 + 2 * index + (crossing["axis"] == "z")
     return heights
 
 

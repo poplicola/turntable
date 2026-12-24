@@ -45,3 +45,9 @@ def test_sprite_in_signal_header_fails():
 
 def test_classic_title_has_only_three_text_rows():
     assert decide(["?" * 20, "GET 3 GEMS", "IN ORDER THEN GATE", "PRESS START"]) == "start"
+
+
+def test_linked_island_prompts():
+    assert decide(["", "", "", "2 OF 3   PRESS START"]) == "start"
+    assert decide(["", "", "", "START NEXT ISLAND"]) == "next"
+    assert decide(["SIGNAL SENT", "", "", "START TO PLAY AGAIN"]) == "won"

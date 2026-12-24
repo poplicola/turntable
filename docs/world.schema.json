@@ -15,6 +15,68 @@
       "maxLength": 16,
       "pattern": "^[A-Z0-9](?:[A-Z0-9 ]*[A-Z0-9])?$"
     },
+    "crossings": {
+      "description": "Put a height 2 deck over a height 0 path (=). Approach along the deck axis at height 2 or 3 and along the other axis at height 0 or 1. Leave a landing between crossings and keep patrols off them.",
+      "type": "array",
+      "maxItems": 3,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "required": [
+          "x",
+          "z",
+          "axis"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "x": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 12
+          },
+          "z": {
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 12
+          },
+          "axis": {
+            "enum": [
+              "x",
+              "z"
+            ]
+          }
+        }
+      }
+    },
+    "patrol": {
+      "description": "Two ends of a level horizontal or vertical patrol on grass or path. Leave a second route to every goal.",
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "uniqueItems": true,
+      "items": {
+        "type": "array",
+        "minItems": 2,
+        "maxItems": 2,
+        "items": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 13
+        }
+      }
+    },
+    "terrain": {
+      "description": "Rolling hills smooth the visible ground while preserving walking rules.",
+      "enum": [
+        "terraced",
+        "rolling"
+      ],
+      "default": "terraced"
+    },
+    "scenery": {
+      "description": "Use a neon waterfront, streets and skyscrapers. Omit for the theme's usual scenery.",
+      "const": "city"
+    },
     "theme": {
       "enum": [
         "meadow",
@@ -23,6 +85,84 @@
         "orbit"
       ],
       "default": "meadow"
+    },
+    "music": {
+      "description": "Defaults to orbit in space and coast elsewhere. Pick a tune or write a melody over a backing. Use a dash to let a note ring.",
+      "oneOf": [
+        {
+          "enum": [
+            "coast",
+            "orbit",
+            "chase",
+            "dusk",
+            "lighthouse",
+            "off"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "notes"
+          ],
+          "properties": {
+            "backing": {
+              "enum": [
+                "coast",
+                "orbit",
+                "chase",
+                "dusk",
+                "lighthouse"
+              ],
+              "default": "coast"
+            },
+            "notes": {
+              "type": "array",
+              "oneOf": [
+                {
+                  "minItems": 8,
+                  "maxItems": 8
+                },
+                {
+                  "minItems": 16,
+                  "maxItems": 16
+                },
+                {
+                  "minItems": 32,
+                  "maxItems": 32
+                },
+                {
+                  "minItems": 64,
+                  "maxItems": 64
+                }
+              ],
+              "items": {
+                "enum": [
+                  "-",
+                  "E3",
+                  "B3",
+                  "C4",
+                  "D4",
+                  "E4",
+                  "F4",
+                  "F#4",
+                  "G4",
+                  "A4",
+                  "B4",
+                  "C5",
+                  "D5",
+                  "E5",
+                  "F5",
+                  "F#5",
+                  "G5",
+                  "A5",
+                  "B5"
+                ]
+              }
+            }
+          }
+        }
+      ]
     },
     "rule": {
       "enum": [
@@ -144,6 +284,15 @@
       ],
       "default": "orthographic"
     },
+    "tides": {
+      "description": "Paths (=) at height 0 that emerge together at one bearing. Leave a landing before a rotating bridge or crossing. Keep patrols off tides.",
+      "type": "array",
+      "maxItems": 16,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/properties/bridges/items"
+      }
+    },
     "bridges": {
       "type": "array",
       "items": {
@@ -175,7 +324,7 @@
     },
     "frequency": {
       "type": "string",
-      "pattern": "^[NESW]{0,5}$"
+      "pattern": "^(?:[NESW]{0,5}|[AB]{1,5})$"
     },
     "story": {
       "type": "object",
@@ -251,6 +400,14 @@
                 "minimum": 0,
                 "maximum": 2
               },
+              "circle": {
+                "type": "string",
+                "enum": [
+                  "left",
+                  "right"
+                ],
+                "description": "Circle this target once at the chosen lens. Allow 2 \u00d7 views + 1 frames, plus 48 to approach after shot one."
+              },
               "frames": {
                 "type": "integer",
                 "minimum": 12,
@@ -259,10 +416,17 @@
             }
           }
         },
+        "light": {
+          "enum": [
+            "dawn",
+            "mist"
+          ],
+          "description": "Brighten from sunrise or clearing mist to daylight over the first 64 frames. Requires a shot."
+        },
         "orbit": {
           "type": "boolean",
           "default": false,
-          "description": "Orbit during the first shot. Set its lens to 2 and allow at least 2 × views + 1 frames."
+          "description": "Orbit during the first shot. Set its lens to 2 and allow at least 2 \u00d7 views + 1 frames."
         }
       }
     },
@@ -311,6 +475,55 @@
           }
         }
       }
+    },
+    "postcards": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 3,
+      "description": "One 160 x 112 illustration per story ending page. Requires cinema and a non-orbit theme.",
+      "items": {
+        "type": "object",
+        "required": [
+          "rows",
+          "tiles",
+          "palettes"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "rows": {
+            "type": "array",
+            "minItems": 112,
+            "maxItems": 112,
+            "items": {
+              "type": "string",
+              "pattern": "^[.o+x]{160}$"
+            }
+          },
+          "tiles": {
+            "type": "array",
+            "minItems": 14,
+            "maxItems": 14,
+            "items": {
+              "type": "string",
+              "pattern": "^[0-6]{20}$"
+            }
+          },
+          "palettes": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 7,
+            "items": {
+              "type": "array",
+              "minItems": 4,
+              "maxItems": 4,
+              "items": {
+                "type": "string",
+                "pattern": "^#[0-9A-Fa-f]{6}$"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "$defs": {
@@ -326,7 +539,79 @@
       }
     }
   },
+  "dependentRequired": {
+    "patrol": [
+      "cinema"
+    ]
+  },
   "allOf": [
+    {
+      "if": {
+        "required": ["scenery"]
+      },
+      "then": {
+        "required": ["camera"],
+        "properties": {
+          "camera": {"const": "perspective"},
+          "terrain": {"const": "terraced"}
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "crossings"
+        ],
+        "properties": {
+          "crossings": {
+            "minItems": 1
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "camera",
+          "heights"
+        ],
+        "properties": {
+          "camera": {
+            "const": "perspective"
+          },
+          "terrain": {
+            "const": "terraced"
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "required": [
+          "terrain"
+        ],
+        "properties": {
+          "terrain": {
+            "const": "rolling"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "camera"
+        ],
+        "properties": {
+          "camera": {
+            "const": "perspective"
+          },
+          "theme": {
+            "enum": [
+              "meadow",
+              "ember",
+              "frost"
+            ]
+          }
+        }
+      }
+    },
     {
       "if": {
         "required": [

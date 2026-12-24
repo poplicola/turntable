@@ -5,6 +5,7 @@
   "item": "star",
   "views": 64,
   "camera": "perspective",
+  "terrain": "rolling",
   "auto_walk": false,
   "colors": {},
   "bridges": [
@@ -118,6 +119,7 @@
         "frames": 65
       }
     ],
-    "orbit": true
+    "orbit": true,
+    "light": "dawn"
   }
 }

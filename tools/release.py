@@ -4,6 +4,7 @@ Run from the source root. Never replaces an existing output directory.
 """
 
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -43,6 +44,9 @@ PATTERNS = (
     "turntable/*.html",
     "turntable/*.json",
     "examples/*.json",
+    "turntable/*.b64",
+    "runtime/adventure/*.c",
+    "runtime/adventure/*.h",
     "runtime/*.c",
     "runtime/*.h",
     "tests/*.py",
@@ -113,7 +117,11 @@ def make(dest):
         shutil.copyfile(artifact, dev / artifact.name)
     (wheel,) = dev.glob("turntable_gbc-*.whl")
     with ZipFile(wheel) as z:
-        for f in sorted((*dev.glob("turntable/*"), *dev.glob("examples/*"), *dev.glob("runtime/*"))):
+        for f in sorted(
+            (*dev.glob("turntable/*"), *dev.glob("examples/*"), *dev.glob("runtime/**/*"))
+        ):
+            if not f.is_file():
+                continue
             member = f.relative_to(dev).as_posix()
             if (
                 z.read(member if member.startswith("turntable/") else "turntable/" + member)
@@ -139,6 +147,35 @@ def make(dest):
             shutil.copyfile(src / "test/camera.png", folder / "Camera.png")
             shutil.copyfile(src / "inspector.html", base / "Turntable.html")
         print(name, info["rom"]["sha256"], flush=True)
+    from turntable.adventure import build as assemble
+
+    for name in ("castle", "star-salvage"):
+        src = dest / "evidence" / name
+        doc = json.loads((ROOT / "turntable" / f"{name}.json").read_text())
+        title = doc["worlds"][0]["title"].title()
+        report = assemble(doc, src, verify=True)
+        folder = base / "Games" / title
+        folder.mkdir()
+        for path, filename in [
+            ("game.gbc", title + ".gbc"),
+            ("adventure.json", title + ".json"),
+            ("test/proof.png", "Playtest.png"),
+            ("test/buttons.json", "Replay.json"),
+        ]:
+            shutil.copyfile(src / path, folder / filename)
+        print(name, report["sha256"], flush=True)
+    from turntable.journey import journey
+
+    maps = [ROOT / "examples" / f"duck-{i}.json" for i in (1, 2, 3)]
+    trip = dest / "evidence" / "duck-post"
+    linked = journey([load(p) for p in maps], trip, record=True)
+    folder = base / "Games" / "Duck Post"
+    folder.mkdir()
+    shutil.copyfile(trip / "game.gbc", folder / "Duck Post.gbc")
+    for p in maps:
+        shutil.copyfile(p, folder / p.name)
+    shutil.copyfile(trip / "playthrough.gif", folder / "Duck Post.gif")
+    print("Duck Post", linked["rom"]["sha256"], flush=True)
     # Keep the CLI plugin separate from the offline editor. The two
     # distribution formats share the exact same audited wheel.
     from plugin import package
