@@ -1,0 +1,5 @@
+[
+  {"name":"SHELL BAY","light":"sunset","need":5,"speed":16,"gates":[2,1,2,3,3,1,1,2],"bends":[0,16,30,0,-28,10,26,-13,0]},
+  {"name":"TWIN REEFS","light":"ice","need":7,"speed":19,"gates":[2,0,2,3,4,1,4,2,0,2],"bends":[-8,-36,-26,27,0,-44,36,29,-8,26,0]},
+  {"name":"DEVILS TEETH","light":"moon","need":10,"speed":22,"gates":[0,1,4,0,3,2,4,0,3,0,4,2],"bends":[-36,30,40,-36,0,46,-36,-12,37,-30,29,-22,0]}
+]

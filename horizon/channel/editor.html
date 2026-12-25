@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Turntable · Make a water race</title>
+<style>
+*{box-sizing:border-box}
+:root{--navy:#0d2131;--aqua:#85f1d1;--foam:#eefff9;--mist:#a8c5cc;--edge:#305362;--sun:#ffd083;color-scheme:dark}
+body{background:#081a28;color:var(--foam);font:15px/1.48 system-ui,sans-serif;margin:auto;max-width:1090px;padding:26px}
+header,nav,.row,footer,.actions{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--edge);padding-bottom:18px}header strong{font-size:20px;letter-spacing:-.5px}
+small,.kicker,output{font:13px/1.55 ui-monospace,monospace;color:var(--mist)}.kicker{text-transform:uppercase;color:var(--aqua);letter-spacing:1px}
+h1{font-size:clamp(26px,4vw,41px);letter-spacing:-.045em;line-height:1.1;margin:24px 0 9px}p{color:var(--mist);margin:4px 0 14px}h2{margin:0;font-size:21px;letter-spacing:-.03em}
+button,input,select{color:inherit;background:#102c3f;border:1px solid var(--edge);border-radius:6px;font:inherit;min-width:0}
+button,select,input[type=text],input[type=number]{padding:9px 13px}
+button{font-size:14px;font-weight:600;cursor:pointer}
+button:hover:not(:disabled),select:hover{border-color:var(--aqua)}
+button:disabled{opacity:.42;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--sun);outline-offset:2px}
+.primary{background:var(--aqua);border-color:var(--aqua);color:#102b32}
+nav{gap:0;justify-content:start;margin:24px 0 20px;border-bottom:1px solid var(--edge)}
+nav button{background:none;border:0;border-radius:0;color:var(--mist);border-bottom:3px solid transparent;padding:12px 16px;letter-spacing:.02em;overflow-wrap:anywhere}
+nav button[aria-pressed=true]{color:var(--aqua);border-color:currentColor}
+main{display:grid;grid-template-columns:minmax(290px,1.05fr) minmax(0,1fr);gap:36px}
+canvas{width:100%;display:block;image-rendering:pixelated;outline:1px solid var(--edge);background:#111b34}
+.preview{align-self:start;position:sticky;top:20px}
+.preview .row{margin:13px 0}
+aside{display:grid;gap:15px;min-width:0}
+.settings{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(110px,1fr);gap:12px}
+label{display:block;color:var(--mist);font-size:14px;font-weight:500;min-width:0}
+input,select{display:block;width:100%;margin-top:5px;color:var(--foam)}
+input[type=range]{accent-color:var(--aqua);min-height:25px;cursor:pointer}
+#name{font-family:ui-monospace,monospace;text-transform:uppercase}
+fieldset{margin:0;padding:13px 15px;border:1px solid var(--edge);border-radius:8px;min-width:0}
+legend{font-size:13px;color:var(--sun);padding:0 6px}
+#course{display:grid;gap:6px;width:100%;grid-template-columns:repeat(5,minmax(0,1fr))}
+#course button{padding:5px 3px;font:13px ui-monospace,monospace}
+#course button[aria-pressed=true]{color:var(--sun);border-color:currentColor;background:#332f26}
+#course span{display:block;letter-spacing:0;font-size:14px;margin-top:3px}
+#lane{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:7px 0 13px}
+#lane button{padding:10px 0;font-size:16px}
+#lane [aria-pressed=true]{background:var(--sun);color:#142331}
+.actions{justify-content:start;gap:7px}#status{color:var(--sun);min-height:22px}
+footer{margin-top:20px;padding:16px 0;border-top:1px solid var(--edge)}
+summary{cursor:pointer}details{color:var(--mist);font-size:14px}details p{margin:10px 0}
+@media(max-width:770px){body{padding:16px}main{grid-template-columns:1fr;gap:16px}.preview{position:static}canvas{max-width:500px;margin:auto}nav button{font-size:12px;padding:10px 5px}button{padding:8px 10px}header{gap:15px}.settings{gap:10px}#course span{font-size:11px}}
+</style>
+<header><strong>◈ Turntable <small> / Channel</small></strong><div class=actions>
+<button id=load>Open JSON</button><input type=file id=file accept=".json,application/json" hidden style="display:none">
+<button id=save>Save JSON</button><button class=primary id=export>Download .gbc</button></div></header>
+<h1>Make a water race</h1>
+<p>Pick a gate. Move it across the water. Bend the river as you leave it. All three courses travel together on one cartridge.</p>
+<nav id=tabs aria-label=Courses></nav>
+<main><section class=preview><canvas width=160 height=128 id=screen aria-label="Water race preview"></canvas>
+<div class=row><button id=play>Preview course</button><output id=position></output></div>
+<details><summary>How to play the ROM</summary><p>Choose a course with left or right. Press A to race. Steer through the flags, hold A to boost or B to brake. Start pauses the race. Your best score lasts until you switch the game off.</p>
+<p>The preview shows the route. Open the downloaded cartridge in a Game Boy Color emulator to drive it.</p></details>
+<p id=status role=status></p></section>
+<aside>
+<div class=settings>
+<label>Course name<input id=name type=text maxlength=15 spellcheck=false></label>
+<label>Light<select id=light><option value=sunset>Sunset</option><option value=ice>Ice</option><option value=moon>Moon</option></select></label>
+<label>Speed <output id=pace></output><input type=range id=speed min=12 max=28></label>
+<label>Gates needed<input id=need type=number min=1 step=1></label>
+</div>
+<div class=row><h2>Gates</h2><div class=actions><button id=add>+ Add</button><button id=remove>Remove</button></div></div>
+<div id=course></div>
+<fieldset><legend id=selected></legend>
+<label>Lane</label><div id=lane></div>
+<label>Approach <output id=from></output><input id=entry type=range min=-46 max=46></label>
+<label>Exit <output id=to></output><input id=exit type=range min=-46 max=46></label>
+<small>Each exit is the next gate’s approach.</small></fieldset>
+<div class=actions><button id=undo>Undo</button><button id=shuffle>Shuffle gates</button><button id=reset>Reset course</button></div></aside></main>
+<footer><small>32 KiB · Game Boy Color · Works offline</small><small>Save JSON to edit your courses later.</small></footer>
+<script>
+'use strict';
+const kit=/*KIT*/,$=id=>document.getElementById(id),clone=d=>JSON.parse(JSON.stringify(d));
+const rom=Uint8Array.from(atob(kit.rom),ch=>ch.charCodeAt(0)),S=kit.sprites,ctx=$('screen').getContext('2d'),image=ctx.createImageData(160,128);
+let tracks=kit.courses,level=0,gate=0,historyList=[],timer=0,tick=0;
+const current=()=>tracks[level],message=s=>$('status').textContent=s;
+function valid(all){
+ if(!Array.isArray(all)||all.length!==3)return false;
+ const num=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;
+ return all.every(c=>c&&Object.keys(c).sort().join(',')==='bends,gates,light,name,need,speed'&&
+ typeof c.name==='string'&&/^[A-Z0-9 ]{1,15}$/.test(c.name)&&c.name.trim()&&
+ typeof c.light==='string'&&Object.hasOwn(kit.palette,c.light)&&num(c.speed,12,28)&&
+ Array.isArray(c.gates)&&num(c.gates.length,3,20)&&c.gates.every(x=>num(x,0,4))&&num(c.need,1,c.gates.length)&&
+ Array.isArray(c.bends)&&c.bends.length===c.gates.length+1&&c.bends.every(x=>num(x,-46,46)));
+}
+function build(){
+ if(!valid(tracks))throw Error('Check the course settings.');
+ const data=rom.slice(),v=new DataView(data.buffer);
+ tracks.forEach((c,i)=>{
+  let pos=kit.config+i*128;
+  data.fill(0,pos,pos+128);
+  data.set(new TextEncoder().encode(c.name),pos);
+  data.set([c.gates.length,c.need,c.speed],pos+16);
+  data[pos+60]=Object.keys(kit.palette).indexOf(c.light);
+  data.set(c.gates,pos+19);data.set(c.bends,pos+39);
+  kit.palette[c.light].forEach((n,k)=>v.setUint16(pos+64+2*k,n,true));
+ });
+ data[334]=data[335]=0;
+ v.setUint16(334,data.reduce((a,b)=>a+b,0)&65535);
+ return data;
+}
+function download(blob,name){
+ const a=document.createElement('a');a.download=name;a.href=URL.createObjectURL(blob);
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+}
+function stop(){clearInterval(timer);timer=0;$('play').textContent='Preview course'}
+function remember(){
+ stop();message('');historyList.push(clone({tracks,gate,level}));if(historyList.length>80)historyList.shift()
+}
+function choose(label,active,fn){
+ const b=document.createElement('button');b.textContent=label;b.setAttribute('aria-pressed',active);b.onclick=fn;return b
+}
+const names=['Far left','Left','Center','Right','Far right'];
+function drawUI(){
+ const c=current(),n=c.gates.length;
+ $('tabs').replaceChildren(...tracks.map((v,i)=>choose((i+1)+' · '+v.name,i===level,()=>{stop();level=i;gate=0;drawUI()})));
+ $('name').value=c.name;$('light').value=c.light;$('need').max=n;$('need').value=c.need;
+ $('speed').value=c.speed;$('pace').textContent=c.speed;
+ $('add').disabled=n===20;$('remove').disabled=n===3;$('undo').disabled=!historyList.length;
+ $('course').replaceChildren(...c.gates.map((v,k)=>{
+  const b=choose(String(k+1).padStart(2,'0'),k===gate,()=>{stop();gate=k;drawUI()});
+  b.setAttribute('aria-label','Gate '+(k+1)+', '+names[v]);const s=document.createElement('span');
+  s.textContent='·····'.split('').map((x,i)=>i===v?'◆':x).join('');b.append(s);return b
+ }));
+ $('selected').textContent='Gate '+(gate+1)+' of '+n;
+ $('lane').replaceChildren(...names.map((name,j)=>{
+ const b=choose(['⇤','←','•','→','⇥'][j],c.gates[gate]===j,()=>{remember();c.gates[gate]=j;drawUI()});
+ b.title=name;b.setAttribute('aria-label',name);return b}));
+ $('entry').value=c.bends[gate];$('exit').value=c.bends[gate+1];
+ labels();preview(gate,198);
+}
+function labels(){
+ const bend=n=>n===0?'straight':Math.abs(n)+(n<0?' left':' right');
+ $('from').textContent=bend(current().bends[gate]);$('to').textContent=bend(current().bends[gate+1]);
+}
+function ink(ptr,x,y){const b=7-x;return (rom[ptr+2*y]>>b&1)+2*(rom[ptr+2*y+1]>>b&1)}
+function pixel(x,y,c){
+ if(x<0||y<0||x>=160||y>=128)return;
+ const n=(x+160*y)*4;
+ image.data[n]=(c&31)*8;image.data[n+1]=(c>>5&31)*8;image.data[n+2]=(c>>10&31)*8;image.data[n+3]=255;
+}
+function sprite(x,y,n,p){
+ for(let r=0;r<8;r++)for(let s=0;s<8;s++){
+  const v=ink(kit.obj+16*(n-180),s,r);if(v)pixel(x+s,y+r,kit.inks[4*p+v]);
+ }
+}
+function preview(k,phase,run=false){
+ const c=current(),pal=kit.palette[c.light],t=phase/255;
+ const goal=16*(c.gates[k]-2),before=k?16*(c.gates[k-1]-2):0,lane=run?Math.round(before+(goal-before)*Math.min(1,t*1.65)):0;
+ const bend=Math.round(c.bends[k]+(c.bends[k+1]-c.bends[k])*phase/256);
+ function scroll(y){
+  const j=y-56;if(j<0)return 48-bend;
+  return 48+Math.round(lane*(j+4)/104)-Math.round(bend*Math.pow(1-Math.min(48,j)/48,2))
+ }
+ for(let y=0;y<128;y++){
+  const shift=scroll(y);
+  for(let x=0;x<160;x++){
+   const u=(x+shift)&255,q=(y>>3)*32+(u>>3),f=rom[kit.attrs+q],n=rom[kit.tiles+q]+(f&8?256:0);
+   const base=n<kit.changes?({sunset:kit.raw,ice:0x6800,moon:0x6c00})[c.light]:kit.raw;
+   const ptr=n>=380?0x7000+(phase>>2&15)*96+(n-380)*16:base+n*16;
+   const v=ink(ptr,(u&7)^(f&32?7:0),(y&7)^(f&64?7:0));
+   pixel(x,y,pal[(f&7)*4+v]);
+  }
+ }
+ const y=Math.round(55+5000/(302-phase)-5000/302),h=y-55;
+ const x=128-scroll(y)+Math.round(goal*(h+4)/52),r=4+(h>>2),size=h<2?0:h<6?1:h<10?2:h<19?3:h<32?4:5;
+ for(const sign of [-1,1]){
+  const v=S.FLAG0+2*size,p=sign<0?2:3;
+  if(size>2)sprite(x+sign*r-4,y-15,v,p);sprite(x+sign*r-4,y-7,v+1,p);
+ }
+ sprite(x-4,y-6,h<10?S.GOLD2:h<30?S.GOLD1:S.GOLD0,5);
+ for(let j=0;j<3;j++)for(let i=0;i<3;i++)sprite(68+Math.trunc(lane/2)+8*i,84+8*j,S.HULL+3*j+i,0);
+ for(const d of [-1,1])for(let j=0;j<3;j++)sprite(76+Math.trunc(lane/2)+d*(7+3*j),105+5*j,S.SPRAY0+((j+phase)&3),4);
+ ctx.putImageData(image,0,0);$('position').textContent='Gate '+(k+1)+' / '+c.gates.length+' · '+names[c.gates[k]];
+}
+$('play').onclick=()=>{
+ if(timer){stop();drawUI();return}
+ tick=0;$('play').textContent='Stop preview';timer=setInterval(()=>{
+ const t=Math.floor(tick*current().speed/4);
+ if(t>=256*current().gates.length){stop();drawUI();return}
+ preview(t>>8,t&255,true);tick++
+ },1000/30)
+};
+$('name').onchange=e=>{const name=e.target.value.toUpperCase().trim();if(/^[A-Z0-9 ]{1,15}$/.test(name)){remember();current().name=name}else message('Use letters, numbers and spaces for the course name.');drawUI()};
+$('need').onchange=e=>{remember();current().need=Math.max(1,Math.min(current().gates.length,Math.round(+e.target.value)));drawUI()};
+$('light').onchange=e=>{remember();current().light=e.target.value;drawUI()};
+for(const key of ['speed','entry','exit']){
+ const el=$(key);
+ let editing=false;
+ el.oninput=()=>{if(!editing){remember();editing=true}
+ if(key==='speed'){current().speed=+el.value;$('pace').textContent=el.value}
+ else current().bends[gate+(key==='exit'?1:0)]=+el.value;
+ labels();preview(gate,198);$('undo').disabled=false};
+ el.onchange=()=>{editing=false}
+}
+$('add').onclick=()=>{remember();const c=current();c.bends.splice(gate+1,0,0);c.gates.splice(++gate,0,2);drawUI()};
+$('remove').onclick=()=>{remember();const c=current();c.gates.splice(gate,1);c.bends.splice(gate+1,1);c.need=Math.min(c.need,c.gates.length);gate=Math.min(gate,c.gates.length-1);drawUI()};
+$('shuffle').onclick=()=>{remember();const c=current();c.gates=c.gates.map(()=>Math.floor(Math.random()*5));c.bends=c.bends.map(()=>Math.floor(Math.random()*85)-42);drawUI()};
+$('reset').onclick=()=>{remember();tracks[level]=clone(kit.defaults[level]);gate=0;drawUI()};
+$('undo').onclick=()=>{stop();const u=historyList.pop();tracks=u.tracks;gate=u.gate;level=u.level;drawUI()};
+$('save').onclick=()=>{download(new Blob([JSON.stringify(tracks,null,2)+'\n'],{type:'application/json'}),'courses.json');message('Saved all three courses. Open the JSON file here to edit them again.')};
+$('export').onclick=()=>{download(new Blob([build()],{type:'application/octet-stream'}),'Wakebreak.gbc');message('Open Wakebreak.gbc in a Game Boy Color emulator to race.')};
+$('load').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+ try{const input=JSON.parse(await e.target.files[0].text());if(!valid(input))throw Error();
+ remember();tracks=input;level=gate=0;drawUI();message('Opened three courses.')}
+ catch{message('Choose a courses.json file saved by Turntable. Your current work is safe.')}
+ finally{e.target.value=''}
+};
+drawUI();
+</script></html>

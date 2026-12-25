@@ -2,6 +2,10 @@
 
 I wanted to see what else I could make with the rotating island from [Hollow Mountain](https://jaymargalus.com/thing-a-day/hollow-mountain/). Turntable is a little kit for making Game Boy Color games. This is an early demo and I’m still working on it.
 
+## Horizon preview
+
+[Download Horizon](https://github.com/poplicola/turntable/releases/download/horizon-preview.1/Turntable-Horizon.zip) or [browse the source and instructions](horizon/). Unzip it and open **Water Race.html** to draw a river course and export a playable Game Boy Color game. The kit also includes Highwater, a five-island adventure with a free camera, and an inspector that lets you compare two angles one pixel at a time.
+
 ## Start here
 
 In the full source folder, open **Turntable.html**. Choose **New project** to draw a map, or choose **Adventure** → **Try Clockwork Castle**. Select Brass Foundry, click **Preview** and drag to rotate. Use **Edit map** to move a prop and check the view again. The editor runs on your computer. Save your JSON before you close it.
@@ -12,7 +16,7 @@ In the full source folder, open **Turntable.html**. Choose **New project** to dr
 
 Look under **Games** for two numbered folders. Open **test/proof.png** in each one to see what changed. Keep **adventure.json** to edit the game. To play, ask your AI to launch **game.gbc** or run the play command printed after the test. Press Enter, walk right to the clocksmith and press A. To keep your chapter and gift between games, add `--resume` to the play command each time. Leave it off for a practice run that won’t touch your [checkpoint](docs/adventure.md#saves).
 
-This folder is the 1.7 preview. The [earlier public demo](https://github.com/poplicola/turntable/releases/download/v1.4.0-demo.1/Turntable-AI-demo.zip) is still available.
+The original 1.7 preview is still in the root folder. The [earlier public demo](https://github.com/poplicola/turntable/releases/download/v1.4.0-demo.1/Turntable-AI-demo.zip) is still available.
 
 ## Remix an Adventure
 

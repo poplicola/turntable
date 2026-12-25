@@ -1,0 +1,95 @@
+{
+  "rule": "gather",
+  "theme": "meadow",
+  "hero": "mage",
+  "item": "key",
+  "views": 128,
+  "camera": "perspective",
+  "auto_walk": true,
+  "colors": {},
+  "bridges": [],
+  "story": {
+    "intro": [
+      "THE TIDE IS RISING",
+      "GET 3 KEYS THEN GATE"
+    ],
+    "ending": [
+      [
+        "THE FLOODGATE OPENS",
+        "CROSS TO THE GARDENS"
+      ]
+    ]
+  },
+  "frequency": "",
+  "heights": [
+    "000000000000000",
+    "000000000000000",
+    "000000000000000",
+    "000000000000000",
+    "000220000222000",
+    "000222002222000",
+    "000111101111000",
+    "000000000000000",
+    "000000000000000",
+    "000000000000000",
+    "000000000000000",
+    "000000000000000",
+    "000000000000000",
+    "000000000000000",
+    "000000000000000"
+  ],
+  "title": "HIGHWATER",
+  "map": [
+    "~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~",
+    "~~~T.~~~~..H~~~",
+    "~~~.*.~~.>..~~~",
+    "~~~.=..~.=..~~~",
+    "~~~.===@===*~~~",
+    "~~~~^..=..^~~~~",
+    "~~~~~~.=.~~~~~~",
+    "~~~~~~*~~~~~~~~",
+    "~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~"
+  ],
+  "cinema": {
+    "zoom": true,
+    "flight": 1,
+    "shots": [
+      {
+        "x": 4,
+        "z": 6,
+        "lens": 0,
+        "frames": 257,
+        "circle": "swing-left"
+      },
+      {
+        "x": 10,
+        "z": 6,
+        "lens": 0,
+        "frames": 305,
+        "circle": "swing-right"
+      },
+      {
+        "x": 7,
+        "z": 7,
+        "lens": 2,
+        "frames": 50
+      }
+    ],
+    "orbit": false,
+    "dive": true,
+    "pocket": true,
+    "smooth": true,
+    "light": "dawn"
+  },
+  "scenery": "aerie",
+  "reflections": true,
+  "framing": "sweep",
+  "music": "off",
+  "medal": "land"
+}

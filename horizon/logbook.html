@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@@title@@ · Turntable Islands</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0f1b30;color:#fff6d7;font:16px/1.45 system-ui,sans-serif}main{width:min(1040px,94%);margin:32px auto}header,nav,footer,.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header,footer{justify-content:space-between}small,footer,.label,nav button{font:600 13px/1.5 ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;color:#91d9dd}
+h1,h2,p{margin:0}h1{font:650 clamp(29px,5vw,52px)/1.2 Georgia,serif}h2{font-size:clamp(21px,3vw,27px)}
+button,a{color:inherit;background:#1b3352;font:inherit;cursor:pointer;border-radius:8px;border:1px solid #305073;padding:9px 14px;text-decoration:none}
+button[aria-pressed=true],button:hover,a:hover{border-color:#f4c866;color:#f4c866}button:focus-visible,a:focus-visible{outline:3px solid #fff}
+nav{border-block:1px solid #305073;padding:12px 0;margin:20px 0}nav button[aria-pressed=true],header a{background:#ffd277;color:#10233c;font-weight:700}header a:hover{background:#ffdf9a;color:#13253e}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:start}
+img{display:block;image-rendering:pixelated;width:100%;height:auto}#screen{max-width:480px;margin:auto}
+#isles{display:grid;gap:5px}#isles button{display:flex;justify-content:space-between;align-items:center;padding:6px 13px;text-align:left}
+#isles img{width:42px}#isles strong{flex:auto;margin-left:15px;font:600 15px/1.3 ui-monospace,monospace}
+#isles button[aria-pressed=true]{background:#2a445f}section{margin-top:18px}.hint{color:#c9d9e7;max-width:42em;margin-top:10px}
+#strip{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;margin-top:10px}#strip button{padding:2px;min-width:21px;max-width:65px;flex:1;border-radius:3px}
+#strip button[aria-pressed=true]{box-shadow:0 0 0 1px #ffce67}
+footer{margin-top:25px;padding:15px 0;border-top:1px solid #305073;font-weight:500}
+#caption{display:block;text-align:center;margin-top:9px}#numbers{margin:6px 0;color:#ffc86b}
+@media(max-width:740px){main{margin:18px auto}.grid{grid-template-columns:1fr;gap:12px}nav{margin:14px 0}nav button{padding:7px 10px}#isles{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}#isles button{padding:8px}#isles strong{font-size:12px;margin-left:7px}#isles img{display:none}#screen{width:min(84vw,400px)}header a{padding:6px 10px;font-size:14px}}
+@media(max-width:530px){
+  header small{display:block;font-size:10px;letter-spacing:.01em}
+  header>div{max-width:65%}header a{margin-left:auto;font-size:13px}
+  header h1{font-size:26px;overflow-wrap:anywhere}
+  nav{display:flex;flex-wrap:nowrap;gap:5px;margin:11px 0;padding:9px 0}
+  nav button{flex:1;font-size:11px;letter-spacing:0;padding:8px 0}
+  #isles{grid-template-columns:1fr 1fr}#isles button{padding:6px;font-size:12px}
+  #isles strong{font-size:11px}section{margin-top:12px}
+  #strip{gap:3px}#strip button{padding:1px;min-width:17px}
+  .hint{font-size:14px}footer{font-size:11px;margin-top:14px}
+}
+</style>
+<main>
+<header><div><small>Turntable Islands / Captain’s log</small><h1>@@title@@</h1></div><a download href="./@@rom@@">Save ROM ↓</a></header>
+<nav aria-label="Voyages" id="tabs"></nav>
+<div class="grid">
+<div><div id="isles" aria-label="Islands"></div>
+<section aria-live="polite"><small id="place"></small><h2 id="name"></h2><div class="label" id="numbers"></div><p class="hint" id="hint"></p></section></div>
+<div><img id="screen" alt="" width="160" height="144"><div id="strip" aria-label="Screens from this mission"></div><small id="caption"></small></div>
+</div>
+<footer><a href="./Inspector.html">Explore terrain</a><span>PyBoy cleared @@count@@ missions in @@frames@@ frames</span><span>Route estimates · 160 × 144 captures</span></footer>
+</main>
+<script>
+const records=@@data@@, $=id=>document.getElementById(id), ink=d=>'data:image/png;base64,'+d[2];
+const trips={day:'Day voyage',night:'Night voyage',sky:'Sky trials'};
+const labels={align:'Line up',map:'Chart',locked:'On target',win:'Clear',harbor:'Home',intro:'Approach',path:'On foot'};
+let current,idx;
+function button(root,txt,fn,active){
+  const b=document.createElement('button');b.textContent=txt;b.onclick=fn;b.setAttribute('aria-pressed',active);root.append(b);return b
+}
+function frame(n){
+  idx=n;const f=current.frames[n];$('screen').src=ink(f);$('screen').alt=current.name+' / '+f[0];
+  $('caption').textContent=(labels[f[0]]||f[0])+' · frame '+f[1].toLocaleString('en-US');
+  Array.from($('strip').children).forEach((b,i)=>b.setAttribute('aria-pressed',n===i))
+}
+function choose(m,k){
+  const group=records.filter(r=>r.trip===m);
+  current=group[k-1];
+  for(const id of ['tabs','isles','strip'])$(id).replaceChildren();
+  for(const trip of Object.keys(trips))if(records.some(r=>r.trip===trip))button($('tabs'),trips[trip],()=>choose(trip,k),trip===m);
+  for(const row of group){
+    const b=button($('isles'),'0'+row.i,()=>choose(m,row.i),row===current);
+    const title=document.createElement('strong');title.textContent=row.name;
+    const art=new Image();art.alt='';art.src=ink(row.frames[row.focus]);b.append(title,art)
+  }
+  $('place').textContent=trips[m]+' / '+k+' of '+group.length;
+  $('name').textContent=current.name;
+  $('numbers').textContent=current.moves+' moves · '+current.turns+' quarter turn'+(current.turns===1?'':'s');
+  $('hint').textContent=current.hint;
+  current.frames.forEach((f,i)=>{
+    const b=button($('strip'),'',()=>frame(i),false);const pic=new Image();pic.src=ink(f);pic.alt=f[0]+' '+f[1];b.append(pic)
+  });
+  frame(current.focus)
+}
+document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();const n=current.frames.length;frame((idx+(e.key==='ArrowLeft'?-1:1)+n)%n)}});
+choose('day',1)
+</script></html>

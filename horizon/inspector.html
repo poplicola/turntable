@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>Turntable · Inside an island</title>
+<style>
+*{box-sizing:border-box}body{background:#0b161c;color:#f2f1df;margin:auto;padding:24px 18px;max-width:1030px;font:16px/1.45 system-ui,sans-serif}header,.bar,nav,footer{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:1px solid #334950;padding:0 0 14px}header b{font-size:20px}h1{font-size:clamp(21px,5vw,34px);margin:0;letter-spacing:-.04em}
+header span,small,label,output,footer{color:#a1babb;font:13px/1.45 ui-monospace,monospace}
+nav{margin:22px 0}button,select{background:#182b33;color:inherit;padding:10px;border-radius:5px;border:1px solid #40575c;font:bold 14px system-ui;cursor:pointer}
+button:hover,select:hover{border-color:#efae5c}button:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid #f8cb64}input{accent-color:#ffca72}
+main{display:grid;grid-template-columns: minmax(0,1.55fr) minmax(285px,1fr);gap:26px}
+canvas{image-rendering:pixelated;display:block;max-width:100%}#world{width:100%;cursor:crosshair;background:#061013}
+#world,#tile,#atlas{outline:1px solid #40575c}#atlas{width:100%;cursor:pointer}
+aside,section{min-width:0}
+#play{color:#122328;background:#a7ead2;min-width:84px}
+#angle{width:100%;margin:18px 0 10px;height:20px}
+#tile{width:94px}#info{font:13px/1.65 ui-monospace,monospace;white-space:pre-wrap;color:#a7ead2}
+h2{font-size:18px;margin:0 0 10px}p{color:#b1c9c8;font-size:14px;margin:10px 0}
+#bytes{color:#ffca72;font:14px/1.6 ui-monospace,monospace;word-spacing:4px}
+#swatch{height:9px;margin:12px 0}footer{border-top:1px solid #334950;margin-top:20px;padding:14px 0}
+a{color:#a7ead2}.group{display:flex;align-items:center;gap:7px}#inspect{display:flex;align-items:center;gap:17px}
+@media(max-width:750px){main{grid-template-columns:1fr}body{padding:16px 12px}nav{margin:14px 0}select{padding:9px 6px}#atlas{max-width:400px}}
+
+#route{border-block:1px solid #334950;margin:18px 0 12px;padding:14px 0;display:grid;grid-template-columns:minmax(102px,1fr) 1.8fr;gap:16px;align-items:center}
+#plan{cursor:crosshair;width:100%;max-width:160px;outline:1px solid #40575c}
+#point{max-width:100%;margin:6px 0}#where{color:#a7ead2}
+#route p{margin:2px 0}#route h2{margin-bottom:4px}#read{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+#read button{padding:6px 10px}
+
+#motion{border-block-start:1px solid #334950;padding-top:16px;margin-top:18px}
+#motion summary{font-weight:700;color:#a7ead2;cursor:pointer}
+#pair{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:18px}
+#pair canvas,#chart{width:100%;margin:6px 0}
+#chart{height:76px;cursor:crosshair;background:#061013;touch-action:pan-y}
+#motion .bar{margin:12px 0}
+#motion button{min-width:40px}
+@media(max-width:600px){#pair{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}#pair div:last-child{grid-column:1/-1;width:65%;justify-self:center}}
+</style>
+<header><b>◈ Turntable</b><span id=size></span></header>
+<nav><h1>Inside an island</h1>
+<div class=bar><select id=island aria-label=Island></select><select id=lens aria-label=Camera><option>Ground</option><option>Survey</option><option>Sky</option></select>
+<select id=light aria-label=Lighting></select></div></nav>
+<main><section>
+<canvas id=world width=512 height=448 tabindex=0 aria-label="Terrain tiles. Use arrow keys to select a tile."></canvas>
+<input type=range min=0 max=127 value=0 id=angle aria-label="Orbit angle">
+<div class=bar><div class=group><button id=back aria-label="Previous angle">←</button><button id=play>Rotate</button><button id=next aria-label="Next angle">→</button></div>
+<output id=status></output>
+<label><input type=checkbox id=grid> Grid</label></div>
+<p>Pick a square on the island to trace its pixels back to the cartridge. The outline shows the camera at your selected position.</p>
+<div id=route>
+<canvas id=plan width=150 height=150 aria-label="Island map. Select a destination from the adjacent list or click a walking tile."></canvas>
+<div><h2>Follow a landmark</h2><select id=point aria-label="Landmark"></select>
+<p id=where></p><p>Choose a destination or click the map. Gold marks pickups and rings. Coral marks the exit.</p>
+<div id=read><button id=locate>Find tile</button><button id=save>Save view</button></div></div></div>
+</section>
+<aside><h2>8 × 8 pixels</h2>
+<div id=inspect><canvas width=8 height=8 id=tile></canvas><div id=info></div></div>
+<div id=swatch></div><div id=bytes></div>
+<h2 style="margin-top:18px">Pattern bank</h2>
+<canvas id=atlas width=160 height=96 aria-label="Patterns used by this view"></canvas>
+<p id=share></p>
+<label><input id=highlight type=checkbox> Highlight every use of this pattern</label></aside></main>
+<details id=motion>
+<summary>Check a turn</summary>
+<div id=pair>
+<div><small id=prior>Previous</small><canvas id=before width=160 height=128></canvas></div>
+<div><small id=now>Current</small><canvas id=after width=160 height=128></canvas></div>
+<div><small>Changed pixels</small><canvas id=diff width=160 height=128 aria-label="Changed pixels in gold"></canvas></div>
+</div>
+<div class=bar>
+<div class=group><button id=prevSample aria-label="Previous pair">←</button><button id=peak>Largest change</button><button id=nextSample aria-label="Next pair">→</button></div>
+<output id=score></output></div>
+<small id=scale></small>
+<canvas id=chart width=1024 height=76 role=slider aria-label="Select turn angle" tabindex=0 aria-valuemin=1></canvas>
+<p>Each bar counts terrain pixels that change color from the preceding angle. Gold marks the current step. Select a bar or use the arrows to compare. A tall bar can mean a camera move, a fast turn or a distracting flicker. Check the frames to tell which.</p>
+</details>
+<footer><span>Terrain only · Characters and HUD live on separate layers</span><a href="https://bxfoundry.com/bx3d/oblo_inspector/">Inspired by Benj Edwards’ ROM inspector ↗</a></footer>
+<script>
+'use strict';
+const game=/*ROM*/, $=id=>document.getElementById(id),B=16384;
+const world=$('world'),g=world.getContext('2d'),atlas=$('atlas'),a=atlas.getContext('2d'),tile=$('tile'),t=tile.getContext('2d');
+const picture=document.createElement('canvas');picture.width=256;picture.height=224;
+const ctx=picture.getContext('2d'),img=ctx.createImageData(256,224),bank=a.createImageData(160,96);
+const island=$('island'),lens=$('lens'),light=$('light'),angle=$('angle');
+const hex=(n,len=2)=>n.toString(16).padStart(len,'0').toUpperCase();
+let focusCell=0,mission,spots;
+let m,rom,z,view,at,pat,att,cut,shared,ext,offset,rows,x0,y0,palette,chosen=14*32+16,timer;
+game.maps.forEach((d,i)=>island.add(new Option(d.title,i)));
+game.maps[0].inks.forEach((_,i)=>light.add(new Option(['Day','Night','Flight'][i],i)));
+$('size').textContent=game.size+' MiB · '+game.maps.length+' islands · '+game.maps.length*192+' views';
+function setup(){
+ m=game.maps[island.selectedIndex];rom=Uint8Array.from(atob(m.data),v=>v.charCodeAt(0));landmarks();
+}
+function landmarks(){
+ mission=m.journeys[light.selectedIndex];spots=mission.cells;
+ $('point').replaceChildren(...spots.map((cell,i)=>{
+  const name=i===0?'Start':i===spots.length-1?'Exit':mission.directions.length?'Ring '+i+' · face '+['N','E','S','W'][mission.directions[i-1]]:'Pickup '+i;
+  return new Option(name,cell)
+ }));
+ focusCell=spots[0];draw();
+}
+function focusOn(cell){
+ if(cell<0||cell>=225)return;
+ if(m.lookup[cell]===255&&lens.selectedIndex===0){
+  lens.selectedIndex=1;lens.onchange();
+ }
+ focusCell=cell;
+ if($('point').options.length>spots.length)$('point').remove(spots.length);
+ if(!spots.includes(cell))$('point').add(new Option('Map position',cell));
+ $('point').value=String(cell);draw()
+}
+function pin(){
+ const n=z?focusCell:m.lookup[focusCell];
+ if(n===255)return;
+ const pos=(z===2?at+1360:at+3328)+2*n;
+ return [rom[pos],rom[pos+1]];
+}
+function plan(){
+ const p=$('plan').getContext('2d');
+ for(let i=0;i<225;i++){
+  const x=i%15*10,y=Math.floor(i/15)*10,c=mission.terrain[i];
+  p.fillStyle=c==='~'?'#173849':'.=@*>+'.includes(c)?'#77aea5':'#35515b';p.fillRect(x,y,10,10);
+  if(spots.includes(i)){
+    p.fillStyle=i===spots[0]?'#fff':i===spots[spots.length-1]?'#ff826f':'#ffcd4c';
+    p.fillRect(x+1,y+1,8,8)
+  }
+ }
+ p.strokeStyle='#fff';p.lineWidth=2;
+ p.strokeRect(focusCell%15*10+1,Math.floor(focusCell/15)*10+1,8,8);
+ const pos=pin();
+ $('where').textContent='Map '+(focusCell%15)+', '+Math.floor(focusCell/15)+(pos?' · Pixel '+pos.join(', '):' · Use Survey');
+ $('locate').disabled=!pos;
+ if(pos){
+  const x=2*pos[0],y=2*pos[1];
+  g.strokeStyle='#071319';g.lineWidth=5;g.beginPath();g.arc(x,y,8,0,2*Math.PI);g.stroke();
+  g.strokeStyle='#a7ead2';g.lineWidth=2;g.stroke();g.lineWidth=1
+ }
+}
+function selectView(index=+angle.value){
+ z=lens.selectedIndex;view=index;
+ const q=z?8:32,idx=view%2?4:Math.floor(view/q);
+ cut=z===2?64:96;
+ shared=(40+z)*B+idx*(240-cut)*16;
+ if(z===2){
+  at=view*B+14336;ext=view<14?(40+Math.floor(view/7))*B+11520+view%7*688:view<16?42*B+14080+(view-14)*688:43*B+Math.floor((view-16)/2)*8192+6400+view%2*688;
+  pat=at+336;att=pat+512;offset=128;rows=512;x0=48;y0=32;
+ }else{
+  at=(z*32+Math.floor(view/4))*B+(view%4)*(z?4096:3584);pat=at+1536;att=pat+896;offset=0;rows=896;
+  if(!z&&m.lookup[focusCell]===255){focusCell=m.anchor;$('point').selectedIndex=0}
+  const pos=at+3328+2*(z?focusCell:m.lookup[focusCell]);
+  x0=Math.max(0,Math.min(96,rom[pos]-80));y0=Math.max(0,Math.min(96,rom[pos+1]-72));
+ }
+ const inks=m.inks[light.selectedIndex];
+ palette=Array.from({length:32},(_,i)=>{const n=inks[i*2]+256*inks[2*i+1];return [n%32*8,(n>>5&31)*8,(n>>10&31)*8]});
+}
+function address(id){return id>=cut?shared+(id-cut)*16:z===2&&id>=21?ext+(id-21)*16:at+id*16}
+function paint(dst,w,k,id,f){
+ const p=address(id);
+ for(let y=0;y<8;y++){
+  const off=p+2*(f&64?7-y:y),lo=rom[off],hi=rom[off+1];
+  let out=(Math.floor(k/(w/8))*8*w+k%(w/8)*8+y*w)*4;
+  for(let x=0;x<8;x++){
+   const b=f&32?x:7-x,col=palette[4*(f&7)+(lo>>b&1)+2*(hi>>b&1)];
+   dst[out++]=col[0];dst[out++]=col[1];dst[out++]=col[2];dst[out++]=255;
+  }
+ }
+}
+// Compare the exact same camera crops as Save view. Keep one orbit,
+ // rebuilding it only when the camera target, terrain or palette changes.
+const motion=$('motion'),chart=$('chart'),graph=chart.getContext('2d');
+const mask=ctx.createImageData(160,128);
+let lastOrbit='',samples,changes,peak;
+function scanOrbit(){
+ const start=view,count=+angle.max+1;
+ const scratch=document.createElement('canvas');scratch.width=256;scratch.height=224;
+ const canvas=scratch.getContext('2d',{willReadFrequently:true});
+ const frame=canvas.createImageData(256,224);
+ samples=[];
+ for(let n=0;n<count;n++){
+  selectView(n);
+  // The sky lens occupies only the middle 16 rows of the background.
+  const first=Math.floor(y0/8),end=Math.ceil((y0+128)/8);
+  for(let y=first;y<end;y++)for(let x=x0>>3;x<Math.ceil((x0+160)/8);x++){
+   const k=y*32+x,i=k-offset;
+   paint(frame.data,256,k,rom[pat+i]^128,rom[att+i]);
+  }
+  canvas.putImageData(frame,0,0);
+  const crop=canvas.getImageData(x0,y0,160,128);
+  samples.push({crop,pixels:new Uint32Array(crop.data.buffer)});
+ }
+ selectView(start);
+ changes=samples.map(({pixels},i)=>{
+  const prev=samples[(i+count-1)%count].pixels;
+  let total=0;
+  for(let k=0;k<pixels.length;k++)if(pixels[k]!==prev[k])total++;
+  return total;
+ });
+ peak=changes.indexOf(Math.max(...changes));
+}
+function compareTurn(){
+ if(!motion.open)return;
+ const key=[island.selectedIndex,z,light.selectedIndex,focusCell].join('/');
+ if(key!==lastOrbit){scanOrbit();lastOrbit=key}
+ const count=samples.length,prev=(view+count-1)%count;
+ const left=samples[prev],right=samples[view];
+ $('before').getContext('2d').putImageData(left.crop,0,0);
+ $('after').getContext('2d').putImageData(right.crop,0,0);
+ $('prior').textContent='From '+(prev+1)+' / '+count;
+ $('now').textContent='To '+(view+1)+' / '+count;
+ for(let i=0;i<right.pixels.length;i++){
+  const changed=left.pixels[i]!==right.pixels[i],j=i*4;
+  mask.data[j]=changed?255:6;mask.data[j+1]=changed?197:16;
+  mask.data[j+2]=changed?86:19;mask.data[j+3]=255;
+ }
+ $('diff').getContext('2d').putImageData(mask,0,0);
+ const pixels=changes[view];
+ $('score').textContent=pixels.toLocaleString('en-US')+' pixels · '+(pixels*100/20480).toFixed(1)+'%';
+ graph.clearRect(0,0,chart.width,chart.height);
+ const w=chart.width/count,top=Math.max(1,changes[peak]);
+ $('scale').textContent='One full turn · Peak '+(100*changes[peak]/20480).toFixed(1)+'% · Average '+(changes.reduce((a,b)=>a+b,0)*100/(count*20480)).toFixed(1)+'%';
+ changes.forEach((value,i)=>{
+  graph.fillStyle=i===view?'#ffca72':'#83cfc2';
+  const h=Math.max(1,Math.round(value/top*76));
+  graph.fillRect(i*w,76-h,w-1,h);
+ });
+ chart.setAttribute('aria-valuemax',count);chart.setAttribute('aria-valuenow',view+1);
+ chart.setAttribute('aria-valuetext','Step '+(view+1)+', '+pixels+' changed pixels');
+}
+motion.ontoggle=()=>{stop();compareTurn()};
+$('peak').onclick=()=>{stop();angle.value=peak;draw()};
+$('prevSample').onclick=()=>{stop();step(-1)};
+$('nextSample').onclick=()=>{stop();step(1)};
+chart.onclick=e=>{stop();angle.value=cell(e,samples.length,1);draw()};
+chart.onkeydown=e=>{
+ if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+ e.preventDefault();stop();
+ if(e.key==='Home'||e.key==='End'){angle.value=e.key==='Home'?0:angle.max;draw()}
+ else step(e.key==='ArrowLeft'?-1:1)
+};
+function draw(){
+ selectView();img.data.fill(0);
+ const uses=new Uint16Array(240),colors=new Uint8Array(240);
+ if(chosen<offset||chosen>=offset+rows)chosen=14*32+16;
+ const pick=chosen-offset,id=rom[pat+pick]^128,attr=rom[att+pick],p=address(id);
+ for(let i=0;i<rows;i++){
+  const n=rom[pat+i]^128,f=rom[att+i];uses[n]++;colors[n]=f&7;paint(img.data,256,i+offset,n,f);
+ }
+ ctx.putImageData(img,0,0);
+ g.imageSmoothingEnabled=false;g.clearRect(0,0,512,448);g.drawImage(picture,0,0,512,448);
+ g.strokeStyle='#ffffffa0';g.strokeRect(x0*2+.5,y0*2+.5,319,255);
+ if($('grid').checked){
+  g.strokeStyle='#ffffff38';g.beginPath();
+  for(let x=0;x<512;x+=16){g.moveTo(x+.5,0);g.lineTo(x+.5,448)}
+  for(let y=0;y<448;y+=16){g.moveTo(0,y+.5);g.lineTo(512,y+.5)}g.stroke();
+ }
+ if($('highlight').checked)for(let i=0;i<rows;i++)if((rom[pat+i]^128)===id){g.fillStyle='#ffb10084';g.fillRect((i+offset)%32*16,Math.floor((i+offset)/32)*16,16,16)}
+ plan();
+ const x=chosen%32,y=Math.floor(chosen/32);
+ t.drawImage(picture,x*8,y*8,8,8,0,0,8,8);
+ g.strokeStyle='#ffcd4c';g.lineWidth=2;g.strokeRect(16*x+1,16*y+1,14,14);g.lineWidth=1;
+ for(let n=0;n<240;n++)paint(bank.data,160,n,n,colors[n]);
+ a.putImageData(bank,0,0);
+ for(let n=0;n<240;n++)if(!uses[n]){a.fillStyle='#08151de0';a.fillRect(n%20*8,Math.floor(n/20)*8,8,8)}
+ a.strokeStyle='#ffcd4c';a.strokeRect(id%20*8+.5,Math.floor(id/20)*8+.5,7,7);
+ const pos=m.base+p;
+ $('info').textContent='Pattern '+id+' · '+(id<cut?'Local':'Shared')+'\nBank '+Math.floor(pos/B)+' · $'+hex(pos,6)+'\nPalette '+(attr&7)+' · '+['Normal','Flip X','Flip Y','Flip XY'][attr>>5&3]+'\n'+uses[id]+' uses in view';
+ $('swatch').style.background='linear-gradient(to right,'+palette.slice((attr&7)*4,(attr&7)*4+4).map((c,i)=>'rgb('+c.join(',')+') '+i*25+'% '+(i+1)*25+'%').join(',')+')';
+ const bytes=Array.from(rom.slice(p,p+16),x=>hex(x));$('bytes').innerHTML=bytes.slice(0,8).join(' ')+'<br>'+bytes.slice(8).join(' ');
+ $('share').textContent=uses.filter(n=>n>0).length+' patterns cover '+rows+' tiles. '+cut+' slots change with the view and '+(240-cut)+' come from a shared bank. Dimmed slots are idle.';
+ compareTurn();
+ $('status').textContent=(view*360/(+angle.max+1)).toFixed(1)+'° · '+(view+1)+'/'+(+angle.max+1);
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Rotate'}
+function step(d){const n=+angle.max+1;angle.value=(+angle.value+d+n)%n;draw()}
+island.onchange=setup;
+lens.onchange=()=>{let ratio=+angle.value/(+angle.max+1);angle.max=lens.selectedIndex?31:127;angle.value=Math.floor(ratio*(+angle.max+1));draw()};
+angle.oninput=()=>{stop();draw()};light.onchange=landmarks;$('grid').onchange=$('highlight').onchange=draw;
+$('play').onclick=()=>{if(timer)return stop();$('play').textContent='Pause';timer=setInterval(()=>step(1),65)};
+$('back').onclick=()=>{stop();step(-1)};$('next').onclick=()=>{stop();step(1)};
+function cell(e,w,h){const r=e.currentTarget.getBoundingClientRect();return Math.floor((e.clientY-r.top)*h/r.height)*w+Math.floor((e.clientX-r.left)*w/r.width)}
+world.onclick=e=>{stop();chosen=cell(e,32,28);draw()};
+world.onkeydown=e=>{let d={ArrowRight:1,ArrowLeft:-1,ArrowUp:-32,ArrowDown:32}[e.key];if(d){e.preventDefault();stop();chosen=Math.max(offset,Math.min(offset+rows-1,chosen+d));draw()}};
+atlas.onclick=e=>{stop();const n=cell(e,20,12);for(let j=0;j<rows;j++)if((rom[pat+j]^128)===n){chosen=j+offset;draw();break}};
+$('point').onchange=()=>focusOn(+$('point').value);
+$('plan').onclick=e=>{const i=cell(e,15,15);if('.=@*>+'.includes(mission.terrain[i])||spots.includes(i))focusOn(i)};
+$('locate').onclick=()=>{stop();const [x,y]=pin();chosen=(y>>3)*32+(x>>3);draw()};
+$('save').onclick=()=>{
+ const c=document.createElement('canvas');c.width=160;c.height=128;
+ c.getContext('2d').drawImage(picture,x0,y0,160,128,0,0,160,128);
+ const a=document.createElement('a');a.href=c.toDataURL('image/png');a.download=m.title+'-'+lens.value+'-'+light.value+'-'+view+'.png';a.click()
+};
+setup();
+function openMotion(){
+ if(location.hash!=='#motion')return;
+ motion.open=true;
+ motion.scrollIntoView();
+}
+window.addEventListener('hashchange',openMotion);
+openMotion();
+</script></html>
