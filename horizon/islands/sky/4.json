@@ -19,5 +19,10 @@
   ],
   "height": "LHLH",
   "facing": "ESWN",
-  "wind": 154
+  "wind": 154,
+  "music": {
+    "theme": "thermals",
+    "frames": 13,
+    "transpose": 3
+  }
 }

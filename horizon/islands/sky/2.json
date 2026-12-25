@@ -15,5 +15,10 @@
   ],
   "height": "LHL",
   "facing": "EES",
-  "wind": 204
+  "wind": 204,
+  "music": {
+    "theme": "regatta",
+    "frames": 15,
+    "transpose": 1
+  }
 }

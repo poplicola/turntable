@@ -27,6 +27,9 @@ static void panorama(void) {
     if(!display_page) angle=(angle+4)&127;
     for (;;) {
         upload(angle);drain();
+        /* Do the banked work after the terrain copy. Read direction
+         * buttons as soon as the new camera becomes visible. */
+        music();
         vsync();
         lookout=angle+1;
         LCDC_REG=LCDCF_ON|LCDCF_BGON|(display_page?LCDCF_BG9C00:0);
@@ -56,7 +59,7 @@ static void panorama(void) {
                 angle=(angle+4)&127;
                 break;
             }
-            vsync();
+            music();vsync();
         }
     }
 resume:

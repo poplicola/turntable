@@ -67,7 +67,15 @@
   "scenery": "aerie",
   "reflections": true,
   "framing": "sweep",
-  "music": "off",
+  "music": {
+    "theme": "lantern",
+    "frames": 20,
+    "notes": "C#4 - G#4 - - E4 D#4 - A3 - C#4 E4 - G#4 - - G#4 - B4 - F#4 E4 - - D#4 - F#4 - B3 - - - C#4 - E4 - - C#4 B3 - A3 C#4 - D#4 E4 - - - D#4 - B3 - G#3 - D#4 - C#4 - - - G#3 - B3 -",
+    "cues": {
+      "pickup": "C#5 G#5",
+      "clear": "C#4 G#4 B4 C#5"
+    }
+  },
   "medal": "shortest",
   "patrol": [
     [

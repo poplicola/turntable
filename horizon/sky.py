@@ -18,10 +18,7 @@ def generate(w, stage, seed):
     origin = world.cells(w).index("@")
     gate = world.cells(w).index(">")
     choices = [
-        x + 15 * z
-        for x in range(2, 13)
-        for z in range(2, 13)
-        if x + 15 * z not in (origin, gate)
+        x + 15 * z for x in range(2, 13) for z in range(2, 13) if x + 15 * z not in (origin, gate)
     ]
     best = None
     for _ in range(650):
@@ -43,11 +40,13 @@ def generate(w, stage, seed):
 
 def read(path, w):
     try:
-        s = json.loads(
-            path.read_text(encoding="utf-8-sig"), object_pairs_hook=world._pairs
-        )
-        if not isinstance(s, dict) or set(s) != {"height", "facing", "wind", "rings"}:
+        s = json.loads(path.read_text(encoding="utf-8-sig"), object_pairs_hook=world._pairs)
+        if not isinstance(s, dict) or set(s) - {"music"} != {"height", "facing", "wind", "rings"}:
             raise ValueError("Supply rings, height, facing and wind")
+        if "music" in s:
+            from soundtrack import validate
+
+            validate(s["music"])
         points = s["rings"]
         if not isinstance(points, list) or not 2 <= len(points) <= 5:
             raise ValueError("Use two to five rings")
@@ -59,9 +58,7 @@ def read(path, w):
         ):
             raise ValueError("Use [x,z] coordinates from 1 to 13")
         cells = [x + 15 * z for x, z in points]
-        if len(set(cells)) != len(cells) or any(
-            world.cells(w)[p] in "@>" for p in cells
-        ):
+        if len(set(cells)) != len(cells) or any(world.cells(w)[p] in "@>" for p in cells):
             raise ValueError("Keep the rings, start and gate separate")
         for key, alphabet in [("height", "LH"), ("facing", "NESW")]:
             if (
@@ -91,8 +88,7 @@ def describe(s, w):
         title=w["title"],
         moves=sum(span(a, b) for a, b in zip(nodes, nodes[1:])),
         quarter_turns=sum(
-            len(turns("NESW".index(a), "NESW".index(b)))
-            for a, b in zip(headings, headings[1:])
+            len(turns("NESW".index(a), "NESW".index(b))) for a, b in zip(headings, headings[1:])
         ),
         height_changes=sum(a != b for a, b in zip(h, h[1:])),
         pickups=len(s["rings"]),

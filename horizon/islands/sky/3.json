@@ -19,5 +19,10 @@
   ],
   "height": "HLHL",
   "facing": "WNSW",
-  "wind": 180
+  "wind": 180,
+  "music": {
+    "theme": "drift",
+    "frames": 14,
+    "transpose": 2
+  }
 }

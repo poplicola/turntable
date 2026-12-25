@@ -23,7 +23,7 @@ main{display:grid;grid-template-columns:minmax(290px,1.05fr) minmax(0,1fr);gap:3
 canvas{width:100%;display:block;image-rendering:pixelated;outline:1px solid var(--edge);background:#111b34}
 .preview{align-self:start;position:sticky;top:20px}
 .preview .row{margin:13px 0}
-aside{display:grid;gap:15px;min-width:0}
+aside{display:grid;align-content:start;gap:22px;min-width:0}
 .settings{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(110px,1fr);gap:12px}
 label{display:block;color:var(--mist);font-size:14px;font-weight:500;min-width:0}
 input,select{display:block;width:100%;margin-top:5px;color:var(--foam)}
@@ -42,6 +42,14 @@ legend{font-size:13px;color:var(--sun);padding:0 6px}
 footer{margin-top:20px;padding:16px 0;border-top:1px solid var(--edge)}
 summary{cursor:pointer}details{color:var(--mist);font-size:14px}details p{margin:10px 0}
 @media(max-width:770px){body{padding:16px}main{grid-template-columns:1fr;gap:16px}.preview{position:static}canvas{max-width:500px;margin:auto}nav button{font-size:12px;padding:10px 5px}button{padding:8px 10px}header{gap:15px}.settings{gap:10px}#course span{font-size:11px}}
+#sound{margin-top:14px}#sound .row{margin:0 0 8px}#sound .actions{margin:10px 0}
+#song{max-width:100%;flex:1;min-width:110px;width:auto}#sound small{display:block;line-height:1.45}#sound input[type=text]{font:14px/1.4 ui-monospace,monospace;text-transform:uppercase}
+#theme{color:var(--aqua);font:13px ui-monospace,monospace;text-transform:capitalize}
+#sound details label{margin:10px 0}
+#sound input[type=checkbox]{display:inline-block;width:auto;margin-right:6px}
+#sound .cues{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px}
+#sound p{margin:.4em 0;font-size:14px}
+#sound input::placeholder{color:#9ebdc4}
 </style>
 <header><strong>◈ Turntable <small> / Channel</small></strong><div class=actions>
 <button id=load>Open JSON</button><input type=file id=file accept=".json,application/json" hidden style="display:none">
@@ -53,6 +61,22 @@ summary{cursor:pointer}details{color:var(--mist);font-size:14px}details p{margin
 <div class=row><button id=play>Preview course</button><output id=position></output></div>
 <details><summary>How to play the ROM</summary><p>Choose a course with left or right. Press A to race. Steer through the flags, hold A to boost or B to brake. Start pauses the race. Your best score lasts until you switch the game off.</p>
 <p>The preview shows the route. Open the downloaded cartridge in a Game Boy Color emulator to drive it.</p></details>
+<fieldset id=sound><legend>Soundtrack</legend>
+<div class=row><select id=song aria-label="Music"><option value=auto>Match the light</option><option value=effects>Effects only</option><option value=off>Silent</option></select><button id=listen>Listen</button></div>
+<output id=theme></output>
+<div class=actions><button data-cue=4>Gate</button><button data-cue=12>Miss</button><button data-cue=8>Finish</button></div>
+<details><summary>Write a melody</summary><p>Enter 8, 16, 32 or 64 notes between C3 and B6. A dash lets the previous note fade. Clear the box to use the theme’s melody.</p>
+<label>Notes<input id=notes type=text placeholder="8 notes separated by spaces" spellcheck=false></label>
+<label>Tempo <output id=bpm></output><input id=tempo type=range min=8 max=28 step=1></label>
+<label><input type=checkbox id=fx>Play sound effects</label>
+<p>Try one to four notes for each cue. Leave a field blank to use the theme’s notes.</p>
+<div class=cues>
+<label>Gate<input id=pickup type=text spellcheck=false></label>
+<label>Miss<input id=hurt type=text spellcheck=false></label>
+<label>Finish<input id=clear type=text spellcheck=false></label>
+</div>
+<button id=echo>Use melody for gate</button></details>
+<small>Listen previews the notes. Play the cartridge to hear the Game Boy mix.</small></fieldset>
 <p id=status role=status></p></section>
 <aside>
 <div class=settings>
@@ -76,10 +100,178 @@ const kit=/*KIT*/,$=id=>document.getElementById(id),clone=d=>JSON.parse(JSON.str
 const rom=Uint8Array.from(atob(kit.rom),ch=>ch.charCodeAt(0)),S=kit.sprites,ctx=$('screen').getContext('2d'),image=ctx.createImageData(160,128);
 let tracks=kit.courses,level=0,gate=0,historyList=[],timer=0,tick=0;
 const current=()=>tracks[level],message=s=>$('status').textContent=s;
+// Keep custom scores from the Python kit editable across browser round trips.
+const presets=kit.music, songNames=Object.keys(presets);
+function note(s){
+ if(s==='-')return 0;
+ if(typeof s!=='string'||!/^[A-G]#?[3-6]$/.test(s)||/^[EB]#/.test(s))throw Error('Use notes C3 to B6, sharps or a dash.');
+ return 1+(Number(s.at(-1))-2)*12+'C D EF G A B'.indexOf(s[0])+Number(s.includes('#'));
+}
+function phrase(text,cue=false){
+ if(typeof text!=='string')throw Error('Use spaces between notes.');
+ const list=text.trim().split(/\s+/);
+ if(cue?(list.length>4||list.includes('-')):![8,16,32,64].includes(list.length))throw Error(cue?'Use 1 to 4 notes.':'Use 8, 16, 32 or 64 notes.');
+ return list.map(note);
+}
+function compile(c){
+ const spec=c.music===undefined?'auto':c.music,raw=typeof spec==='string'?{theme:spec}:spec;
+ if(!raw||Array.isArray(raw)||typeof raw!=='object'||!Object.keys(raw).length||Object.keys(raw).some(k=>!['theme','frames','transpose','notes','cues','sfx'].includes(k)))throw Error('Invalid sound options.');
+ const name=raw.theme===undefined?'auto':raw.theme;
+ if(typeof spec==='string'&&name==='off')return new Uint8Array(128);
+ const effects=typeof spec==='string'&&name==='effects';
+ const key=(name==='auto'||effects)?kit.lights[c.light]:name;
+ if(typeof key!=='string'||!Object.hasOwn(presets,key))throw Error('Choose a soundtrack.');
+ const d=new Uint8Array(presets[key]);
+ if(effects)d[0]=2;
+ if('sfx' in raw){
+  if(typeof raw.sfx!=='boolean')throw Error('Check the effects switch.');
+  if(!raw.sfx)d[0]=1;
+ }
+ if('frames' in raw){
+  if(!Number.isInteger(raw.frames)||raw.frames<8||raw.frames>28)throw Error('Use 8 to 28 frames.');
+  d[1]=raw.frames;
+ }
+ if('transpose' in raw){
+  const shift=raw.transpose;
+  if(!Number.isInteger(shift)||shift<-5||shift>5)throw Error('Choose a shift from -5 to 5.');
+  for(let i=4;i<128;i++)if(d[i])d[i]+=shift+(i>=80&&i<112&&kit.roots[key]+shift<0?12:0);
+ }
+ if('notes' in raw){
+  const notes=phrase(raw.notes);
+  for(let i=0;i<64;i++)d[i+16]=notes[i%notes.length];
+ }
+ if('cues' in raw){
+  if(!raw.cues||typeof raw.cues!=='object'||Array.isArray(raw.cues))throw Error('Invalid cues.');
+  for(const [k,v] of Object.entries(raw.cues)){
+   const pos=4+4*['pickup','clear','hurt'].indexOf(k);
+   if(!pos)throw Error('Unknown cue.');
+   d.fill(0,pos,pos+4);d.set(phrase(v,true),pos);
+  }
+ }
+ return d;
+}
+function validMusic(c){try{compile(c);return true}catch{return false}}
+let context=null,stopTimer=0;
+function hush(){
+ clearTimeout(stopTimer);
+ if(context){context.close();context=null}
+ $('listen').textContent='Listen';
+}
+async function audition(kind){
+ if(context&&kind==='music'){hush();return}
+ hush();
+ const d=compile(current()),ac=new AudioContext();
+ context=ac;
+ try{
+ await ac.resume();
+ if(context!==ac)return;
+ const start=ac.currentTime+.04,unit=d[1]/60;
+ function voice(n,at,duration,gain,type){
+  if(!n)return;
+  const t=start+at,osc=ac.createOscillator(),env=ac.createGain();
+  osc.type=type;osc.frequency.value=440*Math.pow(2,(n-34)/12);
+  env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(gain,t+.004);
+  env.gain.exponentialRampToValueAtTime(.0001,t+duration);
+  osc.connect(env).connect(ac.destination);osc.start(t);osc.stop(t+duration+.005);
+ }
+ let end;
+ if(kind==='music'){
+  $('listen').textContent='Stop';
+  for(let i=0;i<64;i++){
+   voice(d[16+i],i*unit,unit*3,.075,'square');
+   if(!(i%2))voice(d[80+(i>>1)],i*unit,unit*4,.13,'triangle');
+   if(i%4===3)voice(d[112+(i>>2)],i*unit,unit*2,.04,'square');
+  }
+  end=66*unit;
+ }else{
+  const pos=Number(kind);
+  for(let i=0;i<4;i++)voice(d[pos+i],i*(pos===8?.15:.083),.34,.09,'square');
+  end=1;
+ }
+ stopTimer=setTimeout(hush,end*1000);
+ }catch{hush();message('Unable to play here. Try the cartridge in an emulator.')}
+}
+const signals={pickup:4,hurt:12,clear:8};
+function nameOf(n){
+ return 'C C# D D# E F F# G G# A A# B'.split(' ')[(n-1)%12]+(2+Math.floor((n-1)/12));
+}
+function score(){
+ const c=current();
+ if(typeof c.music!=='object')c.music={theme:c.music||'auto'};
+ return c.music;
+}
+function tempoLabel(frames){
+ $('bpm').textContent=Math.round(1800/frames)+' BPM';
+}
+function soundUI(){
+ hush();
+ const c=current(),s=c.music??'auto',mode=typeof s==='string'?s:s.theme||'auto',d=compile(c);
+ $('song').value=mode;
+ $('listen').disabled=!(d[0]&1);
+ for(const button of document.querySelectorAll('[data-cue]'))button.disabled=!(d[0]&2);
+ $('notes').value=s.notes||'';
+ const enabled=!!(d[0]&1);
+ for(const id of ['notes','tempo','fx','echo'])$(id).disabled=!enabled;
+ $('tempo').value=36-(d[1]||14);tempoLabel(d[1]||14);
+ if(!enabled)$('bpm').textContent='';
+ $('fx').checked=!!(d[0]&2);
+ for(const [id,pos] of Object.entries(signals)){
+  const el=$(id);
+  el.value=s.cues?.[id]||'';
+  el.placeholder=Array.from(d.slice(pos,pos+4)).filter(Boolean).map(nameOf).join(' ');
+  el.disabled=!enabled||!$('fx').checked;
+ }
+ $('echo').disabled=!enabled||!$('fx').checked;
+ $('theme').textContent=(mode==='auto'?kit.lights[c.light]:$('song').selectedOptions[0].textContent)+(d[0]&1?' · '+Math.round(1800/d[1])+' BPM':'');
+}
+for(const s of songNames)$('song').add(new Option(s[0].toUpperCase()+s.slice(1),s));
+$('song').onchange=e=>{
+ const mode=e.target.value,c=current();
+ remember();
+ if(typeof c.music==='object'&&!['off','effects'].includes(mode))c.music.theme=mode;
+ else c.music=mode;
+ drawUI();
+};
+$('listen').onclick=()=>audition('music');
+for(const b of document.querySelectorAll('[data-cue]'))b.onclick=()=>audition(b.dataset.cue);
+$('notes').onchange=e=>{
+ const text=e.target.value.trim().toUpperCase();
+ try{if(text)phrase(text)}catch(error){message(error.message+' Previous melody kept.');e.target.value=current().music?.notes||'';return}
+ remember();
+ const c=current(),s=typeof c.music==='object'?c.music:{theme:c.music||'auto'};
+ if(text)s.notes=text;else delete s.notes;
+ c.music=s;drawUI();
+};
+window.addEventListener('pagehide',hush);
+
+$('tempo').oninput=e=>tempoLabel(36-e.target.value);
+$('tempo').onchange=e=>{remember();score().frames=36-e.target.value;drawUI()};
+$('fx').onchange=e=>{remember();score().sfx=e.target.checked;drawUI()};
+function setSignal(id,text){
+ remember();
+ const s=score();s.cues??={};
+ if(text)s.cues[id]=text;else delete s.cues[id];
+ if(!Object.keys(s.cues).length)delete s.cues;
+ drawUI()
+}
+for(const id of Object.keys(signals)){
+ $(id).onchange=e=>{
+  const text=e.target.value.toUpperCase().trim();
+  try{if(text)phrase(text,true)}
+  catch(error){message(error.message+' Previous cue kept.');e.target.value=current().music?.cues?.[id]||'';return}
+  setSignal(id,text)
+ }
+}
+$('echo').onclick=()=>{
+ const notes=Array.from(compile(current()).slice(16,80)).filter(Boolean).slice(0,3);
+ if(!notes.length){message('Add at least one melody note first.');return}
+ setSignal('pickup',notes.map(n=>nameOf(n<=48?n+12:n)).join(' '));
+ audition('4')
+};
 function valid(all){
  if(!Array.isArray(all)||all.length!==3)return false;
  const num=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;
- return all.every(c=>c&&Object.keys(c).sort().join(',')==='bends,gates,light,name,need,speed'&&
+ return all.every(c=>c&&validMusic(c)&&Object.keys(c).filter(k=>k!=='music').sort().join(',')==='bends,gates,light,name,need,speed'&&
  typeof c.name==='string'&&/^[A-Z0-9 ]{1,15}$/.test(c.name)&&c.name.trim()&&
  typeof c.light==='string'&&Object.hasOwn(kit.palette,c.light)&&num(c.speed,12,28)&&
  Array.isArray(c.gates)&&num(c.gates.length,3,20)&&c.gates.every(x=>num(x,0,4))&&num(c.need,1,c.gates.length)&&
@@ -90,6 +282,7 @@ function build(){
  const data=rom.slice(),v=new DataView(data.buffer);
  tracks.forEach((c,i)=>{
   let pos=kit.config+i*128;
+  data.set(compile(c),kit.songOffset+i*128);
   data.fill(0,pos,pos+128);
   data.set(new TextEncoder().encode(c.name),pos);
   data.set([c.gates.length,c.need,c.speed],pos+16);
@@ -114,6 +307,7 @@ function choose(label,active,fn){
 }
 const names=['Far left','Left','Center','Right','Far right'];
 function drawUI(){
+ soundUI();
  const c=current(),n=c.gates.length;
  $('tabs').replaceChildren(...tracks.map((v,i)=>choose((i+1)+' · '+v.name,i===level,()=>{stop();level=i;gate=0;drawUI()})));
  $('name').value=c.name;$('light').value=c.light;$('need').max=n;$('need').value=c.need;

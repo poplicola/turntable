@@ -55,7 +55,10 @@
   "cutaway": true,
   "framing": "sweep",
   "reflections": true,
-  "music": "off",
+  "music": {
+    "theme": "orchard",
+    "frames": 15
+  },
   "scenery": "garden",
   "map": [
     "~~~~~~~~~~~~~~~",

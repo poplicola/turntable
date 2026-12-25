@@ -23,5 +23,10 @@
   ],
   "height": "HLHLH",
   "facing": "SWENE",
-  "wind": 128
+  "wind": 128,
+  "music": {
+    "theme": "undertow",
+    "frames": 12,
+    "transpose": 0
+  }
 }

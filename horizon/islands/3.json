@@ -65,7 +65,14 @@
   "cutaway": true,
   "framing": "sweep",
   "reflections": true,
-  "music": "off",
+  "music": {
+    "theme": "crystal",
+    "frames": 19,
+    "cues": {
+      "pickup": "B4 E5 G5",
+      "clear": "E4 B4 E5 G5"
+    }
+  },
   "scenery": "glacier",
   "map": [
     "~~~~~~~~~~~~~~~",

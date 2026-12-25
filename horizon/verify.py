@@ -11,16 +11,22 @@ from islands import inspect_campaign, verify_header
 
 
 class Tester:
-    def __init__(self, path):
+    def __init__(self, path, monitor=False):
         from pyboy import PyBoy
 
         self.gb = PyBoy(
             str(path),
             window="null",
             ram_file=BytesIO(bytes([255]) * 8192),
-            sound_emulated=False,
+            sound_emulated=monitor,
+            sound_sample_rate=48000,
         )
         self.gb.set_emulation_speed(0)
+        self.ear = None
+        if monitor:
+            from soundcheck import Monitor
+
+            self.ear = Monitor(self.gb)
         self.m = self.gb.memory
         self.frames = 0
         self.keys = set()
@@ -36,7 +42,10 @@ class Tester:
             self.gb.button_press(k)
         self.keys = held
         self.log.append(dict(buttons=buttons, frames=n))
-        self.gb.tick(n, True)
+        if self.ear:
+            self.ear.tick(n)
+        else:
+            self.gb.tick(n, True)
         self.frames += n
 
     def tap(self, buttons, rest=13):
@@ -151,9 +160,7 @@ class Tester:
                 self.act(44)
             else:
                 self.tap(self.direction())
-            self.expect(
-                m[0xC501] == pos or m[0xC528], "Guide stopped at a blocked step"
-            )
+            self.expect(m[0xC501] == pos or m[0xC528], "Guide stopped at a blocked step")
             if i == 5:
                 self.snap("path")
             if (
@@ -181,9 +188,7 @@ class Tester:
                     )
                 )
                 dx, dz = dest % 15 - pos % 15, dest // 15 - pos // 15
-                for axis in [0 if dx > 0 else 2] * abs(dx) + [1 if dz > 0 else 3] * abs(
-                    dz
-                ):
+                for axis in [0 if dx > 0 else 2] * abs(dx) + [1 if dz > 0 else 3] * abs(dz):
                     self.tap(world.DIRECTIONS[(axis + m[0xC502] // 32) % 4])
                 self.tap("a", 40)
                 self.expect(not m[0xC510], "Failed to land")
@@ -195,9 +200,16 @@ class Tester:
         for n, p in enumerate(files + night + (files if trials else [])):
             run, i = divmod(n, len(files))
             w = world.load(p)
-            self.expect(
-                m[0xC539] == run and m[0xC51B] == i and not m[0xC500], "Expected title"
-            )
+            self.expect(m[0xC539] == run and m[0xC51B] == i and not m[0xC500], "Expected title")
+            if self.ear:
+                from soundtrack import island_setting, island_theme, describe
+
+                setting = island_setting(w, run, trials[i] if run == 2 else None)
+                self.ear.start(
+                    ("Day", "Night", "Sky")[run] + f" {i + 1} · " + w["title"],
+                    setting,
+                    describe(setting, island_theme(w, i, run)),
+                )
             self.snap("title")
             self.tap("start", 32)
             if m[0xC500] == 4:
@@ -233,9 +245,7 @@ class Tester:
                     break
             self.snap("harbor" if i == len(files) - 1 else "map")
             if i == len(files) - 1:
-                self.tap(
-                    "a" if run == 0 and night or run == 1 and trials else "start", 92
-                )
+                self.tap("a" if run == 0 and night or run == 1 and trials else "start", 92)
             else:
                 self.act(136)
         self.expect(m[0xC500] == 0 and not m[0xC51B], "Could not return to title")
@@ -258,7 +268,7 @@ def verify(path, maps, out):
     night, metrics = inspect_campaign(files)
     out = Path(out)
     out.mkdir(parents=True, exist_ok=False)
-    t = Tester(path)
+    t = Tester(path, monitor=True)
     try:
         t.campaign(
             files,
@@ -271,6 +281,7 @@ def verify(path, maps, out):
     finally:
         t.gb.stop(False)
         t.capture(out)
+    t.ear.save(out.parent)
     results = dict(
         sha256=sha256(rom).hexdigest(),
         frames=t.frames,

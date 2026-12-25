@@ -55,7 +55,11 @@
   "cutaway": true,
   "framing": "sweep",
   "reflections": true,
-  "music": "off",
+  "music": {
+    "theme": "drift",
+    "frames": 18,
+    "transpose": -2
+  },
   "scenery": "garden",
   "map": [
     "~~~~~~~~~~~~~~~",

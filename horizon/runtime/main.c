@@ -93,10 +93,10 @@ static uint8_t locked(uint8_t at) {
     return h>=4 && h<8 && h!=4+bearing/QUARTER;
 }
 uint8_t line[4][20], attr[4][20];
-/* This research build is silent. */
+/* The banked soundtrack reads gameplay state once per update. */
 #define tone(period,envelope) ((void)0)
 #define chime(note,envelope) ((void)0)
-#define music() ((void)0)
+void music(void) BANKED;
 #define start_music() ((void)0)
 #ifdef TT_CAMERA
 #include "director.h"
@@ -644,7 +644,7 @@ static void orbit(void) {
         turn=0;
     }
     anchor(); actors();
-    if (grade) {vsync();latch_start();vsync();latch_start();}
+    if (grade) {vsync();music();latch_start();vsync();latch_start();}
     vsync();
     bearing=next;
     present();
@@ -693,8 +693,6 @@ void main(void) {
     memset((void *)0xc500,0,66);
     load_progress();
     NR52_REG=0;
-    NR50_REG=0x66;
-    NR51_REG=0xff;
 #ifdef TT_JOURNEY
     chapter=racing=0;
 #endif
@@ -711,7 +709,9 @@ void main(void) {
         /* Pause sprite animation along with the simulation clock. */
         if(scene!=HELP)++tick;
         if (TIME_LIMIT) countdown();
-        music();
+        /* Full tile loads must begin by line 150. Service wide lenses
+         * in their spare frame. A quarter stop catches up on the next tick. */
+        if (scene!=PLAY) music();
         if (hold_a && !(keys&J_A)) {
             hold_a=0;
             dirty=1;
@@ -929,8 +929,14 @@ void main(void) {
             }
         }
         }
+        /* A duel redraw can occupy the whole frame. Defer the attack
+         * cue to the next update so button timing stays deterministic. */
+        if(scene==PLAY && !turn && !(dirty && battle))music();
         if (dirty) hud();
-        if (turn) {orbit();continue;}
+        if (turn) {
+            if (ready) music();
+            orbit();continue;
+        }
         busy=step;
         actors();
         vsync();

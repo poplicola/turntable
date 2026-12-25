@@ -40,19 +40,13 @@ def frame(blob, slot, w, *, lookup=None):
         )
     start = slot // 4 * B + (slot % 4) * (4096 if z else 3584)
     di = (40 + z) * B + 2304 * idx
-    prefix = (
-        blob[start : start + 1536]
-        + blob[di : di + 2304]
-        + blob[start + 1536 : start + 3328]
-    )
+    prefix = blob[start : start + 1536] + blob[di : di + 2304] + blob[start + 1536 : start + 3328]
     if z:
         return prefix + blob[start + 3328 : start + 4067]
     if lookup is None:
         table = anchors(w)[0]
     else:
-        table = sorted(
-            (i for i, k in enumerate(lookup) if k != 255), key=lookup.__getitem__
-        )
+        table = sorted((i for i, k in enumerate(lookup) if k != 255), key=lookup.__getitem__)
         if len(table) > 85 or any(lookup[i] != j for j, i in enumerate(table)):
             raise ValueError("Invalid ground anchor order")
     xy = bytearray(450)
@@ -76,9 +70,9 @@ def film(w, data):
 def extra(w, options):
     if "storm" in options:
         event = options["storm"]
-        return bytes(
-            [1, event["period"], *[4 if v == "L" else 8 for v in event["altitudes"]]]
-        ).ljust(63, b"\0")
+        return bytes([1, event["period"], *[4 if v == "L" else 8 for v in event["altitudes"]]]).ljust(
+            63, b"\0"
+        )
     spec = options.get("wyrm")
     if not spec:
         return bytes(63)
@@ -90,9 +84,7 @@ def extra(w, options):
         or not set(sequence) <= set("NESW")
         or any(type(t) != int or not 90 <= t <= 255 for t in times)
     ):
-        raise ValueError(
-            "Choose 2..5 compass targets and a deadline of 90..255 frames per target"
-        )
+        raise ValueError("Choose 2..5 compass targets and a deadline of 90..255 frames per target")
     if w.get("seconds") or w.get("frequency"):
         raise ValueError("The duel replaces the radio and clock")
     angles = bytes("NESW".index(c) for c in sequence)
@@ -177,9 +169,7 @@ def mission(w, f, binary, night=False):
         terrain = world.cells(w)
         record = record[:992] + bytes(2 if ch in ".=@*>" else 0 for ch in terrain)
     record += extra(w, w.get("encounter", {}))
-    medal = ["", "land", "three_turns", "shortest", "calm", "perfect"].index(
-        w.get("medal", "")
-    )
+    medal = ["", "land", "three_turns", "shortest", "calm", "perfect"].index(w.get("medal", ""))
     budget = len(world.route(w)) if medal == 3 else 0
     if budget > 254:
         raise ValueError("Shortest route exceeds the step counter")
@@ -218,9 +208,7 @@ def inspect_campaign(boards):
     if not supplied:
         night = []
     elif set(night) != supplied:
-        raise ValueError(
-            "Provide one night file for every day island with the same filename"
-        )
+        raise ValueError("Provide one night file for every day island with the same filename")
     details = []
     maps = []
     for i, source in enumerate(boards + night):
@@ -233,15 +221,11 @@ def inspect_campaign(boards):
                 raise ValueError("Use a ground circle or a sky dive instead of orbit")
             shots = cine.get("shots", [])
             if shots and (i or shots[0]["lens"] != 0):
-                raise ValueError(
-                    "Only the first island supports a movie. Start it at ground level"
-                )
+                raise ValueError("Only the first island supports a movie. Start it at ground level")
             table, _ = anchors(w)
             for shot in shots:
                 if shot.get("circle") and shot["lens"]:
-                    raise ValueError(
-                        "Record circles at ground level. End at lens 2 for a dive"
-                    )
+                    raise ValueError("Record circles at ground level. End at lens 2 for a dive")
                 if 15 * shot["z"] + shot["x"] not in table:
                     raise ValueError("Anchor the camera over a walkable tile")
             if i and any(maps[0].get(k) != w.get(k) for k in ("hero", "item", "art")):
@@ -259,13 +243,9 @@ def inspect_campaign(boards):
                     or not isinstance(spec["directions"], str)
                     or not isinstance(spec["frames"], list)
                 ):
-                    raise ValueError(
-                        "A wyrm needs directions and a list of frame deadlines"
-                    )
+                    raise ValueError("A wyrm needs directions and a list of frame deadlines")
                 if w.get("patrol") or w.get("cinema", {}).get("flight") is not None:
-                    raise ValueError(
-                        "The Wyrm arena needs a walking approach without a patrol"
-                    )
+                    raise ValueError("The Wyrm arena needs a walking approach without a patrol")
             if event and w.get("medal") not in (
                 None,
                 "",
@@ -273,9 +253,7 @@ def inspect_campaign(boards):
             ):
                 raise ValueError("Use calm for a storm or perfect for the Wyrm")
             if w.get("seconds") and w.get("story", {}).get("intro"):
-                raise ValueError(
-                    "A timer shares the story prompt. Omit the intro for a timed stage"
-                )
+                raise ValueError("A timer shares the story prompt. Omit the intro for a timed stage")
             extra(w, event)
             if i >= len(boards):
                 check_pair(maps[i - len(boards)], w)
@@ -293,9 +271,7 @@ def inspect_campaign(boards):
     available = set((boards[0].parent / "sky").glob("*.json"))
     if available:
         if not night or available != set(trials):
-            raise ValueError(
-                "Sky Trials require day, night and sky files with matching names"
-            )
+            raise ValueError("Sky Trials require day, night and sky files with matching names")
         for i, src in enumerate(trials):
             detail = sky.describe(sky.read(src, maps[i]), maps[i])
             details.append(dict(voyage="sky", file=src.name, **detail))
@@ -308,9 +284,7 @@ def verify_header(rom):
         or rom[323] != 192
         or rom[327:330] != bytes([27, 6 if len(rom) == 128 * B else 7, 2])
     ):
-        raise ValueError(
-            "Expected a 2 or 4 MiB CGB cartridge with 8 KiB of battery RAM"
-        )
+        raise ValueError("Expected a 2 or 4 MiB CGB cartridge with 8 KiB of battery RAM")
     if rom[333] != (-sum(rom[308:333]) - 25) & 255:
         raise ValueError("Header checksum mismatch")
     if int.from_bytes(rom[334:336], "big") != (sum(rom) - sum(rom[334:336])) & 65535:
@@ -349,9 +323,7 @@ def build(boards, template, cache):
             rom[236 * B : 249 * B] = binary[47 * B :]
             for j in (0, 1):
                 offset = B * 249 + j * 8192
-                rom[offset : offset + DATA_SIZE] = remap(
-                    frame(binary, 192 + 4 * j, w), 0
-                )
+                rom[offset : offset + DATA_SIZE] = remap(frame(binary, 192 + 4 * j, w), 0)
         record = mission(w, f, binary)
         if night:
             remix = world.load(night[i])
@@ -366,6 +338,9 @@ def build(boards, template, cache):
         rom[start : start + len(record)] = record
     for n, block in core["aux"].items():
         rom[int(n) * B : (int(n) + 1) * B] = base64.b64decode(block)
+    from soundtrack import install
+
+    install(rom, B, worlds, [world.load(p) for p in night], trials)
     from chart import adapt
 
     adapt(rom, B, [world.load(path).get("scenery") for path in boards])
@@ -378,17 +353,18 @@ def build(boards, template, cache):
     for mode, levels in enumerate((boards, night)):
         for j, source in enumerate(levels):
             w = world.load(source)
+            # Preserve legacy saves, even after a music-only edit.
+            w["music"] = "off"
             save.update(json.dumps(w, sort_keys=True, separators=(",", ":")).encode())
             label = w["title"].encode("ascii")
             if any(n in label for n in b"06789"):
                 raise ValueError("Use the HUD alphabet for island titles")
             start = at + 90 * mode
             rom[start + 17 * j : start + 17 * (j + 1)] = label.ljust(17, b"\0")
-            rom[start + 85 + j] = rom[
-                (255 * B + 2048 if mode else 253 * B) + j * 2048 + 1234
-            ]
+            rom[start + 85 + j] = rom[(255 * B + 2048 if mode else 253 * B) + j * 2048 + 1234]
     if trials:
-        save.update(json.dumps(trials, sort_keys=True).encode())
+        routes = [{k: v for k, v in t.items() if k != "music"} for t in trials]
+        save.update(json.dumps(routes, sort_keys=True).encode())
     version = rom.index(b"TIDES001", 250 * B, 251 * B)
     rom[version : version + 8] = save.digest()[:8]
     rom[:B] = page
@@ -402,9 +378,7 @@ def build(boards, template, cache):
         if any(rom[108 * B : 236 * B]):
             raise ValueError("Compact bank collision")
         rom = rom[: 108 * B] + rom[236 * B :]
-    assert len(rom) == (128 if compact else 256) * B and rom[328] == (
-        6 if compact else 7
-    )
+    assert len(rom) == (128 if compact else 256) * B and rom[328] == (6 if compact else 7)
     rom[334:336] = (sum(rom[:334] + rom[336:]) & 65535).to_bytes(2, "big")
     verify_header(rom)
     return rom

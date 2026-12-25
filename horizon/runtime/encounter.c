@@ -196,3 +196,5 @@ void storm_text(void) BANKED {
     else if(total==ITEM_COUNT)center(1,"FLY TO THE GATE");
     else center(1,grade==8?"HIGH RING":"LOW RING");
 }
+
+#include "island_audio.h"

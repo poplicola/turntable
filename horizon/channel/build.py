@@ -16,6 +16,11 @@ def cartridge(courses):
     validate(rom)
     pos = rom.index(encode(defaults()))
     rom[pos : pos + len(patch)] = patch
+    from soundtrack import racing, RACE_OFFSET
+
+    for i, course in enumerate(courses):
+        start = RACE_OFFSET + 128 * i
+        rom[start : start + 128] = racing(course)
     checksums(rom)
     validate(rom)
     return bytes(rom)
@@ -25,8 +30,11 @@ def drive(rom, courses, folder=None):
     from pyboy import PyBoy
     from PIL import Image
 
-    game = PyBoy(BytesIO(rom), window="null", sound_emulated=False)
+    game = PyBoy(BytesIO(rom), window="null", sound_emulated=bool(folder), sound_sample_rate=48000)
     game.set_emulation_speed(0)
+    from soundcheck import Monitor
+
+    ear = Monitor(game) if folder else None
     state = game.memory
     keys = set()
     inputs = []
@@ -45,11 +53,19 @@ def drive(rom, courses, folder=None):
             inputs[-1]["frames"] += n
         else:
             inputs.append(dict(buttons=buttons, frames=n))
-        game.tick(n, True)
+        if ear:
+            ear.tick(n)
+        else:
+            game.tick(n, True)
 
     try:
         pad(205)
         for i, c in enumerate(courses):
+            if ear:
+                from soundtrack import describe, LIGHT
+
+                setting = c.get("music", "auto")
+                ear.start(c["name"], setting, describe(setting, LIGHT[c["light"]]), race=True)
             pad(4, "start")
             pad(4)
             if state[0xC500] != 1 or state[0xC507] != i:
@@ -67,12 +83,14 @@ def drive(rom, courses, folder=None):
                     photos.add(gate)
                 pad(1, "right" if dx > 0 else "left" if dx < 0 else "")
                 frames += 1
-            pad(24)
+            # Let the four-note finish phrase ring before starting the next run.
+            pad(66)
             score = state[0xC505]
             if state[0xC500] != 3 or score != len(c["gates"]):
                 raise RuntimeError(f"{c['name']} only passed {score} gates")
             results.append(dict(name=c["name"], frames=frames + 8, score=score))
         if folder:
+            ear.save(folder)
             shots.save(folder / "Races.png")
             (folder / "inputs.json").write_text(json.dumps(inputs, indent=2))
             (folder / "results.json").write_text(json.dumps(results, indent=2))
@@ -86,6 +104,12 @@ def run(args):
 
     if args.cmd == "race":
         courses = defaults(args.seed)
+        if args.seed is not None:
+            from soundtrack import signature, arrange, LIGHT
+
+            identity = signature(args.seed, "Wakebreak")
+            for i, course in enumerate(courses):
+                course["music"] = arrange(identity, LIGHT[course["light"]], i)
         root = args.folder
         root.mkdir(parents=True, exist_ok=False)
         (root / "courses.json").write_text(json.dumps(courses, indent=2) + "\n")
@@ -108,5 +132,6 @@ def run(args):
 
     print("Editor", write(folder / "Water Race.html", courses).resolve())
     results = drive(rom, courses, folder)
+    print("Listen", (folder / "Listen.html").resolve())
     for race in results:
         print(race["name"], race["score"], "gates verified in PyBoy")

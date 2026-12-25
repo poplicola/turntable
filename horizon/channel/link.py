@@ -12,6 +12,8 @@ def signature():
     digest = hashlib.sha256()
     for f in [
         "ride.c",
+        "motor.h",
+        "../runtime/score.h",
         "scenery.py",
         "artwork.py",
         "course.py",
@@ -44,14 +46,17 @@ def validate(rom):
 def link(gbdk, out):
     with tempfile.TemporaryDirectory() as d:
         tmp = Path(d)
-        for f in (HERE / "ride.c", HERE.parent / "runtime/glyphs.h"):
+        for f in (
+            HERE / "ride.c",
+            HERE / "motor.h",
+            HERE.parent / "runtime/glyphs.h",
+            HERE.parent / "runtime/score.h",
+        ):
             (tmp / f.name).write_bytes(f.read_bytes())
         (tmp / "tables.h").write_text(header())
         subprocess.run(
             [
-                str(
-                    (gbdk / "bin" / ("lcc.exe" if os.name == "nt" else "lcc")).resolve()
-                ),
+                str((gbdk / "bin" / ("lcc.exe" if os.name == "nt" else "lcc")).resolve()),
                 "-Wl-m",
                 "-Wm-yC",
                 "-Wm-ynWAKEBREAK",

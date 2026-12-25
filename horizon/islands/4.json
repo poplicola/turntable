@@ -49,7 +49,10 @@
   "cutaway": true,
   "framing": "sweep",
   "reflections": true,
-  "music": "off",
+  "music": {
+    "theme": "thermals",
+    "frames": 14
+  },
   "scenery": "tempest",
   "map": [
     "~~~~~~~~~~~~~~~",

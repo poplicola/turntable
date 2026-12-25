@@ -64,14 +64,8 @@ def surface(rng, stage):
                     continue
                 grid[n] = "."
     # High ground toward the back. Every road step changes height by at most one.
-    elevation = [
-        min(3, max(0, 7 - i // 15)) if c != "~" else 0 for i, c in enumerate(grid)
-    ]
-    candidates = [
-        i
-        for i in spans
-        if elevation[i] == 0 and all(elevation[i + d] <= 1 for d in DELTA)
-    ]
+    elevation = [min(3, max(0, 7 - i // 15)) if c != "~" else 0 for i, c in enumerate(grid)]
+    candidates = [i for i in spans if elevation[i] == 0 and all(elevation[i + d] <= 1 for d in DELTA)]
     rng.shuffle(candidates)
     bridges = []
     for cell in candidates:
@@ -87,9 +81,7 @@ def surface(rng, stage):
 def place(base, nodes, rng, stage, dark, title):
     grid = list("".join(base["map"]))
     start = nodes[-1] if dark else nodes[0]
-    targets = rng.sample(
-        [x for x in nodes if x != start], min(5, stage + 2 + int(dark)) + 1
-    )
+    targets = rng.sample([x for x in nodes if x != start], min(5, stage + 2 + int(dark)) + 1)
     if stage == 3 and not dark:
         targets = targets[:5]
     goal = targets.pop()
@@ -113,7 +105,7 @@ def place(base, nodes, rng, stage, dark, title):
         reflections=True,
         cutaway=True,
         framing="sweep",
-        music="off",
+        music="auto",
         rule="sequence",
         auto_walk=False,
         medal="shortest",
@@ -152,9 +144,7 @@ def place(base, nodes, rng, stage, dark, title):
         cine["flight"] = 0
         data.update(
             encounter={
-                "storm": dict(
-                    period=116 if dark else 188, altitudes="HLHLH" if dark else "LHLH"
-                )
+                "storm": dict(period=116 if dark else 188, altitudes="HLHLH" if dark else "LHLH")
             },
             medal="calm",
         )
@@ -190,9 +180,7 @@ def ropeway(day, night):
             if not all(n in routes[1] for n in seq):
                 continue
             if any(
-                k + d not in seq and terrain[0][k + d] in world.WALK
-                for k in seq[1:-1]
-                for d in DELTA
+                k + d not in seq and terrain[0][k + d] in world.WALK for k in seq[1:-1] for d in DELTA
             ):
                 continue
             stops = [[i % 15, i // 15] for i in (seq[0], seq[-1])]
@@ -212,20 +200,14 @@ def choose(seed, stage, title):
         for j in range(12):
             day = place(base, nodes, rng, stage, False, title)
             report = audit(day)
-            if (
-                not low <= report["moves"] <= high
-                or report["quarter_turns"] < (0, 1, 2, 0, 3)[stage]
-            ):
+            if not low <= report["moves"] <= high or report["quarter_turns"] < (0, 1, 2, 0, 3)[stage]:
                 continue
             anchors(day)
             for k in range(32):
                 night = place(base, nodes, rng, stage, True, title)
                 hard = audit(night)
                 lo, hi = ((21, 32), (33, 44), (45, 52), (53, 65), (66, 93))[stage]
-                if (
-                    not lo <= hard["moves"] <= hi
-                    or hard["quarter_turns"] < report["quarter_turns"]
-                ):
+                if not lo <= hard["moves"] <= hi or hard["quarter_turns"] < report["quarter_turns"]:
                     continue
                 if stage == 2 and not ropeway(day, night):
                     continue
@@ -238,6 +220,9 @@ LAYOUT = {2: [0, 4], 3: [0, 1, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 3, 4]}
 
 def make(out, seed, name, count=5):
     out = Path(out)
+    from soundtrack import signature, score_pair
+
+    identity = signature(seed, name)
     stages = LAYOUT[count]
     if out.exists():
         raise FileExistsError(f"Choose a new folder. {out} already exists")
@@ -249,6 +234,7 @@ def make(out, seed, name, count=5):
     (out / "sky").mkdir()
     for i, pair in enumerate(pairs, 1):
         course = sky.generate(pair[0], stages[i - 1], seed)
+        score_pair(pair, course, stages[i - 1], identity)
         (out / "sky" / f"{i}.json").write_text(json.dumps(course, indent=2) + "\n")
         for root, w in zip((out, out / "night"), pair, strict=True):
             (root / f"{i}.json").write_text(json.dumps(w, indent=2) + "\n")
@@ -271,11 +257,12 @@ def expand(source, destination, seed, count=5):
     night, rows = inspect_campaign(originals)
     size = len(originals)
     if size >= count:
-        raise ValueError(
-            "Pick a larger island count. A cartridge holds up to five islands."
-        )
+        raise ValueError("Pick a larger island count. A cartridge holds up to five islands.")
     old = dict(zip(LAYOUT[size], originals, strict=True))
     first = world.load(originals[0])
+    from soundtrack import match_signature, score_pair
+
+    identity = match_signature(first.get("music"))
     folders = [""]
     if night:
         folders.append("night")
@@ -290,9 +277,7 @@ def expand(source, destination, seed, count=5):
             board = f"{slot}.json"
             if stage in old:
                 for folder in folders:
-                    shutil.copyfile(
-                        source / folder / old[stage].name, root / folder / board
-                    )
+                    shutil.copyfile(source / folder / old[stage].name, root / folder / board)
                 continue
             day, dark = choose(seed, stage, TITLES[stage])
             for level in [day, dark]:
@@ -300,10 +285,13 @@ def expand(source, destination, seed, count=5):
                     if key in first:
                         level[key] = first[key]
             fresh = {"": day, "night": dark, "sky": sky.generate(day, stage, seed)}
+            if identity is not None:
+                score_pair((day, dark), fresh["sky"], stage, identity)
+            elif first.get("music") in ("off", "effects"):
+                for entry in fresh.values():
+                    entry["music"] = first["music"]
             for folder in folders:
-                (root / folder / board).write_text(
-                    json.dumps(fresh[folder], indent=2) + "\n"
-                )
+                (root / folder / board).write_text(json.dumps(fresh[folder], indent=2) + "\n")
         inspect_campaign(sorted(root.glob("*.json")))
         target.mkdir()
         root.rename(target / "maps")

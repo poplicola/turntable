@@ -1,11 +1,16 @@
-"""Record a silent 15 second clip from actual CGB frames using only controller inputs."""
+"""Record a 15-second clip with native sound from actual CGB frames using only controller inputs."""
 
-import shutil, subprocess, tempfile
-from pathlib import Path
+import shutil
+import subprocess
+import tempfile
 from io import BytesIO
-from PIL import Image
-from islands import verify_header, B
+from pathlib import Path
+
+import numpy as np
 from channel.link import validate
+from islands import B, verify_header
+from PIL import Image
+from soundcheck import audio_frame, monitor_level
 
 
 class Camera:
@@ -15,13 +20,34 @@ class Camera:
         self.gb = PyBoy(
             BytesIO(rom),
             window="null",
-            sound_emulated=False,
+            sound_emulated=True,
+            sound_sample_rate=48000,
             ram_file=BytesIO(bytes([255]) * 8192),
         )
         self.gb.set_emulation_speed(0)
         self.held = set()
         self.m = self.gb.memory
         self.shots = []
+        self.audio = []
+        self.cuts = set()
+        self.splice = True
+
+    def pcm(self):
+        return audio_frame(self.gb) * 512
+
+    def mix(self):
+        if len(self.audio) != 900:
+            raise RuntimeError("Incomplete audio take")
+        samples = np.concatenate(self.audio).astype(np.float32)
+        monitor_level(samples, 48000)
+        fade = np.linspace(0, 1, 384)[:, None]
+        for cut in self.cuts | {0, 900}:
+            i = cut * 800
+            if cut:
+                samples[i - 384 : i] *= fade[::-1]
+            if cut < 900:
+                samples[i : i + 384] *= fade
+        return np.clip(samples, -32767, 32767).astype("<i2").tobytes()
 
     def pad(self, n, buttons="", record=False):
         now = set(buttons.split())
@@ -31,10 +57,15 @@ class Camera:
             self.gb.button_press(key)
         self.held = now
         if not record:
-            self.gb.tick(n, True)
+            self.splice = True
+            self.gb.tick(n, True, True)
         else:
             for j in range(n):
-                self.gb.tick(1, True)
+                if self.splice:
+                    self.cuts.add(len(self.shots))
+                    self.splice = False
+                self.gb.tick(1, True, True)
+                self.audio.append(self.pcm())
                 self.shots.append(self.gb.screen.ndarray[:, :, :3].tobytes())
 
     def until(self, index, wanted, limit):
@@ -42,9 +73,7 @@ class Camera:
             if self.m[index] == wanted:
                 return
             self.pad(1)
-        raise ValueError(
-            "The expected scene did not appear. Use a current Turntable ROM."
-        )
+        raise ValueError("The expected scene did not appear. Use a current Turntable ROM.")
 
     def islands(self, count):
         self.pad(192)
@@ -53,14 +82,20 @@ class Camera:
         self.pad(15)
         # Keep the beginning and end of a long approach at native speed.
         intro = []
+        sound = []
         for j in range(2400):
             if self.m[0xC500] != 4:
                 break
             self.pad(1)
+            sound.append(self.pcm())
             intro.append(self.gb.screen.ndarray[:, :, :3].tobytes())
         self.until(0xC500, 1, 120)
+        self.cuts.add(len(self.shots))
         if len(intro) > 300:
+            self.cuts.add(len(self.shots) + 156)
+            sound = sound[:156] + sound[-144:]
             intro = intro[:156] + intro[-144:]
+        self.audio.extend(sound)
         self.shots.extend(intro)
         self.pad(448 - len(intro), "b right", True)
         # Use fresh boots so a new map never needs someone else's save.
@@ -93,7 +128,9 @@ class Camera:
                 take.pad(52, record=True)
                 take.pad(5, "select", True)
                 take.pad(60, record=True)
+                self.cuts.update(len(self.shots) + i for i in take.cuts)
                 self.shots.extend(take.shots)
+                self.audio.extend(take.audio)
             finally:
                 take.gb.stop(False)
 
@@ -118,14 +155,10 @@ class Camera:
                 # Brake on short, sharp crossings. Avoid finishing a 3-gate
                 # user course before recording its last frame.
                 short = self.m[0xC50C] == 3
-                speed = (
-                    "b" if short or abs(dx) > 25 else "a" if self.m[0xC50C] >= 6 else ""
-                )
+                speed = "b" if short or abs(dx) > 25 else "a" if self.m[0xC50C] >= 6 else ""
                 self.pad(
                     1,
-                    (
-                        speed + (" left" if dx < 0 else " right" if dx > 0 else "")
-                    ).strip(),
+                    (speed + (" left" if dx < 0 else " right" if dx > 0 else "")).strip(),
                     True,
                 )
 
@@ -163,10 +196,13 @@ def write(path, out=None):
         validate(rom)
     else:
         verify_header(rom)
-    frames = Camera(rom).capture(rom)
+    camera = Camera(rom)
+    frames = camera.capture(rom)
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td) / ("reel" + ext)
         if ext == ".mp4":
+            audio = Path(td) / "game.pcm"
+            audio.write_bytes(camera.mix())
             result = subprocess.run(
                 [
                     ffmpeg,
@@ -183,7 +219,20 @@ def write(path, out=None):
                     "60",
                     "-i",
                     "-",
-                    "-an",
+                    "-f",
+                    "s16le",
+                    "-ar",
+                    "48000",
+                    "-ac",
+                    "2",
+                    "-i",
+                    str(audio),
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "160k",
+                    "-af",
+                    "highpass=f=35,lowpass=f=12500,alimiter=limit=0.9:level=false:latency=true",
                     "-vf",
                     "scale=960:864:flags=neighbor",
                     "-pix_fmt",
@@ -204,9 +253,7 @@ def write(path, out=None):
                 raise RuntimeError("ffmpeg could not write H.264. Try .gif instead.")
         else:
             images = [
-                Image.frombytes("RGB", (160, 144), f).resize(
-                    (320, 288), Image.Resampling.NEAREST
-                )
+                Image.frombytes("RGB", (160, 144), f).resize((320, 288), Image.Resampling.NEAREST)
                 for f in frames[::4]
             ]
             images[0].save(

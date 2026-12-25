@@ -6,11 +6,15 @@ Make a Game Boy Color game and try it on a handheld. The two examples take diffe
 
 **Highwater** lets you turn a little island in your hand. There are five islands and fifteen missions. You can change the maps, give the camera a new opening shot or let Codex make a campaign from scratch.
 
+## Hear what you made
+
+[Give the game its own sound](SOUND.md). Both examples play original music and effects on the Game Boy Color. Try **Listen** in Water Race.html or open **Listen.html** after a verified build to hear a playthrough, one cue at a time. Run `python3 start.py mix "path/to/game.gbc"` on that build to compare music and effects or hear a mistake and a retry.
+
 ## Try it with Codex
 
 Open the folder you unzipped and paste this into Codex.
 
-> Read SKILL.md. Make me a two-island Game Boy Color game called Blue Bay. Give me a sunrise fly-in, a glider and a boss. Use seed 855. Play through the game, open the logbook and show me where the ROM is.
+> Read SKILL.md. Make me a two-island Game Boy Color game called Blue Bay. Give me a sunrise fly-in, a glider and a boss. Use seed 855. Write a little tune that comes back when I find a key. Play through the game and show me the ROM, logbook and audio recordings.
 
 When you like the first island, try this.
 
@@ -61,7 +65,7 @@ Use your ROM’s actual filename. Add `--island 2` to check just the second isla
 
 ## Record a clip
 
-Replace Game.gbc with the path to your new ROM. The recorder plays the game in PyBoy and cuts a silent 15-second clip. It uses FFmpeg for MP4. Without FFmpeg it makes a GIF. Use a fresh output name for each take.
+Replace Game.gbc with the path to your new ROM. The recorder plays the game in PyBoy and cuts a 15-second clip with the game’s own audio. It uses FFmpeg for MP4. Without FFmpeg it makes a silent GIF. Use a fresh output name for each take.
 
     python3 start.py reel "Game.gbc"
     python3 start.py reel "Game.gbc" -o "Second take.gif"
@@ -87,6 +91,6 @@ Clears and medals save automatically. You can pick up at an unfinished island. F
 
 Read [Making islands](MAKING.md) for the map format, camera limits and tests. [Making a water race](RACING.md) covers course files and the scanline renderer.
 
-This is a local preview. Both examples are silent and require Game Boy Color hardware or a compatible emulator. Two islands use 2 MiB. Three to five use 4 MiB. Both island sizes use MBC5 with 8 KiB of battery RAM. Wakebreak fits in 32 KiB and remembers scores until you turn it off. Only changes to the cartridge code or its built-in art require GBDK.
+This is a local preview. Both examples require Game Boy Color hardware or a compatible emulator. Two islands use 2 MiB. Three to five use 4 MiB. Both island sizes use MBC5 with 8 KiB of battery RAM. Wakebreak fits in 32 KiB and remembers scores until you turn it off. Only changes to the cartridge code or its built-in art require GBDK.
 
 Original code and example art are MIT licensed. Keep the [license](LICENSE) and see [credits](NOTICE.md).

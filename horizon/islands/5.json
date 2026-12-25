@@ -65,7 +65,14 @@
   "cutaway": true,
   "framing": "sweep",
   "reflections": true,
-  "music": "off",
+  "music": {
+    "theme": "cinder",
+    "frames": 14,
+    "cues": {
+      "hurt": "G3 F3 D#3 C3",
+      "clear": "C4 G4 D#5 C5"
+    }
+  },
   "scenery": "caldera",
   "map": [
     "~~~~~~~~~~~~~~~",

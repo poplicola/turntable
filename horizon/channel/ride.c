@@ -271,6 +271,7 @@ static void set_light(void){
     set_bkg_palette(0,8,INKS);
     paint=0;
 }
+#include "motor.h"
 void main(void) {
     cpu_fast();DISPLAY_OFF;LCDC_REG=LCDCF_BG8000;
     memset((uint8_t *)0xc500,0,32);
@@ -315,6 +316,7 @@ void main(void) {
         key=joypad();edge=key&~previous;previous=key;
         if(race_state!=REST)++tick;
         simulate();
+        water_audio();
         if(changed)panel();
         DISABLE_OAM_DMA;
         draw((uint8_t *)((uint16_t)(active^1)<<8));

@@ -1,5 +1,7 @@
 # Making islands
 
+A generated game includes a [score you can edit](SOUND.md) in the numbered day, night and sky maps. Open Listen.html in the build folder to hear a pickup, a takeoff and a duel.
+
 ## Start with a map
 
 The numbered day files in islands are editable. Copy that folder into your project or start with the generator. Files sort by name, so keep them numbered 1.json through 5.json. A cartridge needs two to five islands. The first one supplies the opening movie and cartridge title.

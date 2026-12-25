@@ -67,7 +67,14 @@ static void upload(uint8_t angle) {
     uint16_t src,base,dict=0;
     sparse=0;
     if(grade==8){sky_load(angle>>2,active);return;}
-    if (angle>=128 || (grade&3)) {
+    if (!grade && angle<128 && !(angle&31)) {
+        /* Compass stops are always the first record of an even bank.
+         * Skip the multiply and page selection before the DMA deadline. */
+        sparse=1;page=0;src=0x4000;
+        view_offset=0xf700;
+        bank=archive_bank+(angle>>2);
+        dict=0x4000u+((uint16_t)(angle>>5)*0x900u);
+    } else if (angle>=128 || (grade&3)) {
         /* The opening's 21 dive and four intermediate north views, and
          * eight per-island intermediate lens views, use full tiles. */
         if (angle>=128) {

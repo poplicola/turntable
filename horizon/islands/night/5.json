@@ -65,7 +65,11 @@
   "cutaway": true,
   "framing": "sweep",
   "reflections": true,
-  "music": "off",
+  "music": {
+    "theme": "cinder",
+    "frames": 12,
+    "transpose": -2
+  },
   "scenery": "caldera",
   "map": [
     "~~~~~~~~~~~~~~~",

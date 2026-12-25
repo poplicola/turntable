@@ -67,11 +67,10 @@ def compile_game(maps, out, template, play):
     print("Inspector", write(rom).resolve())
     if play:
         results = verify(rom, maps, folder / "replay")
-        print(
-            f"Verified {results['missions']} missions in {results['frames']} frames with PyBoy"
-        )
+        print(f"Verified {results['missions']} missions in {results['frames']} frames with PyBoy")
         from logbook import sheet
 
+        print("Listen", (folder / "Listen.html").resolve())
         print("Logbook", sheet(rom, details, results).resolve())
         print("Screens", (folder / "replay/play.png").resolve())
     return rom
@@ -80,25 +79,19 @@ def compile_game(maps, out, template, play):
 def main(args=None):
     p = argparse.ArgumentParser(description=__doc__)
     subs = p.add_subparsers(dest="cmd", required=True)
-    create = subs.add_parser(
-        "new", help="Create an original campaign and play through the ROM"
-    )
+    create = subs.add_parser("new", help="Create an original campaign and play through the ROM")
     create.add_argument("folder", type=Path)
     create.add_argument("--title", default="FAR HARBOR")
     create.add_argument("--seed", type=int, default=17)
     create.add_argument("--count", type=int, choices=range(2, 6), default=5)
     create.add_argument("--maps-only", action="store_true")
-    grow = subs.add_parser(
-        "expand", help="Add islands before the finale in a fresh folder"
-    )
+    grow = subs.add_parser("expand", help="Add islands before the finale in a fresh folder")
     grow.add_argument("maps", type=Path)
     grow.add_argument("folder", type=Path)
     grow.add_argument("--seed", type=int, default=17)
     grow.add_argument("--count", type=int, choices=(3, 4, 5), default=5)
     grow.add_argument("--maps-only", action="store_true")
-    build = subs.add_parser(
-        "build", help="Compile the bundled example or a folder of maps"
-    )
+    build = subs.add_parser("build", help="Compile the bundled example or a folder of maps")
     for task in [build, create, grow]:
         task.add_argument(
             "--no-play", action="store_true", help="Build without emulator verification"
@@ -108,12 +101,13 @@ def main(args=None):
     scan = subs.add_parser("check", help="Solve the routes without drawing the terrain")
     for task in (build, scan):
         task.add_argument("maps", nargs="?", type=Path, default=HERE / "islands")
+    mix = subs.add_parser("mix", help="Compare ROM audio, music alone and effects alone")
+    mix.add_argument("rom", type=Path)
+    mix.add_argument("-o", "--out", type=Path)
     reel = subs.add_parser("reel", help="Capture 15 seconds of gameplay from a ROM")
     reel.add_argument("rom", type=Path)
     reel.add_argument("-o", "--out", type=Path)
-    editor = subs.add_parser(
-        "editor", help="Save an offline Wakebreak cartridge editor"
-    )
+    editor = subs.add_parser("editor", help="Save an offline Wakebreak cartridge editor")
     editor.add_argument("file", type=Path, nargs="?", default=Path("Water Race.html"))
     inspect = subs.add_parser("inspect", help="Explore an Islands cartridge offline")
     inspect.add_argument("rom", type=Path)
@@ -123,9 +117,7 @@ def main(args=None):
     rebuild = subs.add_parser("race-build", help="Rebuild and test your courses.json")
     for task in (race, rebuild):
         task.add_argument("folder", type=Path)
-    bench = subs.add_parser(
-        "bench", help="Check camera turns against the cartridge in PyBoy"
-    )
+    bench = subs.add_parser("bench", help="Check camera turns against the cartridge in PyBoy")
     bench.add_argument("rom", type=Path)
     bench.add_argument("--island", type=int, help="Check one island, starting at 1")
     bench.add_argument("-o", "--out", type=Path)
@@ -137,6 +129,12 @@ def main(args=None):
             folder = next_build(args.out or args.rom.parent / "benchmarks")
             measure(args.rom, folder, args.island)
             print("Camera report", folder.resolve())
+            return
+        if args.cmd == "mix":
+            from mixcheck import compare
+
+            folder = next_build(args.out or args.rom.parent / "mixes")
+            print("Listen", compare(args.rom, folder).resolve())
             return
         if args.cmd == "reel":
             from reel import write
@@ -160,9 +158,7 @@ def main(args=None):
         if args.cmd == "new":
             name = args.title.upper().strip()
             if not re.fullmatch("[A-Z1-5 ]{1,16}", name):
-                raise ValueError(
-                    "Use 1 to 16 letters, spaces and the digits 1 to 5 in your title"
-                )
+                raise ValueError("Use 1 to 16 letters, spaces and the digits 1 to 5 in your title")
             if args.folder.exists():
                 raise FileExistsError(
                     f'Choose a new folder. To rebuild, use build "{args.folder}/maps"'

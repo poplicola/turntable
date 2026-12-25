@@ -63,9 +63,11 @@ def encode(courses):
                 raise ValueError(f"Course {i} needs {why}")
 
         check(
-            type(c) == dict and c.keys() == defaults()[0].keys(),
+            type(c) == dict and (set(c)-{"music"}) == set(defaults()[0]),
             "name, gates, bends, light, speed and need",
         )
+        from soundtrack import validate
+        validate(c.get("music","auto"))
         name, g, b = c["name"], c["gates"], c["bends"]
         check(
             isinstance(name, str)

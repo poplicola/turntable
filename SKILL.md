@@ -5,6 +5,8 @@ description: Make and playtest original Game Boy Color island adventures from a 
 
 # Turntable
 
+For a Horizon game, follow [the Horizon skill](horizon/SKILL.md) in a full checkout or open the standalone Horizon kit. Use its own start.py and sound settings. For any new game, design an original musical theme and distinct feedback for success and danger. Respect mute settings. Listen to the cartridge mix and report which sounds you checked.
+
 Work in the folder containing this file and make.py. Take the player's idea through to a playable ROM. Preserve their source and earlier builds. Keep everything local unless asked to share or flash it.
 
 Use a terminal and a file editor. Pick an available Python command. The examples use `python3`. On Windows use x64 Python 3.12 via `py -3.12`. If only uv is available, use `uv run --no-project --python 3.12 make.py`. The launcher uses existing Python dependencies, uv or an isolated local environment. The first run may need internet. If network access is blocked, tell the player to run `python3 make.py prepare` once in this folder in a connected terminal. This sets up local dependencies for offline work. Keep the folder in place afterward. No MCP server, global install, API key, compiler or Codex configuration is required.

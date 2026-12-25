@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Turntable · Listen to a playthrough</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ink:#faf3da;--gold:#ffc467;--mint:#88dec8;--line:#30464f;--dim:#b0c5c8}
+body{background:#091922;color:var(--ink);font:16px/1.5 system-ui,sans-serif;max-width:940px;padding:26px 24px;margin:0 auto}
+header,.row,footer{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+header,footer{padding:14px 0;border-bottom:1px solid var(--line)}
+footer{border:0;border-top:1px solid var(--line);margin-top:30px}
+b{letter-spacing:-.04em;font-size:20px}small,output,footer{font:13px/1.5 ui-monospace,monospace;color:var(--dim)}
+h1{font-size:clamp(28px,5vw,46px);line-height:1.15;letter-spacing:-.05em;margin:24px 0 8px}
+h2{font-size:19px;margin:0;letter-spacing:-.025em}
+p{color:var(--dim);margin:6px 0 16px}
+button,select{background:#17333f;color:var(--ink);border:1px solid #44606a;border-radius:6px;font:600 15px system-ui;padding:10px 14px;cursor:pointer;max-width:100%}
+select{background:#102934;min-width:0;flex:auto}
+button:hover,select:hover{border-color:var(--mint)}:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
+#play{background:var(--mint);color:#09212a;min-width:90px}
+#deck{border:1px solid var(--line);background:#102630;padding:20px;border-radius:12px;margin:20px 0 24px}
+canvas{display:block;width:100%;height:144px}
+#track{position:relative;margin-bottom:16px}
+#seek{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+#track:focus-within{outline:2px solid var(--mint)}
+#filter{flex:0 1 200px}label{font-size:14px;color:var(--dim)}#list{margin-top:15px;display:flex;gap:8px;flex-wrap:wrap}
+#list button{font-size:14px;font-weight:500}
+#list span{font:13px ui-monospace,monospace;color:var(--gold);margin-right:9px}
+a{color:var(--mint)}#status{color:var(--gold)}
+@media(max-width:520px){body{padding:8px 14px}#deck{padding:12px}button,select{padding:10px}select{width:100%}canvas{height:108px}#list{gap:6px}}
+#takes{display:flex;flex-wrap:wrap;gap:6px;margin-top:15px}
+#takes:empty{display:none}
+#takes button{padding:7px 12px;font-size:14px}
+#takes [aria-pressed=true]{color:var(--gold);border-color:var(--gold);background:#322b1f}
+#help{margin:12px 0 0;font-size:14px}#warning{color:var(--gold)}
+#list button[aria-pressed=true]{border-color:var(--gold);background:#322b1f}
+details{margin-top:24px;border-top:1px solid var(--line);padding-top:16px}
+summary{cursor:pointer;color:var(--mint)}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;padding:14px;background:#0e2a35}
+#retry{display:inline-block;margin-bottom:16px}
+#retry[hidden]{display:none}
+#review{padding:0;border:none;margin:0 0 16px}
+#pairs{display:grid;gap:7px;max-height:300px;overflow:auto;padding:6px}
+#pairs button{font-size:14px;text-align:left;font-weight:500}
+#pairs small{display:block;color:var(--gold)}
+</style>
+<header><b>◈ Turntable</b><small>Game Boy Color · PyBoy</small></header>
+<h1>Listen to the playthrough</h1>
+<p>Pick a recording to hear the game as it ran. Click the waveform to move around.</p>
+<a id=retry href="#retry" hidden>Hear a mistake and the retry ↗</a>
+<details id=review hidden><summary></summary><p>Two cues fired less than a quarter second apart. Listen for the end of the first one as the second starts.</p><div id=pairs></div></details>
+<div class=row><select id=choose aria-label="Recording"></select><button id=prev aria-label="Previous recording">←</button><button id=next aria-label="Next recording">→</button></div>
+<section id=deck>
+<div class=row><small id=status></small><small id=profile></small></div>
+<div id=takes></div><p id=help hidden></p><small id=warning></small><div id=track><canvas width=1080 height=160 id=wave></canvas><input id=seek aria-label="Time in seconds" type=range step=0.01 min=0 value=0></div>
+<div class=row><button id=play>Play</button><output id=clock></output><a download id=save>Save WAV</a></div>
+<audio id=song preload=metadata></audio>
+</section>
+<div class=row><h2>Game cues</h2><small id=count></small></div>
+<div class=row><p>Jump to a cue to hear it in context.</p><label><input type=checkbox id=loop> Repeat the selected cue</label></div>
+<div class=row><select id=filter aria-label="Filter game cues"></select><label><input type=checkbox id=all> Include footsteps and spray</label></div><div id=list></div>
+<details><summary>Show the music settings</summary>
+<p>Use this field in a map or course. An automatic theme follows the map or course you put it in.</p>
+<pre id=source></pre></details>
+<footer><span>Captured from the ROM · 24 kHz mono</span><a href="audio.json">View event log</a></footer>
+<script>
+'use strict';
+const records=/*AUDIO*/;
+const $=s=>document.getElementById(s),player=$('song'),choose=$('choose'),seek=$('seek'),ctx=$('wave').getContext('2d');
+const fmt=n=>String(Math.floor(n/60))+':'+String(Math.floor(n)%60).padStart(2,'0');
+const current=()=>records[choose.selectedIndex];
+let channel='full',selected=null;
+const loopAt=()=>selected!==null&&$('loop').checked;
+const track=()=>current().takes?.[channel]||current();
+records.forEach((r,i)=>choose.add(new Option(r.name,i)));
+function progress(){
+ if(loopAt()&&!player.paused&&player.currentTime>=selected+2.1)player.currentTime=selected;
+ const r=current(),time=player.currentTime||0,portion=time/r.seconds;
+ seek.value=time;$('clock').textContent=fmt(time)+' / '+fmt(r.seconds);
+ ctx.clearRect(0,0,1080,160);
+ const top=r.takes?Math.max(1,...Object.values(r.takes).flatMap(t=>t.levels)):Math.max(1,...r.levels);
+ track().levels.forEach((v,i)=>{
+  const h=Math.max(2,144*v/top);
+  ctx.fillStyle=i/180<portion?'#ffc467':'#88dec8';ctx.fillRect(6*i,80-h/2,4,h);
+ });
+ ctx.fillStyle='#fff9e7';ctx.fillRect(Math.round(1077*portion),0,3,160);
+ if(!player.paused&&!raf)raf=requestAnimationFrame(()=>{raf=0;progress()});
+}
+let raf=0;
+async function play(){
+ try{await player.play()}catch(e){if(e.name!=='AbortError')$('status').textContent='Keep the audio folder next to this page.'}
+}
+function switchTrack(keepPosition=false){
+ const at=keepPosition?player.currentTime:0,resume=keepPosition&&!player.paused;
+ const t=track();player.pause();player.src=t.file;player.currentTime=at;
+ $('save').href=t.file;
+ $('warning').textContent=t.changed_frames?'Scene timing differs on '+t.changed_frames+' frames.':'';
+ for(const b of $('takes').children)b.setAttribute('aria-pressed',b.dataset.mix===channel);
+ if(resume)play();
+ progress()
+}
+function load(){
+ const r=current();
+ selected=null;
+ $('source').textContent=JSON.stringify({music:r.setting},null,2).slice(2,-2).trim().replace(/^  /gm,'');
+ $('retry').hidden=!!r.replay||!records.some(x=>x.replay);
+ seek.max=r.seconds;
+ $('takes').replaceChildren();
+ if(r.takes){
+  $('help').hidden=false;
+  $('help').textContent='Switch between three replays at the same spot. Muted parts stay muted.';
+  for(const [key,label] of [['full','Game mix'],['music','Music'],['effects','Effects']]){
+   const b=document.createElement('button');
+   b.textContent=label;b.dataset.mix=key;
+   b.onclick=()=>{if(channel!==key){channel=key;switchTrack(true)}};
+   $('takes').append(b)
+  }
+ }
+ switchTrack();
+ $('status').textContent=r.status==='captured'?'ROM recording':r.status;
+ $('profile').textContent=r.profile;
+ $('filter').replaceChildren(new Option('All cues',''),...[...new Set(r.cues.map(c=>c.name))].sort().map(v=>new Option(v,v)));
+ $('all').checked=false;
+ events();progress();
+}
+function events(){
+ const r=current(),name=$('filter').value;
+ const cues=r.cues.filter(c=>name?name===c.name:$('all').checked||!['step','spray'].includes(c.name));
+ $('count').textContent=cues.length+' of '+r.cues.length+' events';
+ $('list').replaceChildren(...cues.map(c=>{
+  const b=document.createElement('button'),s=document.createElement('span');
+  s.textContent=fmt(c.frame/60)+'.'+Math.floor(c.frame%60/6);b.append(s,c.name);
+  b.dataset.frame=c.frame;
+  b.onclick=()=>{
+   clearCue();selected=Math.max(0,c.frame/60-.3);
+   b.setAttribute('aria-pressed','true');player.currentTime=selected;play()
+  };
+  return b;
+ }));
+ if(!r.cues.length)$('list').textContent='No cues fired on this route.';
+}
+function clearCue(){
+ selected=null;
+ for(const b of $('list').children)b.removeAttribute('aria-pressed')
+}
+$('filter').onchange=$('all').onchange=()=>{clearCue();events()};
+player.onended=()=>{if(loopAt()){player.currentTime=selected;play()}};
+$('loop').onchange=()=>{if(loopAt()){player.currentTime=selected;play()}};
+choose.onchange=load;
+function switchBy(d){choose.selectedIndex=(choose.selectedIndex+d+records.length)%records.length;load()}
+$('prev').onclick=()=>switchBy(-1);$('next').onclick=()=>switchBy(1);
+seek.oninput=()=>{clearCue();player.currentTime=+seek.value;progress()};
+player.onplay=()=>{$('play').textContent='Pause';progress()};
+player.onpause=()=>{$('play').textContent='Play';progress()};
+player.onseeked=player.onloadedmetadata=progress;
+$('play').onclick=()=>player.paused?play():player.pause();
+function jump(){
+ const index=location.hash==='#retry'?records.findIndex(x=>x.replay):Number(location.hash.slice(1))-1;
+ if(Number.isInteger(index)&&records[index])choose.selectedIndex=index;
+ load()
+}
+$('retry').onclick=e=>{e.preventDefault();choose.selectedIndex=records.findIndex(x=>x.replay);load();play()};
+for(const [index,r] of records.entries()){
+ for(const c of r.cues){
+  if(!c.followed_by)continue;
+  const b=document.createElement('button'),sub=document.createElement('small');
+  sub.textContent=r.name+' · '+Math.round(c.gap_frames*1000/60)+' ms apart';
+  b.append(sub,c.name+' → '+c.followed_by);
+  b.onclick=()=>{
+   choose.selectedIndex=index;
+   load();
+   $('review').open=false;
+   $('all').checked=true;
+   events();
+   const target=[...$('list').children].find(button=>button.dataset.frame===String(c.frame));
+   if(target)target.click();
+   $('deck').scrollIntoView({block:'nearest'})
+  };
+  $('pairs').append(b)
+ }
+}
+const nPairs=$('pairs').children.length;
+if(nPairs){
+ $('review').hidden=false;
+ $('review').querySelector('summary').textContent='Review '+nPairs+(nPairs===1?' close pair of cues':' close pairs of cues')
+}
+window.onhashchange=jump;
+jump();
+</script></html>

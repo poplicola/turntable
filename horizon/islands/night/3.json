@@ -65,7 +65,11 @@
   "cutaway": true,
   "framing": "sweep",
   "reflections": true,
-  "music": "off",
+  "music": {
+    "theme": "crystal",
+    "frames": 22,
+    "transpose": -3
+  },
   "scenery": "glacier",
   "map": [
     "~~~~~~~~~~~~~~~",

@@ -362,8 +362,11 @@ def validate(value):
         raise WorldError(f"Unknown field(s): {', '.join(sorted(extra))}")
     if "cinema" in value and not isinstance(value["cinema"], dict):
         raise WorldError("cinema must be a JSON object. Use {} for the default camera.")
-    if value.get("music", "off") != "off":
-        raise WorldError("This preview is silent. Set music to off or omit the field.")
+    from soundtrack import validate as validate_music
+    try:
+        validate_music(value.get("music", "auto"))
+    except ValueError as error:
+        raise WorldError(str(error)) from error
     w = {**DEFAULTS, **value}
     art = w.get("art", {})
     if not isinstance(art, dict) or art.keys() - {"hero", "item", "wing", "goal"}:
@@ -469,8 +472,7 @@ def validate(value):
         )
     if type(w["views"]) is not int or w["views"] not in (16, 32, 64, 128):
         raise WorldError("views must be 16, 32, 64 or 128")
-    # Silent research ROM. Do not evaluate music definitions.
-    w["music"] = "off"
+    w["music"] = value.get("music", "auto")
     if "seconds" in w and (
         type(w["seconds"]) is not int or not 1 <= w["seconds"] <= 255
     ):
