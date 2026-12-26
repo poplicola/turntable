@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Turntable · Cartridge test</title>
+<style>
+*{box-sizing:border-box}body{background:#f8f5eb;color:#192a31;margin:auto;font:16px/1.48 system-ui;max-width:980px;padding:30px 5% 70px}
+header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid;padding-bottom:12px}
+small,header,b,figcaption{font: bold 13px/1.5 ui-monospace,monospace;letter-spacing:.02em}
+h1{font-size:clamp(19px,4vw,32px);margin:24px 0 0;overflow-wrap:anywhere}
+h2{margin:30px 0 8px;font-size:23px}p{margin:6px 0 16px}code{overflow-wrap:anywhere}
+#strip{display:flex;gap:12px;overflow:auto;padding-bottom:10px;scroll-snap-type:x proximity}
+figure{margin:0;scroll-snap-align:start}img{display:block;width:160px;image-rendering:pixelated}figcaption{margin-top:5px}
+#stats{padding:14px;background:#18373e;color:white;display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px}
+#stats span{display:block;color:#fcd571;font:bold 22px/1.4 ui-monospace,monospace}
+label{display:block;font-weight:600}input,textarea,select,button{background:white;border:1px solid #536266;padding:10px;font:inherit;border-radius:5px;color:inherit}
+input,textarea{display:block;width:100%;margin:5px 0 14px}textarea{min-height:80px}
+button{background:#164851;color:white;cursor:pointer;font-weight:bold;padding:12px 18px}
+main>section{border-top:1px solid #bac3bc;margin-top:22px}article{display:grid;grid-template-columns:1fr 128px;gap:15px;align-items:center;padding:14px 0;border-bottom:1px solid #bac3bc}
+#note{border-left:4px solid #dc8f36;padding-left:12px}summary{cursor:pointer;margin:12px 0}
+@media(max-width:520px){article{display:block}select{width:100%;margin-top:8px}body{padding-top:16px}}
+@media print{#strip{flex-wrap:wrap}button{display:none}article{break-inside:avoid}}
+</style>
+<header>TURNTABLE <small>CARTRIDGE TEST</small></header>
+<main>
+<h1 id="rom"></h1>
+<p id="mode"></p>
+<div id="stats"></div>
+<p id="capacity"></p><p id="branch" hidden></p>
+<details><summary>Cartridge fingerprint</summary><code id="digest"></code></details>
+<p id="note" hidden></p>
+<h2>From the emulator</h2>
+<p id="description"></p>
+<div id="strip" tabindex="0" aria-label="Game checkpoints"></div>
+<section><h2>On your handheld</h2>
+<p>This page can’t see your console. Use a spare save slot or a test cartridge. Back up anything you want to keep. Leave anything you didn’t try unchecked.</p>
+<form>
+<label>Device and cartridge<input id="device" placeholder="e.g. Chromatic, Codex cartridge" required maxlength="120"></label>
+<div id="tests"></div><p id="count" aria-live="polite"></p>
+<label>Notes<textarea id="notes" placeholder="Which stage, which buttons, what happened?"></textarea></label>
+<button>Save field notes</button> <small id="status"></small>
+<p>Save before closing the page. The JSON file stays on your device.</p>
+</form></section></main>
+<script>
+const {report:r,shots,changes}=__EVIDENCE__;
+const el=id=>document.getElementById(id);
+const add=(parent,tag,text)=>{const child=document.createElement(tag);child.textContent=text;parent.append(child);return child};
+el("rom").textContent=r.rom;
+el("digest").textContent=r.sha256;
+el("mode").textContent=(r.mode==="boot"?"Boot only":"Button replay")+" · PyBoy "+r.pyboy+" · "+(r.kind==="Race"?"ROM only":["Depths","Flightway"].includes(r.kind)?"MBC5 without battery RAM":"MBC5 with 8 KiB RAM");
+for(const [v,k] of [[r.banks*16+" KiB","Cartridge"],[r.count+" / "+r.capacity,r.unit],[r.frames.toLocaleString("en-US"),"Frames"],[r.checks,"Checkpoints"]]){
+ let block=add(el("stats"),"div","");add(block,"span",v);block.append(k);
+}
+let slots=r.capacity-r.count;
+el("capacity").textContent=slots?"Room for "+slots+" more at this size.":r.capacity===(r.kind==="Boards"?15:r.kind==="Race"?3:r.kind==="Flightway"?6:5)?"At this format’s limit. Start another cartridge for more.":"Adding another will double the cartridge size.";
+if(changes){el("note").hidden=false;el("note").textContent=changes.length?"Different from your baseline • "+changes.join(", ")+". Check changes against the intended edits.":"The replay fingerprints match the baseline."}
+el("description").textContent=r.mode==="boot"?"A color screen appeared. Controls, audio and saves still need testing.":"These are the first frames of each checkpoint type, up to ten. Scroll to see more.";
+for(const shot of shots){let fig=add(el("strip"),"figure",""),img=add(fig,"img","");img.src="data:image/png;base64,"+shot.image;img.alt=shot.label;add(fig,"figcaption",shot.label+" · "+shot.frame)}
+if(r.alternate){
+  const row=r.alternate;
+  el("branch").hidden=false;
+  el("branch").textContent="Second guide · "+row.guide+" visited islands "+row.islands.join(" → ")+" on a fresh save. "+row.checks+" extra checks in "+row.frames+" frames.";
+}
+const questions=["Start cold. Does the title match the first screen above?",...{
+ Flightway:["Press A to launch. Does climbing move the horizon smoothly?","Fly past a tower. Do the rings stay visible at the edge of the screen?","Brake with B. Check the ring count and score at the finish."],
+ Depths:["Start with A. Turn left and right. Do the arches slide smoothly past?","Face a moth, press A and listen for the call. Does the count change?","Press B for the guide. Can you reach the exit?"],
+ Boards:["Press Start. Hold B and tap Left, then Right. Does the board settle back into place?","Pause with Start and press A for the guide. Can you follow the suggested moves?","Clear a stage and return to the menu. Restart the handheld, then press Select. Is the record still there?"],
+ Islands:["Start the game. Hold B and turn both ways. Can you follow the path past trees and water?","Press Start, then A to open the local map. Can you get back to play?","Finish an island, return to the cover and restart the handheld. Is the clear still marked?"],
+ Race:["Press Start and steer through the first bend. Does the boat follow your inputs?","Pause with Start. Does the boat stop and then resume without jumping?","Cross the finish line. Does the gate count match your run?"]
+}[r.kind],...(r.alternate?["Pick "+r.alternate.guide+" on a fresh start and check the second route above. Did the gift appear in your bag?"]:[]),"Can you hear the action cues over the music? If sound is disabled, skip this one."];
+const choices=questions.map((q,i)=>{let row=add(el("tests"),"article",""),l=add(row,"label",q),s=add(row,"select","");l.htmlFor=s.id="q"+i;for(let a of ["Unchecked","Pass","Fail"])add(s,"option",a);return s});
+function update(){let done=choices.filter(s=>s.selectedIndex).length,failed=choices.filter(s=>s.value==="Fail").length;
+el("count").textContent=done?done+" of "+choices.length+" checked · "+failed+" failed":"No handheld results recorded.";el("status").textContent=""}
+update();document.querySelector("form").oninput=update;
+document.querySelector("form").onsubmit=e=>{e.preventDefault();if(!el("device").value.trim()||!choices.some(s=>s.selectedIndex)){el("status").textContent="Enter a device and check at least one item.";return}
+const row={source:"manual",device:el("device").value.trim(),date:new Date().toISOString(),rom:r.rom,sha256:r.sha256,tests:questions.map((q,i)=>({question:q,result:choices[i].value})),notes:el("notes").value};
+let a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(row,null,2)],{type:"application/json"}));a.download="handheld-"+r.sha256.slice(0,12)+".json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);el("status").textContent="Download requested."};
+</script></html>

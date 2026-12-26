@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Play and edit · Turntable</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;width:min(950px,92vw);background:#111722;color:#fffae9;font:17px/1.5 system-ui,sans-serif}
+a{color:#77e6c3;text-underline-offset:4px}p{color:#c2cad1;margin:.7em 0}strong{color:#fffae9}
+header{display:flex;gap:20px;flex-wrap:wrap;justify-content:space-between;padding:24px 0}
+small{font:bold 13px ui-monospace,monospace;color:#ffc971;letter-spacing:.1em;text-transform:uppercase}
+h1,h2,h3{line-height:1.1;letter-spacing:-.04em}h1{font-size:clamp(36px,5vw,64px);margin:12px 0 36px}
+h2{font-size:32px;margin:6px 0 16px}h3{margin:.45em 0;font-size:23px}
+section{border-top:1px solid #39445b;padding:28px 0}article{display:grid;grid-template-columns:minmax(120px,200px) 1fr;gap:25px;align-items:center}
+img{image-rendering:pixelated;display:block;width:100%;height:auto;border-radius:8px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#1d2430;font:15px/1.55 ui-monospace,monospace;border-radius:10px;padding:16px}
+label{display:block;font-weight:700}select{display:block;width:min(100%,300px);padding:10px;border:1px solid #899;display:block;border-radius:6px;background:#1d2430;color:inherit;font:inherit;margin:8px 0}
+@media(max-width:570px){article{grid-template-columns:1fr;gap:12px}img{width:145px}header{font-size:15px}body{font-size:16px}}
+</style>
+<header><a href="Start%20Here.html">← All games</a><a href="Player.html">Open a cartridge</a></header>
+<main>
+<small>Turntable &nbsp; / &nbsp; Field guide</small>
+<h1>From your first turn to your own game.</h1>
+<section><article>
+<a href="Play/Flightway.html"><img src="Scenes/Flightway.png" width="160" height="144" alt="Fly Flightway"></a>
+<div><small>01 &nbsp; / &nbsp; Play</small><h2>Take the controls.</h2>
+<p>Open <a href="Play/Flightway.html">Flightway</a>. Choose <strong>Watch run</strong> and wait for the first ring. Tap an arrow to take over. Try to fly through the next one. Missed it? Rewind three seconds and try another line.</p>
+<p>Press Enter to start, X for A, Z for B and Space to pause. Use the arrows or tap the on-screen controls. On a standard gamepad, release the buttons once, then use the D-pad or left stick.</p></div>
+</article></section>
+<section><article>
+<a href="Tools/Lantern.html"><img src="Scenes/Mothlight.png" width="160" height="144" alt="Mothlight’s maze"></a>
+<div><small>02 &nbsp; / &nbsp; Edit</small><h2>Change one thing.</h2>
+<p>Move a ring in <a href="Tools/Flight%20School.html">Flight School</a> or paint a wall in <a href="Tools/Lantern.html">Lantern</a>. Use <strong>Play cartridge</strong> to test it. Save the project in the editor to keep your changes.</p>
+<p>Download the .gbc for a handheld. To send a game to a friend, use <strong>Save playable HTML</strong> in the player. A playable replay also includes the buttons you pressed.</p></div>
+</article></section>
+<section><small>03 &nbsp; / &nbsp; Files</small><h2>Keep the right file.</h2>
+<p><strong>.gbc</strong> is the game. Try it in the <a href="Player.html">offline player</a>. A <strong>.sav</strong> keeps progress for games with battery memory. Save in the game, then download the save before closing the tab.</p>
+<p><strong>Run.json</strong> contains your button presses. Open it on the exact cartridge you used to record it. A <strong>playtest sheet</strong> shows nine frames with inputs. It's useful for explaining where you got stuck.</p>
+<p>The <strong>Project</strong> link under each game holds the original inputs. Edits in a browser tab stay in that tab until you download them. Reopen edits with the same editor.</p></section>
+<section><small>04 &nbsp; / &nbsp; Optional Python tools</small><h2>Rebuild a game from its project.</h2>
+<p>Use the Turntable source folder containing <strong>start.py</strong>. Python 3.12 is a good place to start. The first run can download dependencies. Put a copy of the chosen Project ZIP in that folder and run the command below.</p>
+<label>Project<select id="game"><option>Flightway</option><option>Far Vale</option><option>Kitefall</option><option>Mosswater</option><option>Wakebreak</option><option>Mothlight</option><option>Bell Hollow</option><option>Wind Atlas</option><option>Ice Harbor</option></select></label>
+<pre id="command">python3 start.py remix "Flightway.zip" -o MyGame</pre>
+<p>Open <strong>MyGame/Play.html</strong>. Your editable files are in <strong>MyGame/Project</strong>. Change something in the JSON and run the second command to rebuild into a new folder.</p>
+<pre>python3 start.py remix MyGame/Project -o SecondTry</pre>
+<p>For a coding assistant, open the folder with start.py and the ZIP together. Try asking it this.</p>
+<pre id="idea"></pre>
+<p>For a new island quest, open <a href="Tools/Terrain.html">Terrain</a>. Add islands and save the voyage. Run <strong>python3 start.py terrain-build Voyage.json -o Trip</strong>. Open Trip/Storybook.html to write your dialogue.</p>
+</section>
+</main>
+<script>
+const game=document.getElementById('game');
+function select(){
+ document.getElementById('command').textContent='python3 start.py remix "'+game.value+'.zip" -o MyGame';
+ document.getElementById('idea').textContent='Read SKILL.md and remix '+game.value+'.zip. Make the first decision easier to understand. Keep the original, play both versions and show me the difference in two playable replays.';
+}
+game.onchange=select;select();
+</script></html>

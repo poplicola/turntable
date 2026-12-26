@@ -11,6 +11,7 @@
 #include "encounter.h"
 #include "progress.h"
 #include "monster_tiles.h"
+#include "quest_tiles.h"
 volatile uint8_t __at(0xc528) battle;
 volatile uint8_t __at(0xc529) hp;
 volatile uint8_t __at(0xc52a) hearts;
@@ -23,25 +24,36 @@ extern volatile int8_t __at(0xc50b) turn;
 extern uint8_t dirty;
 extern void center(uint8_t row,const char *text);
 uint8_t flash_count,quarter_turns,next_perch,blend,arc;
+/* One automatic block per streak. Only an active block or the start of
+ * another duel can arm the next shield, even with several wards saved. */
+volatile uint8_t __at(0xc54b) guard_spent;
 static const palette_color_t jade[]={
     RGB(0,0,0),RGB(3,1,6),RGB(4,25,23),RGB(31,31,24),
     RGB(0,0,0),RGB(3,1,6),RGB(30,6,3),RGB(31,28,15)
 };
 void init_art(void) BANKED {
-    VBK_REG=1;set_sprite_data(50,sizeof encounter_tiles/16,encounter_tiles);VBK_REG=0;
+    VBK_REG=1;set_sprite_data(50,sizeof encounter_tiles/16,encounter_tiles);
+    set_sprite_data(124,4,trail_sprites);
+    if (BOOK->enabled) install_crew();
+    VBK_REG=0;
     set_sprite_palette(4,1,jade);set_sprite_palette(7,1,jade+4);
 }
+#include "quest_actions.h"
 static void target(void) {
     aim=config[1219+config[1218]-hp];
     enemy_at=config[1224+aim];
     countdown_ticks=config[1228+config[1218]-hp];
+    if (quest && !ALLY) countdown_ticks=countdown_ticks>207?255:countdown_ticks+48;
     gap=(aim-(bearing>>5))&3;
     dirty=1;
 }
 void enter_duel(void) BANKED {
-    battle=READY;hp=config[1218];hearts=3;flash_count=0;target();
+    battle=READY;hp=config[1218];hearts=3;flash_count=guard_spent=0;target();
 }
 uint8_t duel_step(uint8_t press) BANKED {
+    if ((battle==READY || battle==LOST) && press==J_B) {
+        battle=0;dirty=1;return 2;
+    }
     if (battle==LOST) {
         if(press&(J_A|J_START)) {enter_duel();battle=HUNT;}
         return 0;
@@ -67,6 +79,14 @@ uint8_t duel_step(uint8_t press) BANKED {
         else if (!turn && !(countdown_ticks&31)) dirty=1;
         return 0;
     }
+    if (battle==BREATH) {
+        if (press&J_B) {
+            guard_spent=0;battle=PARRY;countdown_ticks=20;dirty=1;
+        } else if (!--countdown_ticks) {
+            battle=FLAME;countdown_ticks=24;dirty=1;
+        } else if (!(countdown_ticks&31)) dirty=1;
+        return 0;
+    }
     if (battle==RECOIL) {
         /* A short shock, then a continuous leap to the next perch. */
         uint8_t h=countdown_ticks>21?0:21-countdown_ticks;
@@ -84,8 +104,15 @@ uint8_t duel_step(uint8_t press) BANKED {
         battle=hp?RECOIL:FALL;countdown_ticks=hp?26:64;
     } else if (battle==RECOIL) {
         battle=HUNT;target();
+        if (quest) {battle=BREATH;countdown_ticks=ALLY?85:128;}
+    } else if (battle==PARRY) {
+        battle=HUNT;target();
     } else if (battle==FLAME) {
-        --hearts; battle=hearts?BURN:LOST;countdown_ticks=30;
+        if (quest && !guard_spent && take_hit()) {
+            guard_spent=1;battle=PARRY;countdown_ticks=60;quest_save();
+        } else {
+            --hearts; battle=hearts?BURN:LOST;countdown_ticks=30;
+        }
     } else if (battle==BURN) {
         battle=HUNT;target();
     } else if (battle==FALL) {
@@ -99,21 +126,36 @@ void duel_text(void) BANKED {
     if (battle==READY) {
         center(0,"THE REEF WYRM");
         center(1,"B LEFT OR B RIGHT");
-        center(2,"A FIRES WHEN LOCKED");
-        center(3,"A TO BEGIN");
+        center(2,quest?"A FIRE   B GUARD":"A FIRES WHEN LOCKED");
+        center(3,"A FIGHT    B RETREAT");
         return;
     }
     if (battle==LOST) {
         center(0,"THE WYRM GOT YOU");
-        center(1,"YOUR KEYS ARE SAFE");
-        center(3,"A TO RETRY THE DUEL");
+        center(1,"PICKUPS ARE SAFE");
+        center(3,"A RETRY    B RETREAT");
         return;
     }
     if (battle==FALL) {
         center(1,"THE WYRM SINKS");center(2,"THE SEA IS STILL");return;
     }
     status[5]='0'+hp;status[18]='0'+hearts;center(0,status);
-    if (battle==FLAME) center(2,"INCOMING FIRE");
+    if (battle==BREATH) {
+        center(1,"A WAVE OF FIRE");
+        center(2,"TAP B TO BLOCK");
+        if (countdown_ticks<32) center(3,"NOW");
+        else if (guard_spent || (!q_shield && !LOG->wards)) center(3,"A MISS COSTS A HEART");
+        else center(3,q_shield?"GUIDE BLOCK READY":"WARD READY");
+    } else if (battle==PARRY) {
+        if (guard_spent) {
+            center(1,used_partner?"GUIDE TOOK THE HIT":"WARD USED");
+            center(2,"NEXT MISS HURTS");
+            center(3,LOG->wards?"BLOCK TO REARM WARD":"TAP B ON NEXT WAVE");
+        } else {
+            center(1,"FIRE BLOCKED");
+            center(2,LOG->wards?"WARD READY":"FIND THE NEXT PERCH");
+        }
+    } else if (battle==FLAME) center(2,"INCOMING FIRE");
     else if (battle==BURN) center(2,"YOU LOST A HEART");
     else if (battle==SHOT) center(2,"SHOT AWAY");
     else if (battle==RECOIL) {
@@ -156,6 +198,7 @@ void flight_course(void) BANKED {
     if(total<ITEM_COUNT && cell==items[total] && grade==config[1219+total] &&
             (night_run!=2 || (bearing>>5)==config[1224+total])) {
         collected|=1<<total;total++;ring_flash=24;gust=config[1218];
+        if (quest) quest_save();
         dirty=1;
     }
     next_goal=total;

@@ -4,21 +4,25 @@ from PIL import Image, ImageDraw
 from random import Random
 
 PALETTES = [
-    ["27395f", "4285bd", "7cdbea", "fff4bb"],  # sky
+    ["102038", "0a5384", "117fa8", "fd6f43"],  # troughs
     ["211d47", "975280", "ffbc75", "ffec9e"],  # sun
     ["172445", "44437e", "906499", "ffbc75"],  # ridge
     ["102035", "21616d", "50ad85", "ffbc75"],  # palms
-    ["103760", "115c91", "199ab8", "9ae9db"],  # water
-    ["102035", "115c91", "199ab8", "fff3ad"],  # beach
+    ["103760", "116799", "179eb9", "adeee1"],  # water
+    ["102035", "116799", "179eb9", "fff3ad"],  # beach
     ["141d3e", "d64742", "ffbc75", "fff4cf"],  # lighthouse
     ["0e1630", "307999", "ffd351", "fff6d2"],  # panel
 ]
 
 
+def radius(h):
+    return round(8 + h * 0.73 + 0.0047 * h * h)
+
+
 def coast():
     g = Random(71)
-    sky = Image.new("L", (256, 144), 1)
-    attr = Image.new("L", (32, 18), 0)
+    sky = Image.new("L", (256, 256), 1)
+    attr = Image.new("L", (32, 32), 0)
     a = ImageDraw.Draw(attr)
     p = ImageDraw.Draw(sky)
     a.rectangle((0, 0, 31, 5), 1)
@@ -36,9 +40,9 @@ def coast():
         x = g.randrange(256)
         y = g.randrange(5, 30)
         rect(x, y, g.randrange(2, 18), 1, 1 if y > 23 else 2)
-    p.ellipse((115, 10, 141, 36), 3)
-    for y in (28, 32, 35):
-        rect(115, y, 27, 1, 2)
+    p.ellipse((117, 3, 139, 23), 3)
+    for y in (17, 20, 22):
+        rect(117, y, 23, 1, 2)
     for x, y in [(10, 12), (79, 17), (156, 8), (193, 20), (225, 14)]:
         p.polygon(
             [
@@ -79,7 +83,7 @@ def coast():
         y = g.randrange(45, 52)
         p.polygon([(x - 18, 55), (x - 10, y + 2), (x, y), (x + 21, 55)], 0)
     # Lighthouse, keeper's hut and a tiny breakwater.
-    a.rectangle((8, 2, 11, 6), 6)
+    a.rectangle((8, 3, 11, 6), 6)
     rect(64, 16, 32, 40, 2)
     rect(64, 23, 32, 25, 2)
     p.polygon([(64, 42), (74, 49), (86, 46), (95, 52), (95, 55), (64, 55)], 0)
@@ -128,90 +132,60 @@ def coast():
                 0,
             )
         line(x - 2, 36, x - 7, 34, 2)
-    # Water and shoreline share edges across tile boundaries.
-    a.rectangle((0, 7, 31, 17), 4)
-    rect(0, 56, 256, 88, 1)
-    for row in range(7, 18):
-        d = row - 7
-        half = int(8 + 6 * d + 0.29 * d * d)
-        left = (128 - half) // 8
-        for col in range(32):
-            side = min(col, 31 - col)
-            if side < left - 1:
-                a.point((col, row), 3)
-            elif side <= left:
-                a.point((col, row), 5)
-        for y in range(8 * row, 8 * row + 8):
-            dz = y - 56
-            r = round(8 + dz * 0.73 + 0.0047 * dz * dz)
+    # Lines below the skyline use three maps with *the same footprint*.
+    # The HBlank hook chooses a sunlit slice, a shadow, or whitecaps at
+    # each depth, so the surf flies past while the river keeps its shape.
+    for row in range(7, 32):
+        mode = 0 if row < 16 else 1 if row < 25 else 2
+        oy = (0, 72, 128)[mode]
+        z = row * 8 - oy - 56
+        for y in range(8):
+            h = z + y
+            r = radius(h)
             for x in range(128):
-                dist = 128 - x - r
-                if dist <= -3:
-                    c = 1 if dz > 22 else 2
-                    if (x * 3 + y) % 41 == 0:
+                d = 127 - x
+                edge = d - r
+                # Long converging streaks, specular ripples down the
+                # middle, and racing stripes at the water's edge.
+                u = (d * 128 + r // 2) // r
+                if edge < -2:
+                    c = 1 + (h < 15)
+                    if u < 16 and mode != 1 and (y + h // 12) % 3:
+                        c = 3 if h < 22 or (y % 4 == 0 and mode == 2) else 2
+                    if mode == 2 and (u // 13) % 3 == 1:
                         c = 2
-                elif dist <= 0:
-                    c = 3
-                elif dist <= 2:
+                    if mode == 2 and y in (2, 4) and u < 112 and x % 7 < 3:
+                        c = 3
+                elif edge < 0:
+                    c = 2
+                elif edge < 1:
                     c = 0
-                elif dist <= 6:
+                elif edge < 4 + h // 20:
                     c = 3
-                elif dist <= 8:
-                    c = 0
-                elif dist <= 15:
+                elif edge < 10 + h // 21:
                     c = 0
                 else:
                     c = 1
-                    if (y // 3 + x // 5) % 13 in (0, 1, 2):
+                    if (x + y + mode * 4) % 8 < (2 if mode != 1 else 5):
                         c = 0
-                    if (y + x // 3) % 12 == 1:
+                    if 13 <= edge < 19 + h // 6:
+                        c = 2 if mode == 0 else 1
+                    if 22 + h // 3 <= edge < 24 + h // 2:
+                        c = 0
+                    if mode == 2 and (x + 2 * y) % 8 == 1:
                         c = 2
-                p.point((x, y), c)
-                p.point((255 - x, y), c)
-        for j in range(2 + d // 4):
-            if half < 16:
-                continue
-            u = g.randint(3, max(4, half - 14))
-            x = 128 + u * (-1 if j % 2 else 1)
-            y = row * 8 + g.randrange(2, 7)
-            line(x - 2, y, x + min(2 + d // 2, u - 1), y, 2)
-    for y in range(56, 109):
-        h = 3 + (y - 56) // 6
-        if y % 3:
-            rect(
-                128 + g.randrange(-h, h),
-                y,
-                g.randrange(1, h + 1),
-                1,
-                3 if y % 4 == 0 else 2,
-            )
-    for i in range(44):
-        x = g.randrange(128)
-        y = g.randrange(59, 140)
-        if 128 - x < 30 + y - 56:
-            continue
-        for v in [x, 255 - x]:
-            rect(v - 3, y, 6, 1, 2)
-            rect(v - 1, y + 1, 4, 1, 0)
-    for side in [0, 1]:
-        for x, y, h in [
-            (18, 71, 12),
-            (63, 76, 12),
-            (42, 92, 17),
-            (23, 104, 21),
-            (8, 119, 25),
-            (86, 70, 6),
-        ]:
-            if side:
-                x = 255 - x
-            p.line([(x, y), (x + 1, y - h)], 0, 2)
-            for j in (0, 1, 2):
-                top = y - h - 5 + j * h // 5
-                p.polygon(
-                    [(x - h // 3, top + h // 2), (x, top), (x + h // 3, top + h // 2)],
-                    0,
-                )
-                line(x, top + 1, x - h // 4, top + h // 2 - 1, 2)
+                p.point((x, row * 8 + y), c)
+                p.point((255 - x, row * 8 + y), c)
+        for j in range(16):
+            d = 128 - j * 8
+            if d <= radius(z) - 2:
+                pal = 0 if mode == 1 else 4
+            elif d - 8 >= radius(z + 7) + 8:
+                pal = 3
+            else:
+                pal = 0 if mode == 1 else 5
+            for k in [j, 31 - j]:
+                a.point((k, row), pal)
     return sky, attr
 
 
@@ -325,10 +299,10 @@ def landmark(image, style):
                     p.ellipse((x + j - w, h, x + j + w, h + 4), 0)
                     p.line((x + j - w, h + 1, x + j, h), 2)
     if style == "moon":
-        p.rectangle((112, 8, 143, 31), 1)
+        p.rectangle((112, 0, 143, 31), 1)
         p.rectangle((112, 16, 143, 31), 2)
-        p.ellipse((117, 10, 138, 31), 3)
-        p.ellipse((114, 8, 134, 26), 1)
+        p.ellipse((118, 2, 138, 23), 3)
+        p.ellipse((114, 0, 134, 18), 1)
         for x, y in ((115, 14), (123, 20), (128, 12), (140, 28), (137, 11)):
             p.point((x, y), 3)
         p.line((113, 29, 123, 29), 1)
@@ -338,10 +312,16 @@ def landmark(image, style):
 def layers():
     im, attrs = coast()
     images = (im, landmark(im, "ice"), landmark(im, "moon"))
+    # Move the top of the tower into the middle band. Keep row 23
+    # clear of silhouettes so the sun can move independently.
+    for picture in images:
+        piece = picture.crop((64, 16, 96, 56))
+        picture.paste(2, (64, 16, 96, 24))
+        picture.paste(piece.resize((32, 32), Image.Resampling.NEAREST), (64, 24))
     index = {}
     ids = bytearray()
     colors = bytearray()
-    for y in range(18):
+    for y in range(32):
         for x in range(32):
             box = (8 * x, 8 * y, 8 * x + 8, 8 * y + 8)
             variants = [m.crop(box) for m in images]
@@ -399,10 +379,13 @@ def currents(ids, colors):
     """Scroll six independent water tiles without moving the land."""
     for n, attr in enumerate(colors):
         y, x = divmod(n, 32)
-        if attr & 7 != 4 or y < 9 or x in (15, 16):
+        if attr & 7 not in (0, 4) or y < 9 or y >= 25 or x in (15, 16):
+            continue
+        y = y - 9 if y >= 16 else y
+        if 128 - 8 * min(x, 31 - x) > radius((y - 7) * 8) - 2:
             continue
         ids[n] = 124 + (y >= 12) * 3 + (x + y * 7) % 3
-        colors[n] = 4 | 8
+        colors[n] = (attr & 7) | 8 | (32 if x >= 16 else 0)
     data = bytearray()
     for phase in range(16):
         for i in range(6):
@@ -413,5 +396,24 @@ def currents(ids, colors):
             if i % 3:
                 y = (y + 4) % 8
                 p.line((4, y, 6, y), 0)
+            data += tiles(tile)
+    return data
+
+
+def streaks():
+    """Eight faster frames stream outwards from the vanishing point."""
+    data = bytearray()
+    for phase in range(8):
+        for i in range(6):
+            tile = Image.new("L", (8, 8), 1)
+            p = ImageDraw.Draw(tile)
+            z = (phase + 3 * i) & 7
+            for y in (z, z + 8):
+                x = 3 + (i % 3) - phase // 4
+                p.line((x, y, x + 2, y - (2 if i < 3 else 4)), 2)
+                if i % 3 == 1:
+                    p.line((x - 2, y + 1, x - 1, y), 2)
+                elif i % 3 == 2:
+                    p.point((x - 2, y - 3), 0)
             data += tiles(tile)
     return data

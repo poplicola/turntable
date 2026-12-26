@@ -1,0 +1,76 @@
+<!doctype html><html lang="en">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Storybook · Turntable</title>
+<style>
+:root{color-scheme:dark;--sand:#ffce72;--mint:#8eefcf;--ink:#121829;--line:#3b465c;--muted:#bdcce1}
+*{box-sizing:border-box}body{width:min(1110px,94vw);margin:0 auto 48px;background:var(--ink);color:#fff5dd;font:16px/1.48 system-ui,sans-serif}
+h1,h2,h3,p{margin:0}h1{letter-spacing:-.06em;font-size:35px;line-height:1.1}
+h2{font-size:23px;letter-spacing:-.04em;margin-bottom:10px}
+h3{font-size:17px}p{color:var(--muted);text-wrap:pretty}
+header,nav,.actions,footer,.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,footer{justify-content:space-between;padding:21px 0;border-bottom:1px solid var(--line)}
+small{font:bold 12px ui-monospace,monospace;letter-spacing:.08em;text-transform:uppercase;color:var(--mint)}
+button,select,input{appearance:none;min-width:0;max-width:100%;border:1px solid #465676;padding:10px 12px;border-radius:7px;font:600 14px/1.3 system-ui,sans-serif;color:inherit;background:#27344e}
+select{appearance:auto}
+button,select{cursor:pointer}
+button:hover{border-color:var(--sand)}
+button[disabled]{opacity:.5}
+button[aria-pressed=true],#launchROM{background:var(--sand);color:var(--ink);border-color:var(--sand)}
+#saveRom{background:var(--mint);color:var(--ink)}
+input:focus-visible,button:focus-visible,select:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+.layout{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.4fr);gap:18px;align-items:start}
+aside,section{padding:20px;background:#1b243a;border-radius:13px;border:1px solid #303e57;min-width:0}
+label{display:block;font-size:13px;font-weight:600;color:var(--muted)}
+input,select{display:block;margin-top:5px;width:100%;background:#11192c;color:#fff6dc}
+input{font:600 16px/1.2 ui-monospace,monospace;letter-spacing:.015em;text-transform:uppercase}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:11px 0}
+section>.row{justify-content:space-between}
+.rule{padding-top:16px;border-top:1px solid var(--line);margin-top:18px}
+nav{margin:12px 0}
+.steps{display:flex;align-items:center;gap:5px;margin:8px 0 14px}
+.steps button{padding:9px 10px;white-space:nowrap}
+.row>label{flex:1;min-width:85px}
+.art{width:64px;height:64px;image-rendering:pixelated}
+#pledge{font-size:15px}
+#speech{width:100%;height:auto;image-rendering:pixelated;margin:14px 0 0;background:#0b1321;border-radius:6px}
+#msg{display:block;font-weight:600;color:var(--mint);min-height:33px}
+#msg.bad{color:#ffb5a0}
+.intro{margin:19px 0 12px}
+#changes{font-size:14px}
+#islands button{min-width:64px}
+footer{border:0;margin-top:6px}
+@media(max-width:860px){body{max-width:670px}.layout{display:flex;flex-direction:column}aside,section{width:100%}aside{order:2}header{gap:15px}button{padding:9px}input{font-size:15px}#islands button{flex:1}}
+@media(max-width:510px){.grid{grid-template-columns:minmax(0,1fr)}aside,section{padding:14px}.steps{gap:4px}#islands button{font-size:13px}.art{width:50px;height:50px}}
+</style>
+<header><div><small>Turntable · Game Boy Color</small><h1>Storybook</h1></div>
+<div class="actions"><button id="open">Open story</button><input id="file" type="file" hidden accept=".json" style="display:none"><button id="save">Save story</button><button id="saveRom">Download .gbc</button></div></header>
+<p class="intro">Choose who you meet, what they give you and which island comes next. Each guide gets a different version of the story.</p>
+<div id="msg" role="status"></div>
+<main class="layout">
+<aside>
+<small>Chapter one</small><h2>Why do we leave?</h2>
+<div id="hook"></div>
+<div class="rule"><h2>Choose a guide</h2><p id="pledge">A gives you more time to react. B protects you from the first hit on each island.</p></div>
+<div class="grid" id="names"></div>
+<p>Swap two middle stops by tapping their numbers in the same row. The first and last stay put.</p>
+<div id="orders"></div>
+<small>Guide preview</small>
+<canvas id="speech" width="320" height="140" aria-label="Story preview"></canvas>
+<p id="changes"></p>
+</aside>
+<section>
+<div class="row"><small id="chapter"></small><div class="actions"><button id="prev" aria-label="Previous island">←</button><button id="next" aria-label="Next island">→</button></div></div>
+<nav id="islands" aria-label="Island"></nav>
+<div id="name"></div>
+<div class="grid" id="people"></div>
+<div class="grid"><div class="row"><canvas class="art" id="face" width="16" height="16"></canvas><label>Resident<select id="actor"></select></label></div><div class="row"><canvas class="art" id="foe" width="16" height="16"></canvas><label>Enemy<select id="enemy"></select></label></div></div>
+<div class="rule"><h2>Two ways through</h2><div class="row"><div class="actions" id="partners"></div><small>20 letters per line</small></div></div>
+<div id="lines"></div>
+<p>Use A–Z, spaces and 1–5. Check both conversations if you change a name. Story changes create a new save identity.</p>
+</section>
+</main>
+<footer><p>Save your story to edit it again. Each download includes the whole campaign.</p><button id="reset">Restore original</button></footer>
+<script>
+const kit=/*campaign*/;
+/*book*/
+</script></html>

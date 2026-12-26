@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pocket Worlds · Turntable</title>
+<style>
+:root{color-scheme:dark;--bg:#111a20;--panel:#18262e;--line:#35444c;--cream:#fff2d7;--teal:#85efd1;--muted:#b0c3c9;--amber:#ffbf67}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);font:16px/1.45 system-ui,sans-serif;color:var(--cream)}
+main{width:min(1120px,94%);margin:0 auto;padding:26px 0}
+header,footer,.row,.tools,nav,aside,.actions{display:flex;gap:10px;align-items:center}
+header,footer,.row{justify-content:space-between}
+header{border-bottom:1px solid var(--line);padding-bottom:18px;flex-wrap:wrap}
+small,legend,.chip,.kicker{font:700 12px/1.35 ui-monospace,monospace;text-transform:uppercase;letter-spacing:1.5px;color:var(--teal)}
+h1,h2,p{margin:0}h1{font-size:clamp(23px,4vw,34px);letter-spacing:-1.2px;line-height:1.2;margin-top:4px}h2{font-size:20px}
+button,input,select{background:var(--panel);font:600 15px system-ui;color:inherit;border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-width:0}
+button,select{cursor:pointer}button:hover{border-color:var(--teal)}:focus-visible{outline:2px solid var(--amber);outline-offset:3px}
+button:disabled{opacity:.42;cursor:default}button.primary{color:#122127;background:var(--teal);border-color:transparent}
+nav{padding:16px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+nav button{display:flex;align-items:center;gap:9px;text-align:left;line-height:1.15}
+button[aria-pressed=true]{background:#263d43;box-shadow:inset 0 -3px var(--teal);border-color:var(--teal);color:var(--teal)}
+canvas{image-rendering:pixelated}
+nav canvas{width:25px;height:50px;margin:-11px 0 1px}
+#layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(312px,1fr);gap:20px}
+section{border:1px solid var(--line);border-radius:16px;overflow:hidden;background:var(--panel);padding:18px}
+#scene{display:block;width:100%;background:#0b1018;aspect-ratio:160/112;border-radius:8px;cursor:crosshair;touch-action:manipulation}
+#scope{position:relative}
+#hover{position:absolute;border:2px dashed #fff5be;box-shadow:0 0 0 2px #0f1532;width:8%;height:8%;pointer-events:none;transform:translate(-50%,-50%) rotate(10deg);border-radius:40%}
+.tools{justify-content:center;margin:12px 0}
+input[type=range]{padding:0;flex:1;accent-color:var(--teal)}
+small{color:var(--muted);letter-spacing:1px}
+#stage{flex:1}label{font-size:14px;font-weight:600}
+p,footer{font-size:14px;color:var(--muted)}
+aside{flex-direction:column;align-items:stretch;gap:14px}
+fieldset{border:0;padding:0;margin:0}legend{margin-bottom:8px}
+#pieces{display:flex;flex-wrap:wrap;gap:6px}#pieces button{font-size:14px;padding:8px 11px}
+#tray{display:grid;grid-template-columns:1fr 76px;gap:9px}
+#tray input{width:100%;margin-top:4px;padding:9px 7px;font:600 15px ui-monospace,monospace;background:#111b23}
+#result{background:#102128;padding:14px;border-radius:9px;margin-top:14px;border-left:3px solid var(--teal)}
+#result.error{border-color:#ff9a79}#result.error strong{color:#ffb59b}
+#message{color:var(--teal);font-size:16px}
+#guide{min-height:42px;margin-top:7px}
+#inform,#editInfo{color:var(--amber);font-size:14px}
+#inform:not(:empty){margin-top:12px}
+#inform.ok{color:var(--teal)}
+footer{margin:16px 0;flex-wrap:wrap;gap:12px}
+#notice{padding:20px;color:var(--amber)}
+[hidden]{display:none!important}
+@media(max-width:855px){#layout{grid-template-columns:1fr}main{max-width:640px}nav{grid-template-columns:repeat(auto-fit,minmax(125px,1fr))}section{padding:12px}}
+@media(max-width:500px){#boardName{font-size:11px;letter-spacing:.3px}.actions button{font-size:13px;padding:8px}.actions{gap:6px}main{padding:14px 0}nav{gap:6px;padding:10px 0}nav button{font-size:13px;padding:9px 6px}button,select{padding:9px 10px;font-size:14px}#layout{gap:12px}#stage{font-size:13px}.actions{flex-wrap:wrap}.tools{gap:6px}.tools button{padding:8px}.row{flex-wrap:wrap}}
+
+#controls{padding-top:12px}#status{color:var(--teal)}#turnNote{min-height:42px;margin:5px 0}
+#pad{display:grid;grid-template-columns:repeat(3,48px);gap:4px}#pad button{padding:9px 5px}
+#buttons{display:flex;gap:6px;flex-wrap:wrap;max-width:240px}#buttons button{flex-grow:1}
+#playKeys{display:flex;justify-content:space-around;align-items:center;gap:8px;margin:10px 0}
+#hints{padding-top:8px}#edit{display:flex;flex-direction:column;gap:14px}
+#scene{display:block}#try{font-weight:700}
+#controls button{touch-action:manipulation}
+#stylePanel{border-block:1px solid var(--line);padding:10px 0}
+#stylePanel summary{cursor:pointer;color:var(--teal);font-size:14px;font-weight:600}
+#stylePanel label{display:grid;gap:4px;margin-top:10px}
+#gameTitle{text-transform:uppercase}
+nav button{min-width:0;overflow-wrap:anywhere}
+nav canvas{flex:none}
+header .actions{flex-wrap:wrap}
+@media(max-width:640px){
+  header .actions{display:grid;grid-template-columns:1fr 1fr;width:100%}
+  header .actions button{padding:8px 4px}
+  #save{grid-column:1 / -1}
+}
+h1,#goal,#boardName{overflow-wrap:anywhere}
+#remixTools{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-bottom:6px}
+#suggestion{font-size:14px;color:var(--muted);margin-bottom:10px}
+#organize{align-items:center;flex-wrap:wrap;gap:10px;margin:12px 0}
+#organize nav{flex:1 1 650px;padding:0}
+dialog{background:var(--bg);color:inherit;width:min(94vw,520px);padding:20px;border-radius:14px;border:1px solid var(--line)}
+dialog::backdrop{background:#020b10b3}
+dialog p{font-size:14px;color:var(--muted);margin:10px 0}
+#sequenceList{height:min(36vh,320px);overflow:auto;margin-top:14px;border-block:1px solid var(--line)}
+#sequenceList strong{display:block;padding:12px 0 6px;color:var(--teal)}
+#sequenceList div{display:flex;align-items:center;gap:6px;margin:4px 0}
+#sequenceList label{display:flex;align-items:center;gap:9px;flex:1;cursor:pointer;overflow-wrap:anywhere}
+#sequenceList input{width:18px;height:18px;accent-color:var(--teal)}
+#sequenceList button{padding:6px 12px}
+#output{flex-wrap:wrap}#cost{color:var(--amber)}
+</style>
+<main>
+<header>
+<div><div class="kicker">Turntable / Board editor</div><h1>Pocket Worlds</h1></div>
+<div class="actions"><input hidden id="file" type="file" accept=".json"><button id="import" disabled>Open JSON</button>
+<input hidden id="musicFile" type="file" accept=".json"><button id="loadMusic" disabled title="Use the music from Sound.html’s JSON and keep your board edits">Load music</button><button id="project">Save JSON</button><button id="saveEditor" disabled>Save editor</button><button id="save" class="primary" disabled>Download .gbc ↓</button></div>
+</header>
+<div id="inform" role="status"></div>
+<div id="downloadTip" role="status" style="margin:12px 0;color:var(--teal)" hidden>Open the .gbc in a Game Boy Color emulator or put it on a compatible cartridge. Save JSON to keep editing.</div>
+<div id="notice">Opening the cartridge…</div>
+<div id="app" hidden>
+<div class="row" id="organize"><nav aria-label="Game"></nav><button id="arrange">Choose stages…</button></div>
+<dialog id="sequence" aria-labelledby="seqtitle">
+<div class="row"><h2 id="seqtitle">Choose stages</h2><button id="closeSequence">Close</button></div>
+<p>Pick the stages you want. Move them up or down within each game. This won’t change the original.</p>
+<div class="actions"><button id="one">Just this stage</button><button id="all">Restore all</button></div>
+<div id="sequenceList"></div>
+<p id="cost" role="status"></p>
+<div id="output" class="actions"><button id="pickedEditor" class="primary">Save editor</button><button id="pickedROM">Save .gbc</button><button id="pickedJSON">Save JSON</button></div>
+<p id="outputStatus" role="status"></p>
+<p>Open the saved HTML file to keep editing this selection offline. Use its JSON with that editor or the Python kit.</p>
+</dialog>
+<div id="layout">
+<section>
+<div class="row" style="margin-bottom:12px"><div class="kicker" id="boardName"></div><div class="actions"><button id="sound" aria-pressed="false">Sound off</button><button class="primary" id="try">Play here</button></div></div>
+<div id="scope"><canvas id="scene" width="160" height="112" aria-label="Rotatable cartridge scene. Choose a piece then click an open tile."></canvas><span id="hover" hidden></span></div>
+<div id="controls" hidden>
+<strong id="status" aria-live="polite"></strong>
+<div id="playKeys">
+<div id="pad">
+<button data-input="ccw" aria-label="Turn left">↶</button><button data-input="up" aria-label="Up">↑</button><button data-input="cw" aria-label="Turn right">↷</button>
+<button data-input="left" aria-label="Left">←</button><button data-input="down" aria-label="Down">↓</button><button data-input="right" aria-label="Right">→</button>
+</div>
+<div id="buttons"><button id="action" class="primary" data-input="a">A</button><button id="heal" data-input="heal">H · Heal</button><button id="retry">Retry</button><button id="nextStage" hidden>Next stage</button></div>
+</div>
+<p id="turnNote" role="status"></p>
+</div>
+<div class="tools" id="tools">
+<button id="left" aria-label="Quarter turn left">↶ 90°</button>
+<input aria-label="Rotate board" type="range" min="0" max="63" value="0" id="angle">
+<button id="right" aria-label="Quarter turn right">90° ↷</button>
+<button id="spin">Spin</button>
+</div>
+<div id="result">
+<div class="row"><strong id="message" role="status"></strong><div class="actions"><button id="step">Step</button><button id="watch">Show route</button></div></div>
+<p id="guide"></p>
+</div>
+</section>
+<section>
+<aside>
+<div style="border-bottom:1px solid var(--line);padding-bottom:14px">
+<div class="kicker" id="goal"></div>
+<p id="rules" style="margin-top:5px"></p>
+</div>
+<div class="row"><label for="stage">Stage</label><select id="stage"></select></div>
+<div id="tray">
+<label>Stage name<input maxlength="16" id="title" spellcheck="false" autocomplete="off"></label>
+<label id="budget">Turns<input type="number" min="1" max="99" id="limit"></label>
+</div>
+<div id="edit">
+<details id="stylePanel">
+<summary>Game title &amp; stage colors</summary>
+<label>Game title · all stages<input id="gameTitle" maxlength="16" spellcheck="false" autocomplete="off"></label>
+<label>Stage colors<select id="mood">
+<option value="original">Original</option><option value="daylight">Daylight</option><option value="dusk">Dusk</option><option value="nocturne">Nocturne</option><option value="contrast">High contrast</option>
+</select></label>
+</details>
+<div class="row" id="remixTools">
+<select id="request" aria-label="Route preference"><option value="new">Different route</option><option value="shorter">Shorter route</option><option value="longer">Longer route</option></select>
+<button id="suggest">Remix</button></div>
+<p id="suggestion" role="status">Remix moves one piece and checks the new route. Undo brings yours back.</p>
+<fieldset><legend>Move a piece</legend><div id="pieces"></div></fieldset>
+<p id="directions">Choose a piece, then click its new tile on the island. You can also pick it up by clicking on it.</p>
+<div class="row" id="alt" hidden><label for="height">Ring height</label><select id="height"><option value="0">Low</option><option value="1">High</option></select></div>
+<div id="editInfo" role="status"></div>
+<div class="row"><button id="undo">Undo</button><button id="reset">Reset stage</button></div>
+</div>
+<div><small>Playtest</small><p id="hints">Try the controls here, or step through a solution. For the music and the full game, open the .gbc in an emulator.</p></div>
+</aside>
+</section>
+</div>
+<footer><span id="size"></span><span>Save editor keeps the game and tools in one file. Save JSON keeps just the project.</span></footer>
+</div>
+</main>
+<script>
+'use strict';
+__LOGIC__
+const original=__MODEL__,bases=__BASES__;
+const games=JSON.parse(JSON.stringify(original));
+const entries=games.flatMap((game,g)=>game.stages.map((s,i)=>({g,i,game,s})));
+const $=id=>document.getElementById(id);
+const canvas=$('scene'),ctx=canvas.getContext('2d');
+const hints={vault:'Dodge the guards. Find all keys, then reach the arch. Press A to wait one turn.',golf:'Left and right aim. Up and down set power. Press A to putt. Climbing a step costs one extra point.',flight:'Fly through rings in order, then reach the arch. A changes altitude. Green means your height matches.',tactics:'Press A to strike an adjacent foe. Enemies step, then hit. Hold B and tap A to heal once.',slide:'Push the crates onto their pads. On ice they keep sliding until they hit a pad or an obstacle.'};
+let manual=false;
+let rom,index=0,angle=0,picked=0,model,moves=[],pieces=[],view,spinTimer=0,routeTimer=0,frame=0,turnTimer=0;
+const historyList=[],solutions=[];
+const cur=()=>entries[index], label=s=>s.toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
+function color(n,source=rom){
+  const c=source[n]+256*source[n+1];
+  return [(c&31)*8,((c>>5)&31)*8,((c>>10)&31)*8,255];
+}
+function drawFigure(data,width,height,x,y,tile,pal){
+  const start=0x9500+32*tile,colors=[0,1,2,3].map(i=>color(0x9400+pal*8+i*2));
+  for(let r=0;r<16;r++)for(let c=0;c<8;c++){
+    const bit=7-c,n=start+2*r,v=((rom[n]>>bit)&1)+2*((rom[n+1]>>bit)&1);
+    const u=x+c-4,w=y+r-16;
+    if(v&&u>=0&&u<width&&w>=0&&w<height)data.set(colors[v],4*(w*width+u));
+  }
+}
+function baseImage(){
+  const data=ctx.createImageData(160,112),offset=0x10000+index*262144+angle*4096;
+  const raw=stageColors(rom,index,cur().s.mood,bases);
+  const colors=Array.from({length:28},(_,i)=>color(2*i,raw));
+  for(let i=0;i<280;i++){
+    const tile=rom[offset+3424+i]^128,attr=rom[offset+3704+i];
+    const start=tile<214?offset+16*tile:0xc000+672*index+16*(tile-214);
+    for(let r=0;r<8;r++)for(let c=0;c<8;c++){
+      const bit=attr&32?c:7-c,n=start+2*(attr&64?7-r:r);
+      const value=((rom[n]>>bit)&1)+2*((rom[n+1]>>bit)&1);
+      data.data.set(colors[(attr&7)*4+value],4*(Math.floor(i/20)*1280+8*(i%20)+160*r+c));
+    }
+  }
+  return data;
+}
+function xy(p){
+  const n=0x10000+index*262144+angle*4096+3984+2*p;
+  return [rom[n],rom[n+1]];
+}
+function paint(){
+  const pic=baseImage(),{game}=cur(),mode=game.mode;
+  const mark=(p,t,pal,lift=0)=>{const [x,y]=xy(p);drawFigure(pic.data,160,112,x,y+3-lift,t,pal)};
+  const {p,t,items,units,life}=view;
+  if(mode!=='slide')mark(model.end,mode==='golf'?6:3,mode==='golf'?0:2);
+  if(mode==='vault'){
+    model.keys.forEach((n,i)=>{if(!(items&(1<<i)))mark(n,2,1)});
+    model.guards.forEach(g=>{mark(g[(t+1)%4],17,3);mark(g[t],4,3)});
+  }
+  if(trial&&mode==='golf')golfMarks(mark);
+  if(mode==='slide'){
+    model.pads.forEach(n=>mark(n,12,1));
+    units.forEach(n=>model.pads.includes(n)?mark(n,18,6):mark(n,11,5));
+  }
+  if(mode==='tactics')units.forEach((n,i)=>{if(life[i])mark(n,10,life[i]===2?3:1)});
+  if(mode==='flight'){
+    model.rings.forEach((r,i)=>{
+      if(i<items||(manual||routeTimer||trial)&&i!==items)return;
+      mark(cell(r),12,4);
+      mark(cell(r),8,i===items?(r[2]===t?6:1):2,r[2]?10:3);
+    });
+    mark(p,16,7);
+  }
+  mark(p,{vault:0,golf:5,flight:7,tactics:9,slide:13}[mode],mode==='golf'?4:mode==='flight'&&t?1:0,mode==='flight'?(t?11:4):0);
+  ctx.putImageData(pic,0,0);
+  $('angle').value=angle;
+  $('hover').hidden=!!trial||manual||!!routeTimer||!!spinTimer||!!turnTimer;
+  const [x,y]=xy(pieces[picked].pos);
+  $('hover').style.left=(100*x/160)+'%';$('hover').style.top=(100*y/112)+'%';
+}
+function stop(){
+  stopSound();endPreview();
+  clearInterval(spinTimer);clearInterval(routeTimer);clearInterval(turnTimer);
+  spinTimer=routeTimer=turnTimer=0;
+  $('spin').textContent='Spin';$('watch').textContent='Show route';
+  view=model.initial;frame=0;manual=false;
+  $('guide').textContent='On the handheld, press Start to pause, then A for a guided route.';
+  $('step').textContent='Step';
+}
+function selectPiece(n){
+  picked=n;
+  const box=$('pieces');box.replaceChildren();
+  pieces.forEach((piece,i)=>{
+    const btn=document.createElement('button');
+    btn.textContent=piece.name+(piece.type==='rings'?(cur().s.rings[piece.k][2]?' · high':' · low'):'');
+    btn.setAttribute('aria-pressed',n===i);
+    btn.onclick=()=>{stop();selectPiece(i)};
+    box.append(btn);
+  });
+  const ring=pieces[n].type==='rings';
+  $('alt').hidden=!ring;
+  if(ring)$('height').value=cur().s.rings[pieces[n].k][2];
+  $('editInfo').textContent='';
+  paint();
+}
+let searchId=0;
+$('suggest').onclick=async()=>{
+  const id=++searchId,previous=moves;
+  const {s,game}=cur(),pref=$('request').value;
+  const note=$('suggestion');
+  if(!previous&&pref!=='new'){note.textContent='Choose Different route to try repairing this stage.';return}
+  $('suggest').disabled=true;
+  stop();
+  note.textContent='Trying new positions…';
+  let start=performance.now();
+  for(const result of routeIdeas(game.mode,s,previous,pref,crypto.getRandomValues(new Uint32Array(1))[0])){
+    if(result){
+      const {stage,route,key,i}=result;
+      picked=pieces.findIndex(p=>p.type===key&&(i==null||p.k===i));
+      if(picked<0)picked=0;
+      change(st=>replaceStage(st,stage));
+      note.textContent='Moved '+pieces[picked].name+'. '+(previous?previous.length+' → ':'')+route.length+(game.mode==='golf'?' shots.':' turns.')+' Undo to go back.';
+      return;
+    }
+    if(performance.now()-start>25){
+      await new Promise(resolve=>setTimeout(resolve,0));
+      if(id!==searchId||trial)return;
+      start=performance.now();
+    }
+  }
+  $('suggest').disabled=false;
+  note.textContent='No match in this search. Try again or choose Different route.';
+};
+function cancelSearch(){
+  searchId++;
+  $('suggest').disabled=false;
+  $('suggestion').textContent='Remix moves one piece and checks the new route. Undo brings yours back.';
+}
+$('request').onchange=cancelSearch;
+function update(){
+  cancelSearch();
+  $('inform').textContent='';
+  const {s,game,g,i}=cur();
+  model=board(game.mode,s);
+  stop();
+  pieces=[{name:'Start',type:'start',pos:model.start}];
+  if(game.mode!=='slide')pieces.push({name:game.mode==='golf'?'Flag':'Exit',type:'exit',pos:model.end});
+  const names={keys:'Key',pads:'Pad',crates:'Crate',enemies:'Foe',rings:'Ring'};
+  for(const type in names)(s[type]||[]).forEach((piece,k)=>{
+    pieces.push({name:names[type]+' '+(k+1),type,k,pos:cell(piece)});
+  });
+  $('title').value=s.name;$('limit').value=s.limit;
+  $('budget').firstChild.textContent=game.mode==='golf'?'Shots':game.mode==='flight'?'Fuel':'Turns';
+  $('undo').disabled=!historyList.length;
+  $('gameTitle').value=game.title;$('mood').value=s.mood||'original';
+  document.querySelectorAll('nav button').forEach((btn,n)=>{
+    btn.setAttribute('aria-pressed',g===n);
+    btn.lastChild.textContent=label(games[n].title);
+  });
+  if(games.length===1)document.querySelector('h1').textContent=label(game.title);
+  $('hints').textContent='Use Play here for a quick test. For the full game, open the .gbc in an emulator. Press Start then A for help.';
+  $('stage').replaceChildren(...game.stages.map((item,n)=>new Option((n+1)+' · '+label(item.name),n)));
+  $('stage').value=i;
+  let problem='';
+  try{moves=model.solve();}catch(e){moves=null;problem=e.message;}
+  solutions[index]=moves;
+  const bad=entries.findIndex((item,n)=>!solutions[n]);
+  $('save').disabled=$('saveEditor').disabled=bad!==-1;
+  $('boardName').textContent=(i+1)+' / '+game.stages.length+' · '+label(s.name);
+  $('goal').textContent=label(game.title);
+  $('rules').textContent=hints[game.mode];
+  $('step').disabled=$('watch').disabled=!moves;
+  $('result').classList.toggle('error',!moves);
+  $('message').textContent=moves?'Solved in '+moves.length+' of '+s.limit+(game.mode==='golf'?' shot':' turn')+(s.limit===1?'':'s'):problem||'No route within this limit';
+  selectPiece(picked);
+  if(soundOn)startSound('title');
+  if(bad!==-1)$('editInfo').textContent='Fix '+label(entries[bad].s.name)+' before exporting the cartridge.';
+}
+function change(fn){
+  const row=cur(),snapshot=()=>JSON.stringify([row.s,row.game.title]),saved=snapshot();
+  fn(row.s,row.game);
+  if(saved!==snapshot()){
+    historyList.push([index,saved]);
+    if(historyList.length>100)historyList.shift();
+  }
+  update();
+}
+function jump(n){index=n;angle=picked=0;update()}
+function move(n){
+  stop();
+  const task=pieces[picked];
+  if(!model.land(n)){$('editInfo').textContent='Pick a clear tile on the island.';paint();return}
+  const occupied=pieces.findIndex(x=>x.pos===n);
+  if(occupied!==-1){selectPiece(occupied);return}
+  if(task.type==='start'&&cur().game.mode==='flight'&&model.ground[n]==='2'){$('editInfo').textContent='Start the plane on a low tile.';paint();return}
+  if(task.type==='start'&&model.guards.some(g=>g[0]===n)){$('editInfo').textContent='A guard starts here.';paint();return}
+  change(s=>{
+    const {type,k}=task;
+    const pos=point(n);
+    if(type==='start'||type==='exit')s[type]=pos;
+    else if(type==='rings')s.rings[k]=[...pos,s.rings[k][2]];
+    else s[type][k]=pos;
+    if(type==='pads'&&k===0)s.exit=pos.slice();
+  });
+}
+canvas.onclick=e=>{
+  if(trial)return;
+  const rect=canvas.getBoundingClientRect(),u=(e.clientX-rect.left)*160/rect.width,v=(e.clientY-rect.top)*112/rect.height;
+  let best=1.5,n=-1;
+  for(let k=0;k<49;k++)if(model.land(k)){
+    const [x,y]=xy(k),d=((x-u)/8)**2+((y-v)/5)**2;
+    if(d<best){best=d;n=k}
+  }
+  move(n);
+};
+$('stage').onchange=()=>jump(entries.findIndex(e=>e.g===cur().g&&e.i===Number($('stage').value)));
+$('mood').onchange=e=>change(s=>{
+  if(e.target.value==='original')delete s.mood;
+  else s.mood=e.target.value;
+});
+$('gameTitle').onchange=$('title').onchange=e=>{
+  const all=e.target.id==='gameTitle';
+  const text=e.target.value.trim().toUpperCase();
+  if(!/^[A-Z0-9 ]{1,16}$/.test(text)){
+    e.target.value=all?cur().game.title:cur().s.name;$('editInfo').textContent='Use up to 16 letters, numbers and spaces.';return;
+  }
+  change((s,game)=>{if(all)game.title=text;else s.name=text});
+};
+$('limit').onchange=e=>{
+  const v=Number(e.target.value);
+  if(!Number.isInteger(v)||v<1||v>99){e.target.value=cur().s.limit;$('editInfo').textContent='Choose 1 to 99.';return}
+  change(s=>s.limit=v);
+};
+$('height').onchange=e=>change(s=>s.rings[pieces[picked].k][2]=Number(e.target.value));
+$('undo').onclick=()=>{
+  const [n,old,focus]=historyList.pop();picked=0;
+  if(n===-1){applyAll(JSON.parse(old),focus);return}
+  index=n;
+  const [stage,title]=JSON.parse(old);
+  cur().game.title=title;
+  replaceStage(cur().s,stage);update();
+};
+$('reset').onclick=()=>change(s=>{
+  const {g,i}=cur();replaceStage(s,JSON.parse(JSON.stringify(original[g].stages[i])));
+});
+function turn(d){
+  stop();let ticks=16;
+  if(soundOn)BoardSound.cue(6);
+  turnTimer=setInterval(()=>{
+    angle=(angle+d+64)%64;
+    if(!--ticks){clearInterval(turnTimer);turnTimer=0}
+    paint();
+  },30);
+}
+$('left').onclick=()=>turn(-1);
+$('right').onclick=()=>turn(1);
+$('angle').oninput=e=>{stop();angle=Number(e.target.value);paint()};
+$('spin').onclick=()=>{
+  const active=spinTimer;stop();
+  if(!active)startSound('title');
+  if(active){paint();return}
+  $('spin').textContent='Stop';
+  spinTimer=setInterval(()=>{angle=(angle+1)%64;paint()},45);
+};
+function advance(){
+  if(frame===moves.length){stop();paint();return}
+  if(!frame)startSound('run');
+  const cmd=moves[frame++],before=view;
+  view=model.step(view,cmd);
+  actionSound(before,view,cmd);
+  const directions=['Up','Right','Down','Left','Up right','Down right','Down left','Up left'];
+  let description;
+  if(Array.isArray(cmd)){
+    const grade=(Number(model.ground[view.p])||0)-(Number(model.ground[before.p])||0);
+    const message=grade===0?'':grade>0?' · climbs '+grade:' · drops '+(-grade);
+    description=directions[cmd[0]]+' · power '+cmd[1]+message;
+  }
+  else if(cmd<4)description=directions[cmd];
+  else if(cmd===5)description='B + A to heal';
+  else description='A to '+({flight:view.t?'climb':'dive',tactics:'strike',vault:'wait'}[cur().game.mode]);
+  $('guide').textContent=frame+' of '+moves.length+' · '+description+(model.won(view)?' · Clear!':'');
+  if(frame===moves.length){
+    clearInterval(routeTimer);routeTimer=0;manual=true;
+  }
+  $('step').textContent=frame===moves.length?'Reset':'Step';
+  paint();
+}
+$('step').onclick=()=>{
+  if(!manual&&!routeTimer){stop();angle=0}
+  clearInterval(routeTimer);routeTimer=0;manual=true;
+  $('watch').textContent='Stop';advance();
+};
+$('watch').onclick=()=>{
+  const active=routeTimer||manual;stop();
+  if(active){paint();return}
+  $('watch').textContent='Stop';angle=0;
+  routeTimer=setInterval(advance,cur().game.mode==='golf'?1500:560);
+  paint();
+};
+function replaceStage(s,next){
+  if(s===next)return;
+  for(const key of Object.keys(s))delete s[key];
+  Object.assign(s,next);
+}
+function applyAll(project,focus=0){
+  const routes=entries.map(({game,g,i})=>board(game.mode,project[g].stages[i]).solve());
+  entries.forEach(({s,game,g,i},n)=>{
+    game.title=project[g].title;
+    copyMusic(project[g],game);
+    replaceStage(s,project[g].stages[i]);solutions[n]=routes[n];
+  });
+  const bad=solutions.findIndex(route=>!route);
+  jump(bad<0?focus:bad);
+}
+$('import').onclick=()=>$('file').click();
+$('loadMusic').onclick=()=>$('musicFile').click();
+$('file').onchange=$('musicFile').onchange=async e=>{
+  const musicOnly=e.target.id==='musicFile';
+  const file=e.target.files[0];e.target.value='';
+  if(!file)return;
+  const status=$('inform');
+  $('downloadTip').hidden=true;
+  status.classList.remove('ok');
+  status.textContent='Checking project…';
+  try{
+    if(file.size>1048576)throw Error('Choose a project JSON under 1 MiB.');
+    const incoming=JSON.parse(await file.text());
+    validateEdits(original,incoming,BoardSound.track);
+    const previous=JSON.stringify(games),focus=index;
+    if(musicOnly){
+      const changed=entries.findIndex(({game,g,i,s})=>{
+        const next=BoardSound.track(incoming[g],incoming[g].stages[i],i);
+        return BoardSound.track(game,s,i).some((byte,n)=>byte!==next[n]);
+      });
+      applyAll(mergeMusic(games,incoming),changed<0?index:changed);
+    }else applyAll(incoming);
+    historyList.push([-1,previous,focus]);
+    if(historyList.length>100)historyList.shift();
+    $('undo').disabled=false;
+    status.classList.add('ok');
+    if(musicOnly){
+      const {game,s,i}=cur(),flags=BoardSound.track(game,s,i)[0];
+      const listen=flags===0?'This stage is silent.':flags===2?'This stage has effects only.':
+        soundOn?'Press Play here to listen.':'Turn on sound and press Play here to listen.';
+      status.textContent='Music loaded. Your boards are unchanged. '+listen;
+    }else status.textContent='Project loaded. Undo will bring back the previous boards and music.';
+  }catch(error){status.textContent='Could not load these edits. '+error.message}
+};
+function download(name,contents,type){
+  const a=document.createElement('a'),link=URL.createObjectURL(new Blob([contents],{type}));
+  a.download=name;a.href=link;document.body.append(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(link),60000);
+}
+$('save').onclick=()=>{
+  if(entries.some((e,i)=>!solutions[i]))return;
+  const title=games.length===1?label(games[0].title):'Pocket Worlds';
+  $('inform').textContent='';
+  $('downloadTip').hidden=false;
+  download(title+'.gbc',cartridge(rom,games,bases,BoardSound.track),'application/octet-stream');
+};
+$('project').onclick=()=>download('project.json',JSON.stringify(games,null,2)+'\n','application/json');
+__PLAY__
+__ARRANGE__
+async function openGame(){
+  const data=Uint8Array.from(atob('__ROM__'),c=>c.charCodeAt(0));
+  const stream=new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip'));
+  rom=new Uint8Array(await new Response(stream).arrayBuffer());
+  if(![524288,1048576,2097152,4194304].includes(rom.length))throw Error('Incomplete cartridge');
+  games.forEach((game,i)=>{
+    const button=document.createElement('button'),icon=document.createElement('canvas');
+    icon.width=8;icon.height=16;
+    const pen=icon.getContext('2d'),pixels=pen.createImageData(8,16);
+    drawFigure(pixels.data,8,16,4,16,{vault:0,golf:6,flight:7,tactics:9,slide:13}[game.mode],0);
+    pen.putImageData(pixels,0,0);button.append(icon,document.createTextNode(label(game.title)));
+    button.onclick=()=>jump(entries.findIndex(e=>e.g===i));
+    document.querySelector('nav').append(button);
+  });
+  $('size').textContent=entries.length+' stages · '+(rom.length/1048576)+' MiB · Game Boy Color';
+  if(games.length===1)document.querySelector('h1').textContent=label(games[0].title);
+  // Initial stages have already cleared the native replay. Re-solve each edit.
+  entries.forEach(({game,s,i},n)=>{
+    const at=0x8180+n*256;
+    if(BoardSound.track(game,s,i).some((byte,k)=>byte!==rom[at+k]))throw Error('Score mismatch on '+s.name);
+    solutions[n]=true;
+  });
+  $('import').disabled=$('loadMusic').disabled=false;
+  jump(0);$('app').hidden=false;$('notice').hidden=true;
+}
+openGame().catch(e=>{$('notice').textContent='Could not open this cartridge. Use a current browser with gzip support. '+e.message;console.error(e)});
+</script></html>

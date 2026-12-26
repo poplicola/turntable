@@ -348,6 +348,7 @@ def validate(value):
             "tram",
             "music",
             "terrain",
+            "shading",
             "scenery",
             "inkSets",
             "reflections",
@@ -356,6 +357,7 @@ def validate(value):
             "crossings",
             "tides",
             "postcards",
+            "backdrop",
         }
     )
     if extra:
@@ -462,13 +464,15 @@ def validate(value):
             )
         elif w["camera"] != "perspective" or w.get("terrain", "terraced") != "terraced":
             raise WorldError("City scenery needs perspective and terraced terrain")
-    if w.get("terrain", "terraced") not in ("terraced", "rolling"):
-        raise WorldError("terrain must be terraced or rolling")
-    if w.get("terrain") == "rolling" and (
+    if "shading" in w and (w["shading"] != "fields" or w.get("terrain") != "highlands"):
+        raise WorldError("Use shading=fields on highlands terrain or omit shading")
+    if w.get("terrain", "terraced") not in ("terraced", "rolling", "highlands"):
+        raise WorldError("terrain must be terraced, rolling or highlands")
+    if w.get("terrain") in ("rolling", "highlands") and (
         w["camera"] != "perspective" or w["theme"] == "orbit"
     ):
         raise WorldError(
-            "Rolling terrain needs perspective and a meadow, frost or ember theme"
+            "Rolling or highlands terrain needs perspective and a meadow, frost or ember theme"
         )
     if type(w["views"]) is not int or w["views"] not in (16, 32, 64, 128):
         raise WorldError("views must be 16, 32, 64 or 128")
@@ -662,6 +666,18 @@ def validate(value):
                 raise WorldError(
                     f"Leave a safe path around the patrol to {coord(goal)}"
                 )
+    if "backdrop" in w:
+        # A fixed ground painting can serve many different pickup layouts.
+        # Only the starting cell and pickups can move between open squares.
+        original = dict(w)
+        original["map"] = original.pop("backdrop")
+        try:
+            painting = cells(validate(original))
+        except WorldError as error:
+            raise WorldError(f"Backdrop is invalid. {error}") from error
+        shape = str.maketrans(".@*=", "====")
+        if painting.translate(shape) != grid.translate(shape) or painting.count("*") != grid.count("*"):
+            raise WorldError("Backdrop must keep the same terrain, exit and pickup count")
     return json.loads(json.dumps(w))
 
 

@@ -2,12 +2,24 @@
 
 from collections import Counter
 from functools import lru_cache
+from typing import NamedTuple
 
 import numpy as np
 from PIL import ImageChops
 
 from .cartridge import bank_data
+from .refit import (
+    _tiles,
+    basis,
+    ground_fit,
+    ground_points,
+    moving_colors,
+    residents,
+    select,
+    tile_keys,
+)
 from .render import _colors, colorize, indexed_render, palettes
+from .world import cells as world_cells
 
 
 def _flip(tiles, mode):
@@ -23,9 +35,12 @@ def _swatches(source, target):
     return errors.argmin(axis=-1).astype(np.uint8), errors.min(axis=2).astype(np.int32)
 
 
-def _fit(pixels, colors, pal):
-    closest, losses = _swatches(colors.tobytes(), pal.tobytes())
-    tiles = pixels.reshape(28, 8, 32, 8).transpose(0, 2, 1, 3).reshape(-1, 64)
+def _fit(pixels, colors, pal, moving=False):
+    tiles = _tiles(pixels) if pixels.shape == (224, 256) else pixels
+    if moving:
+        closest, losses, _ = moving_colors(colors.tobytes(), pal.tobytes())
+    else:
+        closest, losses = _swatches(colors.tobytes(), pal.tobytes())
     # Count each ink per cell, then price all seven palettes in one pass.
     # 64 pixels times 9*255**2 comfortably fits in a signed 32-bit sum.
     key = tiles + len(colors) * np.arange(len(tiles), dtype=np.int32)[:, None]
@@ -35,47 +50,105 @@ def _fit(pixels, colors, pal):
     # Flatten the (palette, ink) lookup to a single byte per pixel.
     offsets = (choices * len(colors)).astype(np.uint8)
     indices = tiles + offsets[:, None]
-    return np.take(closest.T.ravel(), indices, mode="clip").reshape(-1, 8, 8), choices
+    return closest.T.ravel()[indices].reshape(-1, 8, 8), choices
 
 
-def _reuse(tiles):
+_QUARTETS = ((np.arange(256, dtype=np.uint8)[:, None] >> [6, 4, 2, 0]) & 3).astype(
+    np.uint8
+)
+
+
+def _reuse(tiles, repeat=None):
     # The lexicographically smallest flip is a canonical 128-bit tile key.
-    keys = []
-    for mode in range(4):
-        t = _flip(tiles, mode).reshape(-1, 16, 4).astype(np.uint8)
-        keys.append(
-            (t[:, :, 0] << 6) | (t[:, :, 1] << 4) | (t[:, :, 2] << 2) | t[:, :, 3]
-        )
-    data = np.stack(keys, axis=1)
+    keys = [tile_keys(_flip(tiles, mode)).reshape(-1, 16) for mode in range(4)]
+    data = np.stack(keys, axis=1).astype(np.uint8)
     consecutive = np.ascontiguousarray(data).view(">u8").reshape(-1, 4, 2)
     modes = np.lexsort((consecutive[:, :, 1], consecutive[:, :, 0]), axis=1)[:, 0]
     canonical = data[np.arange(len(tiles)), modes]
-    unique, inv, counts = np.unique(
-        canonical.view("V16").reshape(-1), return_inverse=True, return_counts=True
-    )
-    patterns = ((unique.view(np.uint8).reshape(-1, 16, 1) >> [6, 4, 2, 0]) & 3).astype(
-        np.uint8
-    )
-    return patterns.reshape(-1, 8, 8), inv.reshape(-1), modes, counts
+    unique, inv = np.unique(canonical.view("V16").reshape(-1), return_inverse=True)
+    patterns = np.take(_QUARTETS, unique.view(np.uint8), axis=0, mode="clip")
+    ids = inv.reshape(-1)
+    if repeat is not None:
+        ids, modes = ids[repeat], modes[repeat]
+    return patterns.reshape(-1, 8, 8), ids, modes, np.bincount(ids)
 
 
-def project(world, index, actors=None, lens=0, *, originals=None):
-    pixels, xy = indexed_render(world, index, actors, lens)
-    from .refit import visible, crop_ink
+def project(
+    world,
+    index,
+    actors=None,
+    lens=0,
+    *,
+    originals=None,
+    flags=None,
+    defer=False,
+    moving=False,
+):
+    pixels, xy = indexed_render(world, index, actors, lens, flags=flags)
+    from .refit import crop_ink, visible
 
     if originals is not None:
         pixels = crop_ink(pixels, visible(world, index, lens, xy))
-        originals.append(pixels if index % 32 else None)
+        originals.append(pixels if index % 32 or not lens else None)
     colors = _colors(world)
-    raw = colorize(pixels, colors)
+    raw = None if defer else colorize(pixels, colors)
     # Nearest RGB555 value, saturating at 31 instead of wrapping white.
-    pal = (np.minimum(palettes(world), 248) + 4) & 248
-    tiles, choices = _fit(pixels, colors, pal)
-    patterns, ids, modes, counts = _reuse(tiles)
+    pal = (np.minimum(palettes(world, colors), 248) + 4) & 248
+    # Sky, waves and unseen map cells repeat many identical 8x8 ink blocks.
+    # Fit and orient each distinct block once, then restore map order before
+    # counting references. Different ink blocks can become the same CHR.
+    cells = _tiles(pixels)
+    inks, inverse = np.unique(cells.view("V64").reshape(-1), return_inverse=True)
+    inverse = inverse.reshape(-1)
+    tiles, choices = _fit(inks.view(np.uint8).reshape(-1, 64), colors, pal, moving)
+    patterns, ids, modes, counts = _reuse(tiles, inverse)
+    choices = choices[inverse]
     return raw, xy, pal, patterns, ids, modes, counts, choices
 
 
-def _reduce(patterns, ids, modes, counts, choices, pal, limit=240, pinned=0):
+class _Ground(NamedTuple):
+    cells: list[bytes]
+    modes: np.ndarray
+    choices: np.ndarray
+    pal: np.ndarray
+    actors: bytes
+
+
+def prepare_ground(world, index, originals):
+    """Defer the first lossy merge until the resident dictionary is known."""
+    actors = bytearray(225)
+    _, xy, pal, patterns, ids, modes, _, choices = project(
+        world, index, actors, originals=originals, defer=True, moving=True
+    )
+    planes = np.packbits(np.stack((patterns & 1, patterns >> 1), axis=2), axis=3)
+    keys = planes.reshape(-1, 16).view("V16").ravel().tolist()
+    cells = [keys[k] for k in ids.tolist()]
+    draft = _Ground(cells, modes, choices, pal, bytes(actors))
+    return draft, (None, xy), {"unique": len(patterns)}
+
+
+@lru_cache(maxsize=1)
+def _focus():
+    # The 160x128 center is visible from the greatest number of anchors.
+    # Still price every cell, including the edges of the free-pan survey.
+    weights = np.ones((28, 32), np.int32)
+    weights[4:20, 6:26] = 3
+    return weights.ravel()
+
+
+def _reduce(
+    patterns,
+    ids,
+    modes,
+    counts,
+    choices,
+    pal,
+    limit=240,
+    pinned=0,
+    *,
+    weights=None,
+    shortlist_size=8,
+):
     """Merge least costly patterns first, never based on tile order alone."""
     n = len(patterns)
     if n <= limit:
@@ -102,14 +175,16 @@ def _reduce(patterns, ids, modes, counts, choices, pal, limit=240, pinned=0):
             distance += col[:, None] != col[None, :]
     np.fill_diagonal(distance, 64)
     rows = np.arange(n)
-    shortlist = np.argsort(distance, axis=1, kind="stable")[:, :8]
+    shortlist = np.argsort(distance, axis=1, kind="stable")[:, :shortlist_size]
     # A shared tile can appear under more than one palette.
-    usage = np.bincount(ids * len(pal) + choices, minlength=n * len(pal))
+    usage = np.bincount(
+        ids * len(pal) + choices, weights=weights, minlength=n * len(pal)
+    )
     weight = usage.reshape(n, -1).astype(np.int64) @ costs.reshape(len(pal), 16)
     # Address each pair of colors in the 4 x 4 error table for its pattern.
     source = rows[:, None] * 16 + patterns.reshape(n, 64) * 4
     pairs = source[:, None, :] + patterns.reshape(n, 64)[shortlist]
-    losses = np.take(weight, pairs, mode="clip").sum(axis=2)
+    losses = weight.ravel()[pairs].sum(axis=2)
     best = np.lexsort((shortlist, losses), axis=1)
     keep = np.ones(n, dtype=bool)
     lock = np.zeros(n, dtype=bool)
@@ -141,29 +216,46 @@ def _reduce(patterns, ids, modes, counts, choices, pal, limit=240, pinned=0):
     groups = choices[missing]
     variants = np.concatenate([_flip(subset, i) for i in range(4)]).reshape(-1, 64)
     # Rank candidates by overlap for the final fit, then compare colors.
-    candidate = np.eye(4, dtype=np.float32)[variants].reshape(len(variants), -1)
+    candidate = basis(variants)
+    # All RGB components are multiples of 8. Scale the palette once to
+    # keep sums within the exact integer range of a 32-bit float.
+    lookup = costs.astype(np.float32) / 64
+    indexes = np.flatnonzero(missing)
     for start in range(0, len(flat), 64):
         sl = slice(start, start + 64)
         source = flat[sl]
-        matrix = (
-            costs[groups[sl, None], source].reshape(len(source), -1).astype(np.float32)
-        )
-        # All RGB components are multiples of 8, so 1/64 scaling keeps sums
-        # within the exact integer range of a 32-bit float.
-        nearest = ((matrix / 64) @ candidate.T).argmin(axis=1)
-        index = np.flatnonzero(missing)[sl]
+        matrix = lookup[groups[sl, None], source].reshape(len(source), -1)
+        nearest = (matrix @ candidate.T).argmin(axis=1)
+        index = indexes[sl]
         mapped[index] = nearest % limit
         modes[index] ^= nearest // limit
     return subset, mapped, modes
 
 
-def pack_view(world, index, lens=0, *, originals=None):
+def pack_view(
+    world, index, lens=0, *, originals=None, reserve=0, flags=None, defer=False
+):
     actors = bytearray(225)
     raw, xy, pal, patterns, ids, modes, counts, choices = project(
-        world, index, actors, lens, originals=originals
+        world, index, actors, lens, originals=originals, flags=flags, defer=defer
+    )
+    # A moving frame gets a second full-color fit after pinning, so
+    # the cheap first pass can use a shorter neighbor list.
+    priority = (
+        _window(world, xy) if defer and not lens and len(patterns) > 240 else _focus()
     )
     before = len(patterns)
-    patterns, ids, modes = _reduce(patterns, ids, modes, counts, choices, pal)
+    patterns, ids, modes = _reduce(
+        patterns,
+        ids,
+        modes,
+        counts,
+        choices,
+        pal,
+        240 - reserve,
+        weights=priority,
+        shortlist_size=3 if defer else 8,
+    )
     attrs = choices | (modes << 5)
     page = index if lens in (0, 1, 2) else int(lens * 4)
     if world.get("cinema", {}).get("dive") and lens * 4 != int(lens * 4):
@@ -171,24 +263,39 @@ def pack_view(world, index, lens=0, *, originals=None):
 
         page = DIVE_PAGE[lens]
     data = bank_data(page, patterns, ids, attrs, xy, pal.reshape(-1, 3)) + actors
+    if defer:
+        # smooth_turns computes the preview and final statistics after it
+        # assigns resident tiles. Avoid rendering the intermediate page.
+        return data, (None, xy), {"unique": before}
     # Decode from the binary payload, including CGB flip flags, before
     # computing metrics. The inspector sees the same tiles as the handheld.
     image = decode(data)
-    error = np.asarray(ImageChops.difference(raw, image)).mean()
-    stats = {"tiles": len(patterns), "unique": before, "error": round(float(error), 3)}
+    stats = {"tiles": len(patterns), "unique": before, "error": _error(raw, image)}
     return data, (image, xy), stats
+
+
+def _error(raw, image):
+    # Count every RGB byte. Even a full white/black difference sums to
+    # 256 * 224 * 3 * 255, well within the exact range of uint32.
+    delta = ImageChops.difference(raw, image).tobytes()
+    total = np.frombuffer(delta, np.uint8).sum(dtype=np.uint32)
+    return round(int(total) / len(delta), 3)
+
+
+def packed_error(world, source, data):
+    """Price the final displayed map, including reserved animated cells."""
+    return _error(colorize(source, _colors(world)), decode(data))
 
 
 def decode(data):
     p = np.frombuffer(data, dtype=np.uint8)
-    planes = np.unpackbits(p[:3840].reshape(240, 8, 2, 1), axis=3)
-    patterns = planes[:, :, 0] + 2 * planes[:, :, 1]
+    patterns = _decode_patterns(p[:3840]).reshape(240, 8, 8)
     ids = p[3840:4736] ^ 128
     attrs = p[4736:5632]
-    pixels = patterns[ids]
-    for mode in (1, 2):
-        mask = (attrs & (mode << 5)) != 0
-        pixels[mask] = _flip(pixels[mask], mode)
+    # Keep tile and flip as separate indices. A bad tile ID must still
+    # fail rather than accidentally selecting the next row of variants.
+    variants = np.stack([_flip(patterns, k) for k in range(4)])
+    pixels = variants[(attrs >> 5) & 3, ids]
     indices = pixels + 4 * (attrs[:, None, None] & 7)
     palette = np.frombuffer(data[6082:6146], dtype="<u2")
     rgb = (((palette[:, None] >> [0, 5, 10]) & 31) * 8).astype("uint8")
@@ -196,7 +303,40 @@ def decode(data):
     return colorize(canvas, rgb)
 
 
-def _moving_fit(patterns, ids, modes, choices, pal, pinned, prefix):
+def _window(world, xy):
+    anchors = ground_points(world)
+    # Add one clipped viewport per walkable center. Prefix sums count how
+    # many centers can see each tile, even at the extremes of the map.
+    points = np.asarray(xy)[anchors].astype(int)
+    x = (points[:, 0] - 80).clip(0, 96)
+    y = (points[:, 1] - 72).clip(0, 96)
+    left = x // 8
+    right = (x + 167) // 8
+    top = y // 8
+    bottom = (y + 135) // 8
+    base = np.zeros((29, 33), np.int32)
+    np.add.at(base, (top, left), 1)
+    np.add.at(base, (top, right), -1)
+    np.add.at(base, (bottom, left), -1)
+    np.add.at(base, (bottom, right), 1)
+    counts = base.cumsum(0).cumsum(1)
+    weights = 1 + counts[:28, :32] * 7 // len(anchors)
+    # A distant treetop can be cheaper to discard than one bright pixel
+    # of cliff. Include the whole silhouette and the eaves of nearby roofs.
+    extents = {"^": (7, 28, 8), "T": (10, 37, 3), "H": (10, 26, 3), "#": (7, 23, 1)}
+    for k, mark in enumerate(world_cells(world)):
+        if mark not in "^HT#@*>+":
+            continue
+        u, v = map(int, xy[k])
+        radius, height, bonus = extents.get(mark, (7, 11, 2))
+        weights[
+            max(0, (v - height) // 8) : (v + 4) // 8 + 1,
+            max(0, (u - radius) // 8) : (u + radius) // 8 + 1,
+        ] += bonus
+    return weights.ravel()
+
+
+def _moving_fit(patterns, ids, modes, choices, pal, pinned, prefix, weights):
     """Spend the prefix transferable slots where losing one costs the most."""
     n = len(patterns)
     free = n - pinned
@@ -207,20 +347,23 @@ def _moving_fit(patterns, ids, modes, choices, pal, pinned, prefix):
     # amount per changed pixel so low-contrast textures and edges survive.
     rgb = pal.astype(np.int32) // 8
     delta = abs(rgb[:, :, None, :] - rgb[:, None, :, :])
-    costs = ((delta**2 + 3 * delta) * [3, 4, 2]).sum(axis=3) + 200 * delta.any(axis=3)
+    costs = ((delta**2 + 16 * delta) * [3, 4, 2]).sum(axis=3)
     # A bright pinprick on a dark cliff is costlier than the reverse.
     luma = rgb @ [3, 6, 1]
     rise = np.maximum(0, luma[:, None, :] - luma[:, :, None])
-    costs += rise**2 // 16
+    costs += rise**2 // 32
+    # Restrict bright warm accents (typical paths and rooftops) from
+    # bleeding into dark areas. Custom palettes still use their own RGBs.
+    costs += ((rgb[:, :, 0] > 27) & (rgb[:, :, 1] < 26))[:, :, None] * (costs // 2)
     hot = ids < free
-    uses, inverse, counts = np.unique(
-        ids[hot] * 7 + choices[hot], return_inverse=True, return_counts=True
-    )
+    uses, inverse = np.unique(ids[hot] * 7 + choices[hot], return_inverse=True)
+    counts = np.bincount(inverse.reshape(-1), weights=weights[hot])
     variants = np.concatenate([_flip(patterns, f) for f in range(4)]).reshape(-1, 64)
     pixels = variants[uses // 7]
     matrix = costs[uses[:, None] % 7, pixels].reshape(-1, 256).astype(np.float32)
-    targets = np.eye(4, dtype=np.float32)[variants].reshape(-1, 256)
-    # Each dot is <= 64 * (9 * (31**2 + 3*31) + 200 + 310**2//16), exact in float32.
+    targets = basis(variants)
+    # Each dot is below 64 * (9 * (31**2 + 16*31) + 310**2//32) * 2,
+    # exactly representable in float32.
     errors = (matrix @ targets.T).reshape(len(uses), 4, n)
     distance = errors.min(axis=1)
     # Count isolated pixels (at least three unlike neighbors). This score
@@ -233,38 +376,10 @@ def _moving_fit(patterns, ids, modes, choices, pal, pinned, prefix):
         b[:, 1:] += changes
         b[:, :-1] += changes
     flecks = (edges >= 3).sum(axis=(1, 2))
-    distance += 900 * np.maximum(0, flecks - flecks[uses // 7, None])
+    distance += 1200 * np.maximum(0, flecks - flecks[uses // 7, None])
     rows = np.arange(len(uses))
 
-    # A formerly cheap substitute might now cover several other cells.
-    # Its removal costs the difference to each cell's next-best choice.
-    keep = np.ones(n, dtype=bool)
-    # Only rows that lost one of their two best patterns need another
-    # nearest-neighbor scan. Preserve first-index tie breaks throughout.
-    best = distance.argmin(axis=1)
-    first = distance[rows, best]
-    distance[rows, best] = np.inf
-    second = distance.argmin(axis=1)
-    penalty = distance[rows, second] - first
-    distance[rows, best] = first
-    for _ in range(free - prefix):
-        impact = np.bincount(best, weights=penalty * counts, minlength=n)
-        impact[~keep] = np.inf
-        drop = impact[:free].argmin()
-        keep[drop] = False
-        distance[:, drop] = np.inf
-        affected = np.flatnonzero((best == drop) | (second == drop))
-        if len(affected):
-            near = distance[affected]
-            k = np.arange(len(affected))
-            winner = near.argmin(axis=1)
-            best[affected] = winner
-            first = near[k, winner]
-            near[k, winner] = np.inf
-            alternative = near.argmin(axis=1)
-            second[affected] = alternative
-            penalty[affected] = near[k, alternative] - first
-
+    keep, best = select(distance, free, prefix, counts, 4)
     flips = errors[rows, :, best].argmin(axis=1)
     mapped = np.cumsum(keep) - 1
     ids[hot] = mapped[best][inverse.reshape(-1)]
@@ -273,12 +388,47 @@ def _moving_fit(patterns, ids, modes, choices, pal, pinned, prefix):
     return patterns[keep], ids, modes
 
 
-def _common_patterns(counts, group, prefix, count):
+@lru_cache(maxsize=1)
+def _scanlines():
+    # Each scanline stores the low bitplane first and the most significant
+    # pixel on the left. Keep an explicit byte order for all hosts.
+    bits = np.unpackbits(np.arange(256, dtype=np.uint8)[:, None], axis=1)
+    return (2 * bits[:, None, :] + bits[None, :, :]).reshape(-1, 8)
+
+
+def _decode_patterns(data):
+    packed = np.frombuffer(data, "<u2")
+    return np.take(_scanlines(), packed, axis=0, mode="clip").reshape(-1, 8, 8)
+
+
+def _unpack(slots):
+    return _decode_patterns(b"".join(slots))
+
+
+def _residents(counts, group, capacity, data, windows):
+    """Price common shapes by the palettes and viewports that use them."""
+    if len(counts) <= capacity:
+        return counts
+    # Bound the distance table at 448 x 4 x 448 floats (just over 3 MiB).
+    # Keep the exact counts as a deterministic tie breaker in slot assignment.
+    keys = sorted(counts, key=lambda t: (-counts[t], t))[:448]
+    n = len(keys)
+    rank = {tile: k for k, tile in enumerate(keys)}
+    uses = np.zeros((n, 7), np.int64)
+    for i, cells in group:
+        ids = np.array([rank.get(tile, n) for tile in cells])
+        mask = ids < n
+        np.add.at(uses, (ids[mask], data[i].choices[mask]), windows[i][mask])
+    keep = residents(_unpack(keys), data[group[0][0]].pal, uses, capacity)
+    return {key: counts[key] for key, selected in zip(keys, keep) if selected}
+
+
+def _common_patterns(counts, group, prefix, count, reserve):
     # Cardinal views transfer all 240 patterns. Every pinned pattern they
     # don't already use must fit into an unused slot at that stop.
     quarter = count // 4
     stops = [set(cells) for i, cells in group if not i % quarter]
-    space = [240 - len(s) for s in stops]
+    space = [240 - reserve - len(s) for s in stops]
     pins = []
     for tile in sorted(counts, key=lambda t: (-counts[t], t)):
         if all(room or tile in s for s, room in zip(stops, space)):
@@ -317,59 +467,122 @@ def smooth_turns(
     originals=None,
     count=128,
     prefix=124,
+    reserve=0,
+    extra=None,
+    share=False,
+    keep_previews=True,
 ):
     """Accelerate follow-camera turns while preserving every cardinal view.
 
-    Both VRAM pages keep a suffix of common patterns through a turn. The even
-    page must fit every stop losslessly. The odd page is primed with the first
-    step. Only the prefix-pattern prefix of a moving view needs to be transferred.
+    The odd page is primed on the first step. During interactive ground
+    turns both pages can then reference the same resident patterns in VRAM
+    bank 1. Other cameras keep independent dictionaries. Hidden map rows
+    can buy moving ground views up to 16 additional local slots.
     """
     from .render import render
 
     quarter = count // 4
     result, images = list(data), list(frames)
+    if not keep_previews:
+        images = [(None, xy) for _, xy in frames]
+    windows = {}
+    scroll = None
+    if isinstance(data[1], _Ground):
+        # The camera can start a turn anywhere. Keep the entire panorama
+        # stable and use the arrival view as a second screen-space reference.
+        center = world_cells(world).index("@")
+        scroll = np.stack([xy[center] for _, xy in frames[:count]]).astype(int)
+        scroll = (scroll - (80, 72)).clip(0, 96)
     for start in starts:
         for parity in (0, 1):
             group, counts = [], Counter()
-            for i in range(start + parity, start + count, 2):
+            indices = range(start + parity, start + count, 2)
+            if share:
+                # Stops and moving views form separate groups. Only the
+                # latter compete for common dictionary space.
+                indices = [
+                    i
+                    for i in range(start, start + count)
+                    if bool(i % quarter) == bool(parity)
+                ]
+            for i in indices:
                 p = data[i]
-                tiles = [p[k : k + 16] for k in range(0, 3840, 16)]
-                cells = [tiles[k ^ 128] for k in p[3840:4736]]
+                if isinstance(p, _Ground):
+                    cells = p.cells
+                    windows[i] = _window(world, frames[i][1])
+                else:
+                    tiles = [p[k : k + 16] for k in range(0, 3840, 16)]
+                    cells = [tiles[k ^ 128] for k in p[3840:4736]]
                 counts.update(set(cells))
                 group.append((i, cells))
-            for i, cells, pins, fixed in _common_patterns(counts, group, prefix, count):
+            # Do not park a resident tile where the longest transfer can
+            # overwrite it, including when traversing a sector in reverse.
+            width = prefix + 16 if extra and any(extra) else prefix
+            if share and parity and windows:
+                counts = _residents(counts, group, 240 - width, data, windows)
+            for i, cells, pins, fixed in _common_patterns(
+                counts, group, width, count, reserve
+            ):
                 p = data[i]
                 free = sorted(set(cells).difference(pins))
                 slots = free + pins
                 ids = {t: k for k, t in enumerate(slots)}
                 ids = np.array([ids[t] for t in cells])
-                bits = np.frombuffer(b"".join(slots), np.uint8).reshape(-1, 8, 2, 1)
-                planes = np.unpackbits(bits, axis=3)
-                patterns = planes[:, :, 0] + 2 * planes[:, :, 1]
-                attrs = np.frombuffer(p[4736:5632], dtype=np.uint8)
-                choices, modes = attrs & 7, ((attrs >> 5) & 3).astype(np.int64)
-                ink = np.frombuffer(p[6082:6138], dtype="<u2")
-                pal = (((ink[:, None] >> [0, 5, 10]) & 31) * 8).reshape(7, 4, 3)
-                if i % quarter:
-                    patterns, ids, modes = _moving_fit(
-                        patterns, ids, modes, choices, pal, len(pins), prefix
+                patterns = _unpack(slots)
+                if isinstance(p, _Ground):
+                    pal, actors = p.pal, p.actors
+                    patterns, ids, modes, choices = ground_fit(
+                        (originals[i - 1], originals[i], originals[(i + 1) % count]),
+                        _colors(world),
+                        pal,
+                        patterns,
+                        ids,
+                        p.modes,
+                        p.choices,
+                        len(pins),
+                        prefix + extra[i],
+                        windows[i],
+                        scroll=(scroll[i - 1], scroll[i], scroll[(i + 1) % count]),
                     )
-                    if originals is not None:
-                        from .refit import refine
-
-                        ids, modes, choices = refine(
-                            originals[i],
-                            _colors(world),
-                            pal,
+                else:
+                    actors = p[6146:]
+                    attrs = np.frombuffer(p[4736:5632], dtype=np.uint8)
+                    choices, modes = attrs & 7, ((attrs >> 5) & 3).astype(np.int64)
+                    ink = np.frombuffer(p[6082:6138], dtype="<u2")
+                    pal = (((ink[:, None] >> [0, 5, 10]) & 31) * 8).reshape(7, 4, 3)
+                    if i % quarter:
+                        patterns, ids, modes = _moving_fit(
                             patterns,
                             ids,
                             modes,
                             choices,
+                            pal,
+                            len(pins),
+                            prefix + (extra[i] if extra else 0),
+                            _window(world, frames[i][1]) if extra else _focus(),
                         )
+                        if originals is not None:
+                            from .refit import refine
+
+                            ids, modes, choices = refine(
+                                originals[i],
+                                _colors(world),
+                                pal,
+                                patterns,
+                                ids,
+                                modes,
+                                choices,
+                            )
                 # All moving cells outside the prefix-tile prefix must land
                 # in their exact resident slot. Stops can fill any gaps.
                 hot = len(patterns) - len(pins)
                 available = sorted(set(range(240)).difference(fixed))
+                if reserve and not i % quarter:
+                    # The moving frame overwrites these slots every time,
+                    # leaving the resident dictionary intact in both directions.
+                    available = [
+                        k for k in available if not prefix - reserve <= k < prefix
+                    ]
                 order = np.array(available[:hot] + fixed)
                 page = np.zeros((240, 8, 8), dtype=np.uint8)
                 page[order] = patterns
@@ -382,14 +595,22 @@ def smooth_turns(
                 )
                 if i % quarter:
                     block[4736] |= 16
-                result[i] = bytes(block) + p[6146:]
+                    if share and not i % 2:
+                        # Hardware attribute bit 3 picks VRAM bank 1. The odd
+                        # page retains its common dictionary throughout a turn.
+                        attr = np.frombuffer(block, np.uint8, 896, 4736)
+                        attr[ids >= width] |= 8
+                        attr[1] |= (
+                            16  # Hardware ignores bit 4. The ROM inspector uses it.
+                        )
+                result[i] = bytes(block) + actors
                 if i % quarter:
                     image = decode(result[i])
-                    images[i] = image, xy
+                    if keep_previews:
+                        images[i] = image, xy
                     if originals is None:
                         raw, _ = render(world, i % count, lens=start // 128)
                     else:
                         raw = colorize(originals[i], _colors(world))
-                    error = np.asarray(ImageChops.difference(raw, image)).mean()
-                    stats[i].update(tiles=len(set(ids)), error=round(float(error), 3))
+                    stats[i].update(tiles=len(set(ids)), error=_error(raw, image))
     return result, images

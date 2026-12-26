@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sound studio · Turntable</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{width:min(94vw,980px);margin:0 auto;padding:25px 0 44px;background:#111722;color:#fffae9;font:16px/1.48 system-ui,sans-serif}
+nav{display:flex;justify-content:space-between;border-bottom:1px solid #38434e;padding:0 0 14px;color:#ffc971;font:bold 14px/1.5 ui-monospace,monospace}
+a{color:#77e6c3;text-decoration:none}a:hover,a:focus-visible{color:#ffc971;outline-color:#ffc971}
+h1{margin:18px 0 5px;font-size:clamp(26px,5vw,38px);letter-spacing:-.04em}p{color:#c2cad1;margin:4px 0 18px}strong{color:#fffae9}
+main{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:13px}
+main a{display:grid;align-content:start;gap:3px;background:#1d2430;border-radius:10px;border:1px solid #38434e;padding:10px}
+main a:hover,main a:focus-visible{border-color:#77e6c3}
+img{display:block;width:100%;height:auto;image-rendering:pixelated;margin-bottom:5px}
+span{font-size:13px;color:#c2cad1}aside{margin:20px 0;padding:15px 18px;border-left:3px solid #ffc971;background:#1d2430}
+aside p{margin-bottom:7px}code{overflow-wrap:anywhere;color:#77e6c3}
+@media(max-width:770px){main{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:530px){main{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}main a{padding:8px}body{font-size:15px}}
+</style>
+<nav><a href="../Start%20Here.html">← Field Kit</a><b>SOUND STUDIO</b></nav>
+<h1>Pick a game to score</h1>
+<p>Start with its music and sound effects. Change a note, press <strong>Play</strong> and try <strong>Hear original</strong> to compare.</p>
+<main><!--games--></main>
+<aside><strong>Already changed the game?</strong>
+<p>Choose <strong>Save music only</strong> to keep your level edits. Or open the scores from your own project by running this in the Field Kit folder. Replace Draft/Project with your folder.</p>
+<code>python3 Horizon/start.py sound Draft/Project -o MySound</code>
+</aside>
+</html>

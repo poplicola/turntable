@@ -1,6 +1,12 @@
 TURNTABLE
 Make a Game Boy Color game with AI
 
+For island quests, canyon flights, dungeons, boards or races, open the
+horizon folder if you have it. In the standalone Horizon download,
+open the folder with start.py. Follow its SKILL.md. The instructions
+below are for the original editor. For the new examples, run
+python3 start.py kit Field in horizon and open Field/Start Here.html.
+
 Unzip the whole folder. Open the folder containing make.py in Codex or
 Claude Code. Give it file and terminal access and paste this into chat.
 

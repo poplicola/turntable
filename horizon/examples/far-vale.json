@@ -1,0 +1,140 @@
+{
+  "title": "FAR VALE",
+  "theme": "meadow",
+  "terrain": "highlands",
+  "scenery": "aerie",
+  "hero": "scout",
+  "item": "star",
+  "rule": "gather",
+  "camera": "perspective",
+  "views": 128,
+  "framing": "sweep",
+  "reflections": true,
+  "auto_walk": true,
+  "medal": "land",
+  "map": [
+    "~~~~~~~~~~~~~~~",
+    "~~~~^..~~~~~~~~",
+    "~~~.*...~~..~~~",
+    "~~....>.~~.H.~~",
+    "~......~~.....~",
+    "~..^..~~~...^.~",
+    "~.....~~~...*.~",
+    "~...==+++==...~",
+    "~..^.@..~~...~~",
+    "~~....^.~~...~~",
+    "~~H.....~~^...~",
+    "~~..*^.....*.~~",
+    "~~~......^..~~~",
+    "~~~~~.^..~~~~~~",
+    "~~~~~~~~~~~~~~~"
+  ],
+  "heights": [
+    "000000000000000",
+    "000021100000000",
+    "000112220010000",
+    "001112210012100",
+    "001111100012110",
+    "001210000012200",
+    "000110000011100",
+    "001100000001100",
+    "001211000011100",
+    "001111210001100",
+    "002111100021110",
+    "001112110011100",
+    "000011101210000",
+    "000001211000000",
+    "000000000000000"
+  ],
+  "cinema": {
+    "zoom": true,
+    "flight": 0,
+    "smooth": true,
+    "pocket": true,
+    "dive": true,
+    "shots": [
+      {
+        "x": 5,
+        "z": 8,
+        "lens": 0,
+        "frames": 303,
+        "circle": "swing-left"
+      },
+      {
+        "x": 5,
+        "z": 8,
+        "lens": 2,
+        "frames": 64
+      }
+    ]
+  },
+  "story": {
+    "intro": [
+      "CATCH FOUR STARS",
+      "LIGHT THE VALE"
+    ],
+    "ending": [
+      [
+        "THE STARS ARE HOME",
+        "FAR VALE SHINES"
+      ]
+    ]
+  },
+  "art": {
+    "hero": [
+      "....oo......oo..",
+      "....oxo....oxo..",
+      "....oxxooooxxo..",
+      "....o+xxxxx+xo..",
+      "....oxx++++xxo..",
+      "...oxx++o++o+o..",
+      ".ooox+++o++o+o..",
+      "o++oo+++++++ooo.",
+      "o++xoo++++++oo..",
+      "oxxoxooooooo....",
+      ".oxxoxxxxxxxo...",
+      "..ooxx++++o+o...",
+      "...ooxx++xooo...",
+      "....ooooooo.....",
+      "....oxo..oxo....",
+      "....ooo..ooo...."
+    ],
+    "item": [
+      "...oo...",
+      "..o++o..",
+      ".oo++oo.",
+      "o++xx+xo",
+      "oxxxx+xo",
+      ".o+xxxo.",
+      ".oxooox.",
+      ".oo..oo."
+    ],
+    "wing": [
+      "................",
+      "......oooo......",
+      "....oo+xx+oo....",
+      "..oo++x++x++oo..",
+      ".o+++x+xx+x+++o.",
+      "oxxxx+xxxx+xxxxo",
+      "o++x+oooooo+x++o",
+      ".oooooxooxooooo.",
+      "....oxxxxxxo....",
+      "....o++o+o+o....",
+      ".....o++++o.....",
+      ".....oxxxxo.....",
+      ".....o+oo+o.....",
+      "......o..o......",
+      "................",
+      "................"
+    ]
+  },
+  "colors": {
+    "tree": "#105048",
+    "water": "#1c79da",
+    "roof": "#f84242",
+    "rock": "#c86686",
+    "path": "#ffb458"
+  },
+  "cutaway": true,
+  "music": "orchard"
+}

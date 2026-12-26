@@ -12,6 +12,8 @@ canvas{image-rendering:pixelated;display:block;max-width:100%}#world{width:100%;
 #world,#tile,#atlas{outline:1px solid #40575c}#atlas{width:100%;cursor:pointer}
 aside,section{min-width:0}
 #play{color:#122328;background:#a7ead2;min-width:84px}
+#windRow:not([hidden]){display:flex;gap:12px;align-items:center;margin-top:12px}
+#windRow button{min-width:135px}#wind[aria-pressed=true]{border-color:#a7ead2}
 #angle{width:100%;margin:18px 0 10px;height:20px}
 #tile{width:94px}#info{font:13px/1.65 ui-monospace,monospace;white-space:pre-wrap;color:#a7ead2}
 h2{font-size:18px;margin:0 0 10px}p{color:#b1c9c8;font-size:14px;margin:10px 0}
@@ -45,6 +47,9 @@ a{color:#a7ead2}.group{display:flex;align-items:center;gap:7px}#inspect{display:
 <div class=bar><div class=group><button id=back aria-label="Previous angle">←</button><button id=play>Rotate</button><button id=next aria-label="Next angle">→</button></div>
 <output id=status></output>
 <label><input type=checkbox id=grid> Grid</label></div>
+<div id=windRow hidden>
+<button id=wind type=button aria-pressed=false>Animate water</button>
+<small id=weatherNote>Snaps to the nearest ground view.</small></div>
 <p>Pick a square on the island to trace its pixels back to the cartridge. The outline shows the camera at your selected position.</p>
 <div id=route>
 <canvas id=plan width=150 height=150 aria-label="Island map. Select a destination from the adjacent list or click a walking tile."></canvas>
@@ -58,7 +63,8 @@ a{color:#a7ead2}.group{display:flex;align-items:center;gap:7px}#inspect{display:
 <h2 style="margin-top:18px">Pattern bank</h2>
 <canvas id=atlas width=160 height=96 aria-label="Patterns used by this view"></canvas>
 <p id=share></p>
-<label><input id=highlight type=checkbox> Highlight every use of this pattern</label></aside></main>
+<label><input id=highlight type=checkbox> Highlight every use of this pattern</label>
+</aside></main>
 <details id=motion>
 <summary>Check a turn</summary>
 <div id=pair>
@@ -86,7 +92,7 @@ let focusCell=0,mission,spots;
 let m,rom,z,view,at,pat,att,cut,shared,ext,offset,rows,x0,y0,palette,chosen=14*32+16,timer;
 game.maps.forEach((d,i)=>island.add(new Option(d.title,i)));
 game.maps[0].inks.forEach((_,i)=>light.add(new Option(['Day','Night','Flight'][i],i)));
-$('size').textContent=game.size+' MiB · '+game.maps.length+' islands · '+game.maps.length*192+' views';
+$('size').textContent=game.size+' MiB · '+game.maps.length+(game.maps.length===1?' island':' islands')+' · '+game.maps.reduce((n,d)=>n+128+d.upper_views[0]+d.upper_views[1],0)+' views';
 function setup(){
  m=game.maps[island.selectedIndex];rom=Uint8Array.from(atob(m.data),v=>v.charCodeAt(0));landmarks();
 }
@@ -111,7 +117,15 @@ function focusOn(cell){
 function pin(){
  const n=z?focusCell:m.lookup[focusCell];
  if(n===255)return;
- const pos=(z===2?at+1360:at+3328)+2*n;
+ if(!z&&m.tracks&&n>=43){
+  const q=n-43,base=(view>>2)*B+(q&3)*3584+3414+(q>>2)*5;
+  let x=rom[base],y=rom[base+1];
+  for(let k=0;k<(view&3);++k){
+   const d=rom[base+2+k];x+=(d>>4)-10;y+=(d&15)-8;
+  }
+  return [x,y];
+ }
+ const pos=at+(cut===240?5632:cut===64?1360:z&&cut>=112?3584:3328)+2*n;
  return [rom[pos],rom[pos+1]];
 }
 function plan(){
@@ -140,19 +154,59 @@ function selectView(index=+angle.value){
  const q=z?8:32,idx=view%2?4:Math.floor(view/q);
  cut=z===2?64:96;
  shared=(40+z)*B+idx*(240-cut)*16;
- if(z===2){
+ if(z&&m.upper_views[z-1]>32){
+  const step=128/m.upper_views[z-1],slot=(z-1)*128+step*view;
+  at=(slot<32?32:39)*B+slot*4096;
+  cut=step===2?240:112;pat=at+cut*16;att=pat+896;offset=0;rows=896;
+  if(z===2&&step===1&&view%32&&m.cropped_sky){
+   cut=128;pat=at+2048;att=at+2816;offset=128;rows=512;
+  }
+  shared=(40+z)*B+(view%32?4:view>>5)*2304+(cut-96)*16;
+  const [x,y]=pin();
+  x0=z===2?48:Math.max(0,Math.min(96,x-80));
+  y0=z===2?32:Math.max(0,Math.min(96,y-72));
+ }else if(z===2){
   at=view*B+14336;ext=view<14?(40+Math.floor(view/7))*B+11520+view%7*688:view<16?42*B+14080+(view-14)*688:43*B+Math.floor((view-16)/2)*8192+6400+view%2*688;
   pat=at+336;att=pat+512;offset=128;rows=512;x0=48;y0=32;
  }else{
   at=(z*32+Math.floor(view/4))*B+(view%4)*(z?4096:3584);pat=at+1536;att=pat+896;offset=0;rows=896;
+  if(!z&&view%32){
+   const extra=rom[at+3583];
+   cut+=extra;shared+=extra*16;
+   pat+=extra*16;rows-=extra*8;att=pat+rows;
+   // An even page may borrow the resident patterns from the odd one.
+   if(rom[att+1]&16)shared=40*B+4*2304+extra*16;
+  }
   if(!z&&m.lookup[focusCell]===255){focusCell=m.anchor;$('point').selectedIndex=0}
-  const pos=at+3328+2*(z?focusCell:m.lookup[focusCell]);
-  x0=Math.max(0,Math.min(96,rom[pos]-80));y0=Math.max(0,Math.min(96,rom[pos+1]-72));
+  const [x,y]=pin();
+  x0=Math.max(0,Math.min(96,x-80));y0=Math.max(0,Math.min(rows/4-128,y-72));
  }
  const inks=m.inks[light.selectedIndex];
  palette=Array.from({length:32},(_,i)=>{const n=inks[i*2]+256*inks[2*i+1];return [n%32*8,(n>>5&31)*8,(n>>10&31)*8]});
 }
-function address(id){return id>=cut?shared+(id-cut)*16:z===2&&id>=21?ext+(id-21)*16:at+id*16}
+// Every compass page carries the first frame. The other frames share
+// the tails of the intermediate zoom pages with the Sky camera.
+let windTimer=null,phase=0;
+function address(id){
+ if(phase&&id>=84&&id<96){
+  const source=43*B+phase*8192+7808;
+  return id<88?source+128+view*2+(id-84)*16:source+(id-88)*16;
+ }
+ return id>=cut?shared+(id-cut)*16:cut===64&&id>=21?ext+(id-21)*16:at+id*16;
+}
+function pauseWind(){
+ clearInterval(windTimer);windTimer=null;phase=0;
+ $('wind').textContent='Animate water';$('wind').setAttribute('aria-pressed','false');
+}
+$('wind').onclick=()=>{
+ if(windTimer){pauseWind();draw();return}
+ stop();
+ const quarter=Math.round(view*4/(+angle.max+1))%4;
+ lens.selectedIndex=0;angle.max=127;angle.value=quarter*32;
+ $('wind').textContent='Stop animation';$('wind').setAttribute('aria-pressed','true');
+ windTimer=setInterval(()=>{phase=(phase+1)%8;draw(true)},134);
+ draw();
+};
 function paint(dst,w,k,id,f){
  const p=address(id);
  for(let y=0;y<8;y++){
@@ -170,7 +224,8 @@ const motion=$('motion'),chart=$('chart'),graph=chart.getContext('2d');
 const mask=ctx.createImageData(160,128);
 let lastOrbit='',samples,changes,peak;
 function scanOrbit(){
- const start=view,count=+angle.max+1;
+ const start=view,count=+angle.max+1,savedPhase=phase;
+ phase=0;
  const scratch=document.createElement('canvas');scratch.width=256;scratch.height=224;
  const canvas=scratch.getContext('2d',{willReadFrequently:true});
  const frame=canvas.createImageData(256,224);
@@ -187,7 +242,7 @@ function scanOrbit(){
   const crop=canvas.getImageData(x0,y0,160,128);
   samples.push({crop,pixels:new Uint32Array(crop.data.buffer)});
  }
- selectView(start);
+ selectView(start);phase=savedPhase;
  changes=samples.map(({pixels},i)=>{
   const prev=samples[(i+count-1)%count].pixels;
   let total=0;
@@ -236,8 +291,11 @@ chart.onkeydown=e=>{
  if(e.key==='Home'||e.key==='End'){angle.value=e.key==='Home'?0:angle.max;draw()}
  else step(e.key==='ArrowLeft'?-1:1)
 };
-function draw(){
+function draw(tick=false){
  selectView();img.data.fill(0);
+ $('windRow').hidden=rom[3583]!==0x57;
+ if(windTimer&&(z||view%32||rom[at+3583]!==0x57))pauseWind();
+ $('weatherNote').textContent=windTimer?'Ground view · Frame '+(phase+1)+' of 8':'Snaps to the nearest ground view.';
  const uses=new Uint16Array(240),colors=new Uint8Array(240);
  if(chosen<offset||chosen>=offset+rows)chosen=14*32+16;
  const pick=chosen-offset,id=rom[pat+pick]^128,attr=rom[att+pick],p=address(id);
@@ -261,18 +319,24 @@ function draw(){
  a.putImageData(bank,0,0);
  for(let n=0;n<240;n++)if(!uses[n]){a.fillStyle='#08151de0';a.fillRect(n%20*8,Math.floor(n/20)*8,8,8)}
  a.strokeStyle='#ffcd4c';a.strokeRect(id%20*8+.5,Math.floor(id/20)*8+.5,7,7);
+ if(tick===true&&(id<84||id>=96))return;
  const pos=m.base+p;
- $('info').textContent='Pattern '+id+' · '+(id<cut?'Local':'Shared')+'\nBank '+Math.floor(pos/B)+' · $'+hex(pos,6)+'\nPalette '+(attr&7)+' · '+['Normal','Flip X','Flip Y','Flip XY'][attr>>5&3]+'\n'+uses[id]+' uses in view';
+ const origin=phase&&id>=84&&id<96?'Animated':id<cut?'Local':'Shared';
+ $('info').textContent='Pattern '+id+' · '+origin+'\nBank '+Math.floor(pos/B)+' · $'+hex(pos,6)+'\nPalette '+(attr&7)+' · '+['Normal','Flip X','Flip Y','Flip XY'][attr>>5&3]+'\n'+uses[id]+ (uses[id]===1?' use':' uses')+' in view';
  $('swatch').style.background='linear-gradient(to right,'+palette.slice((attr&7)*4,(attr&7)*4+4).map((c,i)=>'rgb('+c.join(',')+') '+i*25+'% '+(i+1)*25+'%').join(',')+')';
  const bytes=Array.from(rom.slice(p,p+16),x=>hex(x));$('bytes').innerHTML=bytes.slice(0,8).join(' ')+'<br>'+bytes.slice(8).join(' ');
- $('share').textContent=uses.filter(n=>n>0).length+' patterns cover '+rows+' tiles. '+cut+' slots change with the view and '+(240-cut)+' come from a shared bank. Dimmed slots are idle.';
+ if(tick===true)return;
+ $('share').textContent=uses.filter(n=>n>0).length+' patterns cover '+rows+' tiles. '+
+  (cut===240?'This view has all 240 pattern slots.':cut+' slots change with the view and '+(240-cut)+' come from a shared bank.')+
+  (z===2&&cut===128?' Moving Sky views store the 16 rows the camera can see.':'')+
+  (!z&&cut>96&&cut<240?' Skipping '+(cut-96)/4+' offscreen '+(cut===100?'row frees ':'rows free ')+(cut-96)+' extra slots.':'')+' Dimmed slots are idle.';
  compareTurn();
  $('status').textContent=(view*360/(+angle.max+1)).toFixed(1)+'° · '+(view+1)+'/'+(+angle.max+1);
 }
 function stop(){clearInterval(timer);timer=null;$('play').textContent='Rotate'}
 function step(d){const n=+angle.max+1;angle.value=(+angle.value+d+n)%n;draw()}
 island.onchange=setup;
-lens.onchange=()=>{let ratio=+angle.value/(+angle.max+1);angle.max=lens.selectedIndex?31:127;angle.value=Math.floor(ratio*(+angle.max+1));draw()};
+lens.onchange=()=>{let ratio=+angle.value/(+angle.max+1);angle.max=lens.selectedIndex?m.upper_views[lens.selectedIndex-1]-1:127;angle.value=Math.floor(ratio*(+angle.max+1));draw()};
 angle.oninput=()=>{stop();draw()};light.onchange=landmarks;$('grid').onchange=$('highlight').onchange=draw;
 $('play').onclick=()=>{if(timer)return stop();$('play').textContent='Pause';timer=setInterval(()=>step(1),65)};
 $('back').onclick=()=>{stop();step(-1)};$('next').onclick=()=>{stop();step(1)};

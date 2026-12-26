@@ -24,6 +24,7 @@ footer{margin-top:25px;padding:15px 0;border-top:1px solid #305073;font-weight:5
   header h1{font-size:26px;overflow-wrap:anywhere}
   nav{display:flex;flex-wrap:nowrap;gap:5px;margin:11px 0;padding:9px 0}
   nav button{flex:1;font-size:11px;letter-spacing:0;padding:8px 0}
+  nav.branch{display:grid;grid-template-columns:1fr 1fr}
   #isles{grid-template-columns:1fr 1fr}#isles button{padding:6px;font-size:12px}
   #isles strong{font-size:11px}section{margin-top:12px}
   #strip{gap:3px}#strip button{padding:1px;min-width:17px}
@@ -38,12 +39,12 @@ footer{margin-top:25px;padding:15px 0;border-top:1px solid #305073;font-weight:5
 <section aria-live="polite"><small id="place"></small><h2 id="name"></h2><div class="label" id="numbers"></div><p class="hint" id="hint"></p></section></div>
 <div><img id="screen" alt="" width="160" height="144"><div id="strip" aria-label="Screens from this mission"></div><small id="caption"></small></div>
 </div>
-<footer><a href="./Inspector.html">Explore terrain</a><span>PyBoy cleared @@count@@ missions in @@frames@@ frames</span><span>Route estimates · 160 × 144 captures</span></footer>
+<footer><a href="./Inspector.html">Explore terrain</a><span>PyBoy cleared @@count@@ in @@frames@@ frames</span><span>Route estimates · 160 × 144 captures</span></footer>
 </main>
 <script>
 const records=@@data@@, $=id=>document.getElementById(id), ink=d=>'data:image/png;base64,'+d[2];
-const trips={day:'Day voyage',night:'Night voyage',sky:'Sky trials'};
-const labels={align:'Line up',map:'Chart',locked:'On target',win:'Clear',harbor:'Home',intro:'Approach',path:'On foot'};
+const trips=@@trips@@;
+const labels={meeting:'First meeting',guides:'Pick a guide',route:'Guide preview',crew:'Conversation',trade:'Ward trade',gift:'Keepsake',counter:'Counterattack',bag:'Travel bag',fire:'Block the flame',dive:'Incoming dive',align:'Line up',map:'Chart',locked:'On target',win:'Clear',harbor:'Home',intro:'Approach',path:'On foot'};
 let current,idx;
 function button(root,txt,fn,active){
   const b=document.createElement('button');b.textContent=txt;b.onclick=fn;b.setAttribute('aria-pressed',active);root.append(b);return b
@@ -55,15 +56,16 @@ function frame(n){
 }
 function choose(m,k){
   const group=records.filter(r=>r.trip===m);
-  current=group[k-1];
+  current=group.find(row=>row.i===k);
   for(const id of ['tabs','isles','strip'])$(id).replaceChildren();
   for(const trip of Object.keys(trips))if(records.some(r=>r.trip===trip))button($('tabs'),trips[trip],()=>choose(trip,k),trip===m);
+  $('tabs').classList.toggle('branch',Boolean(trips.alternate));
   for(const row of group){
     const b=button($('isles'),'0'+row.i,()=>choose(m,row.i),row===current);
     const title=document.createElement('strong');title.textContent=row.name;
     const art=new Image();art.alt='';art.src=ink(row.frames[row.focus]);b.append(title,art)
   }
-  $('place').textContent=trips[m]+' / '+k+' of '+group.length;
+  $('place').textContent=trips[m]+' / Stop '+(group.indexOf(current)+1)+' of '+group.length;
   $('name').textContent=current.name;
   $('numbers').textContent=current.moves+' moves · '+current.turns+' quarter turn'+(current.turns===1?'':'s');
   $('hint').textContent=current.hint;

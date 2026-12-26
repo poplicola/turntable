@@ -15,7 +15,7 @@ from orbit128 import cinema, kernel
 HEADER = b"TTRUN128"
 
 
-def link_size(gbdk, banks):
+def link_size(gbdk, banks, *, solo=False):
     shift = 256 - banks
     root = gbdk.resolve()
     compiler = root / "bin" / ("lcc.exe" if os.name == "nt" else "lcc")
@@ -31,6 +31,7 @@ def link_size(gbdk, banks):
                 "-DVIEWS=128",
                 f"-Wm-yo{banks}",
                 *(["-DTT_SMALL"] if shift else []),
+                *(["-DTT_SOLO"] if solo else []),
                 "-DTT_POCKET",
                 "-DTT_CAMERA",
                 "-Wm-yC",
@@ -53,7 +54,7 @@ def link_size(gbdk, banks):
         )
         if os.environ.get("TT_MAP"):
             shutil.copyfile(
-                d / "core.map", os.environ["TT_MAP"] + (".small" if shift else "")
+                d / "core.map", os.environ["TT_MAP"] + (".solo" if solo else ".small" if shift else "")
             )
         data = (d / "core.gbc").read_bytes()
     n = kernel.BANK
@@ -103,10 +104,12 @@ def link_size(gbdk, banks):
 def relink(gbdk):
     from concurrent.futures import ThreadPoolExecutor
 
-    with ThreadPoolExecutor(2) as pool:
+    with ThreadPoolExecutor(3) as pool:
         small = pool.submit(link_size, gbdk, 128)
+        solo = pool.submit(link_size, gbdk, 128, solo=True)
         full = link_size(gbdk, 256)
         full["compact"] = small.result()
+        full["solo"] = solo.result()
     return full
 
 

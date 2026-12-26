@@ -10,7 +10,8 @@
 #define BURN 6
 #define LOST 7
 #define FALL 8
-#define STILL 9
+#define BREATH 9
+#define PARRY 10
 extern volatile uint8_t __at(0xc528) battle;
 extern volatile uint8_t __at(0xc529) hp;
 extern volatile uint8_t __at(0xc52a) hearts;

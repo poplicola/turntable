@@ -1,16 +1,43 @@
 # Turntable
 
-I wanted to see what else I could make with the rotating island from [Hollow Mountain](https://jaymargalus.com/thing-a-day/hollow-mountain/). Turntable is a little kit for making Game Boy Color games. This is an early demo and I’m still working on it.
+A little game engine for **Game Boy Color** and **ModRetro Chromatic**. Make a game in your browser, use the Python tools or give [Codex a prompt](horizon/SKILL.md). You get a playable `.gbc` ROM and a project you can keep editing.
 
-## Horizon preview
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/turntable.png">
+  <img src="docs/turntable.gif" width="976" alt="Three Game Boy Color games in motion. A rotating lighthouse island, a puzzle board and a speedboat race.">
+</picture>
 
-[Download Horizon](https://github.com/poplicola/turntable/releases/download/horizon-preview.1/Turntable-Horizon.zip) or [browse the source and instructions](horizon/). Unzip it and open **Water Race.html** to draw a river course and export a playable Game Boy Color game. The kit also includes Highwater, a five-island adventure with a free camera, and an inspector that lets you compare two angles one pixel at a time.
+I was having fun making a little 3D-ish [Delve Deeper game](https://jaymargalus.com/thing-a-day/hollow-mountain/) and realized the tools I’d made might be useful to other people. Here’s where I’m at. It’s still a demo.
 
-## Start here
+Want to play one first? [Nib the Night Thief](https://jaymargalus.com/thing-a-day/nib-the-night-thief/) is a Christmas game I made with Turntable. Walk over the bridge to steal the tree, then turn the town and sneak back underneath it.
 
-In the full source folder, open **Turntable.html**. Choose **New project** to draw a map, or choose **Adventure** → **Try Clockwork Castle**. Select Brass Foundry, click **Preview** and drag to rotate. Use **Edit map** to move a prop and check the view again. The editor runs on your computer. Save your JSON before you close it.
+## Try it in your browser
 
-**Working with AI?** Unzip the folder and open the directory containing `make.py` in Codex or Claude Code. The smaller AI kit includes everything you need for this prompt. Paste it into chat.
+Open [horizon/Water Race.html](horizon/Water%20Race.html) from a downloaded copy of this repository. Move a gate and click **Play cartridge**. Download the .gbc to keep the game and save the project to keep editing.
+
+To build the nine examples and the Ember Wood remix, open a terminal in [horizon](horizon/) and run the command below with Python 3.12. It takes a few minutes to build the games and play through them.
+
+    python3 start.py kit Field
+
+For just the rotating island, run `python3 start.py example "Far Vale" -o Fox` and open **Fox/Play.html**. Choose **Watch intro** for the full camera sweep or **Watch run** to see the solution.
+
+Open **Field/Start Here.html**. Pick a game, choose **Watch run** and press an arrow to take over. You can fly a canyon, call a moth through a maze, turn an island, race a river, play nine holes or take two different paths through a story. [Here’s how to edit them](horizon/FIELD-KIT.md).
+
+## Make a game with AI
+
+Open [horizon/](horizon/) in Codex or Claude Code. Give it file and terminal access and try this.
+
+> Read SKILL.md. Make nine holes of miniature golf called Meadow Brook. Use the seed meadow. Give it an original tune, play every hole in the emulator and show me the replay. Keep the editable project and the Game Boy Color ROM.
+
+You can also run `python3 arcade.py new golf --count 9 --seed meadow --title "Meadow Brook" -o Links` in that folder. Python 3.12 is a good starting point. The first build may download packages. You don’t need a plugin, an MCP server or a separate GBDK install.
+
+The [Horizon guide](horizon/README.md) explains how to build a single game or editor. [Companion](horizon/COMPANION.md) is an optional MCP server for an assistant to play the game, try different inputs and look at the pictures. For the island camera, the builder draws views on your computer. The cartridge streams them as you turn and the handheld runs the game.
+
+## Turntable 1.7 and the original map editor
+
+For Clockwork Castle, [download the full repository](https://github.com/poplicola/turntable/archive/refs/heads/main.zip). Unzip it and open **Turntable.html** in the top folder. Choose **New project** to draw a map, or choose **Adventure** → **Try Clockwork Castle**. Select Brass Foundry, click **Preview** and drag to rotate. Use **Edit map** to move a prop and check the view again. The editor runs on your computer. Save your JSON before you close it.
+
+**Working with AI?** Open the root of the full repository in Codex or Claude Code. Check that [make.py](make.py) is in that folder, then paste this into chat.
 
 > Read SKILL.md and run python3 make.py demo castle. Make a copy of adventure.json and turn the Brass Foundry into an icehouse. Move the pressure plate one square left. Give me a clue about where to push the crate. Play through the new game, fix anything that gets in the way and show me the puzzle before and after. Give me the game and the file I can edit.
 

@@ -1,0 +1,199 @@
+{
+  "title": "EMBER WOOD",
+  "theme": "meadow",
+  "terrain": "highlands",
+  "hero": "scout",
+  "item": "star",
+  "rule": "gather",
+  "camera": "perspective",
+  "views": 128,
+  "framing": "sweep",
+  "reflections": true,
+  "auto_walk": true,
+  "map": [
+    "~~~~~~~~~~~~~~~",
+    "~~.....~~~~~~~~",
+    "~~.^...^~~..~~~",
+    "~~...=>.~~...~~",
+    "~~.^.=.~~=*.#~~",
+    "~....=~~~=#..#~",
+    "~^...=~~~==...~",
+    "~..^==+++==..^~",
+    "~^...@..~~....~",
+    "~~......~~..^~~",
+    "~~H...^.~~....~",
+    "~~.^......^..~~",
+    "~~~..^.....~~~~",
+    "~~~~~.^..~~~~~~",
+    "~~~~~~~~~~~~~~~"
+  ],
+  "heights": [
+    "000000000000000",
+    "001111100000000",
+    "001212220011000",
+    "001111210011000",
+    "001111100111300",
+    "012111000121030",
+    "012110000100010",
+    "001201000001110",
+    "011222100011110",
+    "001122110011200",
+    "002212200012210",
+    "001111110121100",
+    "000112101110000",
+    "000001211000000",
+    "000000000000000"
+  ],
+  "cinema": {
+    "zoom": true,
+    "flight": 0,
+    "smooth": true,
+    "pocket": true,
+    "dive": true,
+    "shots": [
+      {
+        "x": 5,
+        "z": 8,
+        "lens": 0,
+        "frames": 24
+      },
+      {
+        "x": 10,
+        "z": 4,
+        "lens": 0,
+        "frames": 333,
+        "circle": "swing-left"
+      },
+      {
+        "x": 10,
+        "z": 4,
+        "lens": 0,
+        "frames": 60
+      },
+      {
+        "x": 10,
+        "z": 4,
+        "lens": 2,
+        "frames": 48
+      }
+    ],
+    "light": "dawn"
+  },
+  "story": {
+    "intro": [
+      "STAR PAST THE RIDGE",
+      "B AND A TO GLIDE"
+    ],
+    "ending": [
+      [
+        "ONE STAR RETURNED",
+        "EMBER WOOD SHINES"
+      ]
+    ]
+  },
+  "art": {
+    "hero": [
+      "....oo......oo..",
+      "....oxo....oxo..",
+      "....oxxooooxxo..",
+      "....o+xxxxx+xo..",
+      "....oxxxxxxxxo..",
+      "...oxx+o++o+xo..",
+      ".ooox++o++o++o..",
+      "o++oo+++oo++ooo.",
+      "o++xoo++++++oo..",
+      "oxxoxooooooo....",
+      ".oxxoxxxxxxxo...",
+      "..ooxx++++xxo...",
+      "...oox++++xoo...",
+      "....ooooooo.....",
+      "....oxo..oxo....",
+      "....ooo..ooo...."
+    ],
+    "item": [
+      "...oo...",
+      "..o++o..",
+      "ooo++ooo",
+      "o++++++o",
+      ".ox++xo.",
+      ".oxxxxo.",
+      ".oxooxo.",
+      ".oo..oo."
+    ],
+    "wing": [
+      ".......oo.......",
+      ".....oo++oo.....",
+      "...oo++++++oo...",
+      ".oo+++xxxx+++oo.",
+      "o+++xxxxxxxx+++o",
+      "o++xxooooooxx++o",
+      "o+ooo......ooo+o",
+      "ooo.oo....oo.ooo",
+      "..o.oxo..oxo.o..",
+      "...ooxxxxxxo....",
+      ".ooox+oxxo+xo...",
+      "o+oxo+o++o+o....",
+      "oxxoo++oo++o....",
+      ".oo.ox++++xo....",
+      "....o+oooo+o....",
+      ".....o....o....."
+    ],
+    "goal": "FIND THE STAR"
+  },
+  "colors": {
+    "tree": "#402139",
+    "grass": "#e38417",
+    "path": "#ffc749",
+    "water": "#176fb6",
+    "rock": "#bb5f89",
+    "roof": "#f92444"
+  },
+  "cutaway": true,
+  "music": "orchard",
+  "medal": "land",
+  "scenery": "aerie",
+  "inkSets": [
+    [
+      1,
+      2,
+      3,
+      10
+    ],
+    [
+      1,
+      4,
+      9,
+      10
+    ],
+    [
+      0,
+      1,
+      3,
+      4
+    ],
+    [
+      5,
+      2,
+      6,
+      7
+    ],
+    [
+      0,
+      6,
+      7,
+      9
+    ],
+    [
+      5,
+      6,
+      7,
+      9
+    ],
+    [
+      0,
+      10,
+      12,
+      7
+    ]
+  ]
+}

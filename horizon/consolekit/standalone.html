@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{name}} · Turntable</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:#101528;color:#fff2cc;font:16px/1.5 system-ui,sans-serif}
+main{padding:24px;width:min(100%,640px)}
+small{color:#8aebca;font:bold 14px ui-monospace,monospace;letter-spacing:.1em}
+h1{font-size:clamp(33px,8vw,65px);letter-spacing:-.055em;line-height:1.06;overflow-wrap:anywhere;margin:24px 0}
+p{color:#c5cbe4}button{padding:14px;font:bold 16px system-ui,sans-serif;background:#303652;color:inherit;border:0;border-radius:7px;cursor:pointer;margin-bottom:6px;margin-right:8px}
+#launchROM{background:#ffc16d;color:#0e1629}
+button:hover{filter:brightness(1.16)}button:focus-visible{outline:3px solid #8aebca}
+</style>
+<main><small>TURNTABLE · GAME BOY COLOR</small><h1>{{name}}</h1>
+<button id="launchROM" type="button">Play cartridge</button><button id="watchDemo" hidden>Watch run</button><button id="downloadCartridge">Download .gbc</button>
+<p>Use the on-screen buttons or a keyboard. Press Enter for Start, X for A and Z for B. Use the arrow keys to move.</p>
+<p>This page plays the cartridge offline using mGBA. Find the emulator source and licenses below the controls.</p></main>
+<script>/*gamecode*/</script></html>

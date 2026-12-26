@@ -85,7 +85,7 @@ static const char compass[]="NESW";
 
 /* Sprite clipping and window position must agree when a message opens. */
 #ifdef TT_CAMERA
-#define SHORT_HUD ((scene==PLAY && !radio && !dial && !battle) || scene==OPENING)
+#define SHORT_HUD ((scene==PLAY && !radio && !dial && !battle && !q_page) || scene==OPENING)
 #else
 #define SHORT_HUD (scene==PLAY && !radio && !dial)
 #endif
@@ -98,6 +98,136 @@ void write_at(uint8_t row,uint8_t col,const char *text);
 void clock_digits(void);
 uint8_t more(void);
 uint8_t pulses(void);
+/* Route calculation and island transitions read only the current WRAM
+ * mission. Run them here so they don't occupy the fixed camera bank. */
+extern uint8_t locked(uint8_t at);
+extern uint8_t sand(uint8_t at);
+static const int8_t delta[4]={1,15,-1,-15};
+/* Only the route planner and walking code use these direction tables.
+ * Neither needs to see the active projection, so share the HUD bank. */
+extern uint8_t px,py,from_x,from_y,flipped,departure;
+void walk(uint8_t key) BANKED {
+    uint8_t i,to,face,here,there;
+    for (i=0;i<4;i++) if (buttons[i]&key) break;
+    if (i>=4) return;
+#ifdef TT_CAMERA
+    flight_hint=0;departure=cell;
+#endif
+    if (i==0 || i==2) flipped=i==2?S_FLIPX:0;
+    face=(i-bearing/QUARTER)&3;
+    to=cell+delta[face];
+#ifdef TT_CAMERA
+    if (airborne) {
+        if (to>=225 || (face==0 && cell%15==14) || (face==2 && cell%15==0)) return;
+        blocked=0;
+        from_x=px; from_y=py;
+        cell=to;step=STEP_TIME;
+        return;
+    }
+#endif
+    if (TRIP && (to==NEAR_GAP || to==FAR_GAP)) {blocked=30;dirty=1;return;}
+    here=heights[cell];there=heights[to];
+    /* Border cells are always blocked. Crossings admit both approaches
+     * but cannot connect orthogonal streets or change stories in place. */
+    if (there==255 || locked(to) ||
+        (here>=8 && (((here^face)&1)==0) != (deck!=0)) ||
+        (here<8 && there<8 && ((there>=4?0:there)>(here>=4?0:here)+1 || (here>=4?0:here)>(there>=4?0:there)+1))) {
+        if (!blocked) dirty=1;
+        if (to<225 && locked(to)) {at_tide=sand(to);bridge_hint=(heights[to]-bearing/QUARTER)&3;}
+        blocked=20;
+        return;
+    }
+    blocked=0;
+    if (strides<255) ++strides;
+    deck=there>=8 && !((there^face)&1) ? (there-6)>>1 : 0;
+    from_x=px;from_y=py;
+    cell=to;step=STEP_TIME;
+}
+
+void plan_route(void) BANKED {
+    uint8_t slot=deck?224+deck:cell;
+    next_goal=0;
+    while (next_goal<ITEM_COUNT && (collected&(1<<next_goal))) ++next_goal;
+    if (carrying) next_goal=ITEM_COUNT;
+    if (cell==EXIT_CELL && collected==ALL) guide_key=0;
+    else guide_key=buttons[(ROUTE_AT(next_goal,slot)+bearing/QUARTER)&3];
+    trail=0;
+    bridge_hint=0;at_tide=0;board_here=0;
+    if (TRIP && (cell==NEAR_STOP || cell==FAR_STOP)) {
+        uint8_t via=cell+delta[ROUTE_AT(next_goal,slot)];
+        board_here=via==NEAR_GAP || via==FAR_GAP?2:1;
+    }
+    if (guide_key && (gates || next_goal==ITEM_COUNT)) {
+        uint8_t at=cell+delta[ROUTE_AT(next_goal,slot)];
+        if (gates && locked(at)) {
+            bridge_hint=(heights[at]-bearing/QUARTER)&3;
+            at_tide=sand(at);
+        } else {
+            if (HAS_TIDES) at_tide=sand(cell) || sand(at);
+            if (next_goal==ITEM_COUNT && at!=EXIT_CELL && board_here!=2 && !IS_STORM)
+                trail=at;
+        }
+    }
+    dirty=1;
+}
+/* Keep the panel live while the director paints the next cover. The
+ * lower half of map 1 is untouched by the cover or the page 0 load. */
+void cross_water(void) BANKED {
+    uint8_t i;
+#ifdef TT_JOURNEY
+    char text[]="ISLAND 1 OF 2";
+#endif
+    palette_color_t night[28];
+    for (i=0;i<28;i++) night[i]=RGB(2,3,6);
+    for (i=0;i<4;i++) write_at(i,0,"                    ");
+#ifdef TT_JOURNEY
+    text[7]+=chapter;
+    text[12]+=itinerary[9]-2;
+    center(0,text);
+    /* The compact HUD font includes digits 1..5 only. The full
+     * masthead that follows has space for the other digits. */
+    for (i=0;title[i];++i) {
+        if (title[i]=='0' || (title[i]>='6' && title[i]<='9')) break;
+    }
+    center(2,title[i]?"GET READY":title);
+#else
+    center(1,"GET READY");
+#endif
+    for (i=0;i<4;i++) {
+        VBK_REG=1;set_tiles(0,19+i,20,1,(uint8_t *)0x9c00,attr[i]);
+        VBK_REG=0;set_tiles(0,19+i,20,1,(uint8_t *)0x9c00,line[i]);
+    }
+    vsync();
+    SCY_REG=96;SCX_REG=0;
+    LCDC_REG=LCDCF_ON|LCDCF_BG9C00|LCDCF_BGON;
+    set_bkg_palette(0,7,night);
+}
+/* sys_time advances once per VBlank, even inside multi-frame camera transfers.
+ * Subtract modulo 256 so crossing an 8-bit boundary costs nothing extra. */
+extern uint8_t frames_left,last_frame,clock_dirty;
+void countdown(void) BANKED {
+    uint8_t now=(uint8_t)sys_time;
+    uint8_t elapsed=now-last_frame;
+    last_frame=now;
+    if (scene!=PLAY || radio || dial || battle || q_page) return;
+    if (elapsed>=frames_left) {
+        frames_left+=60;
+        if (!--seconds_left) {
+            dirty=1;
+            scene=TIMEOUT;
+            turn=step=busy=0;
+#ifdef TT_CAMERA
+            target_grade=grade;
+#endif
+        } else {
+            /* Defer the division and OAM writes until after terrain DMA.
+             * Doing that work before upload misses the VBlank deadline. */
+            clock_dirty=1;
+        }
+    }
+    frames_left-=elapsed;
+}
+
 static void start_prompt(uint8_t row) {
     char prompt[]="1 OF 2   PRESS START";
     prompt[0]+=(char)chapter;
@@ -112,6 +242,14 @@ static void goal(uint8_t row) {
     text[4]='0'+ITEM_COUNT;
     if (ITEM_COUNT>1) text[strlen(text)]='S';
     center(row,text);
+}
+/* Keep the custom pickup name on-screen while walking. Short goals
+ * in the form FIND THE LAMPS share the existing art record. Seven cells
+ * for progress, seven for the name, one space, five for the direction. */
+static uint8_t named_goal(void) {
+    const char *goal=(const char *)custom_art+8;
+    for (uint8_t i=0;i<9;i++) if (goal[i]!="FIND THE "[i]) return 0;
+    return goal[9] && strlen(goal+9)<=7;
 }
 /* A story page consists of two NUL-terminated, bounded 20-cell lines. */
 static void speech(uint8_t page,uint8_t row) {
@@ -139,6 +277,7 @@ static void digits(uint8_t id,uint8_t col,uint8_t value) {
 }
 extern uint8_t display_page;
 #include "survey.h"
+#include "quest_hud.h"
 static void logbook(void) {
     if (journal==2) {
         center(0,"LEAVE THIS ISLAND");
@@ -147,6 +286,7 @@ static void logbook(void) {
         center(3,"A LEAVE    B STAY");
         return;
     }
+    if (quest && q_bag) {quest_bag(display_page^1);return;}
     local_map(display_page^1);
     center(0,(medals&(1<<chapter))?"MEDAL ALREADY WON":GOAL?"ISLAND MEDAL":"ISLAND LOG");
     if (GOAL==1) {
@@ -175,15 +315,10 @@ void hud(void) BANKED {
     uint8_t i,rows=SHORT_HUD ? 2:4;
     char sofar[]="0 OF 0";
     clip_bottom=scene==SPAWN ? (*PAGE(0) ? 112:120) : (rows==2 ? 128:112);
-#ifdef TT_FAST_SKY
-    /* Draw the four victory rows in time to finish sprites before
-     * VBlank. A space uses tile 112 and priority palette 7. */
-    if (scene==WON) {
-        memset(line,112,sizeof line);
-        memset(attr,135,sizeof attr);
-    } else
-#endif
-    for (i=0;i<rows;i++) write_at(i,0,"                    ");
+    /* The space glyph and its priority bits are constant. Clear the
+     * whole staging area in RAM before the HUD reaches the scanline. */
+    memset(line,112,sizeof line);
+    memset(attr,135,sizeof attr);
 #ifdef TT_CAMERA
     /* The gold map digits are sprites. Latch them only after the full
      * display is prepared. actors() turns DMA back on before presentation. */
@@ -191,6 +326,10 @@ void hud(void) BANKED {
     if (!turn) for (i=15;i<21;i++)move_sprite(i,0,0);
     if (menu) {
         chart_text();
+    } else if (q_page) {
+        quest_card();
+    } else if (quest && scene==SPAWN) {
+        quest_cover();
     } else if (scene==HELP && journal) {
         logbook();
     } else if (battle && scene==HELP) {
@@ -213,7 +352,7 @@ void hud(void) BANKED {
         if (ghost && !airborne && launch_at==255) center(2,"DODGE THE RED GHOST");
         else if (launch_at==255) center(2,gates?"TURN FOR BRIDGES":"SELECT FOR GUIDE");
         else if (airborne) center(2,"A TO LAND ON PATH");
-        else if (total>=launch_at) center(2,"B AND A TO FLY");
+        else if (total>=launch_at) center(2,landing[cell]?"B AND A TO FLY":"WALK TO A CLEAR PATH");
         else {
             char tip[]="FLY AFTER 1 PICKUPS";
             tip[10]='0'+launch_at;
@@ -268,9 +407,13 @@ void hud(void) BANKED {
         else if (postcard) center(0,"ISLAND CLEAR");
 #endif
         else if (scene==WON && award) center(0,"MEDAL EARNED");
+#ifdef TT_SOLO
+        else if (scene==WON && plain_ending()) center(0,"MISSION CLEAR");
+#endif
         else center(0,scene==WON?(chapter+1<itinerary[9]?"MISSION CLEAR":"FINAL BEACON LIT"):"TRANSMISSION");
         speech(radio,1);
-        if (scene==PLAY && SPACE_THEME && total==ITEM_COUNT) center(3,"A   RETURN TO SHIP");
+        if (scene==PLAY && auto_walk) center(3,"PRESS A TO CONTINUE");
+        else if (scene==PLAY && SPACE_THEME && total==ITEM_COUNT) center(3,"A   RETURN TO SHIP");
         else if (scene==PLAY
 #ifdef TT_CAMERA
                  || (postcard && more())
@@ -315,7 +458,15 @@ void hud(void) BANKED {
         else if (hint && bridge_hint) write_at(0,seconds_left?13:9,at_tide?(seconds_left?"TIDE":"HIGH TIDE"):(seconds_left?"BRIDGE":"BRIDGE GAP"));
         else if (hint && guide_key) {
             for (i=0;i<4;++i) if (guide_key==buttons[i]) break;
-            write_at(0,seconds_left?12:10,"GO");write_at(0,seconds_left?15:13,words[i]);
+            if (!seconds_left && !carrying && total<ITEM_COUNT && named_goal() && !(quest && next_goal==1 && STOP.enemy)) {
+                write_at(0,7,(const char *)custom_art+17);
+                /* Avoid reading the counter as "zero of two lamps left". */
+                if (i==2 && !custom_art[22]) write_at(0,13,"GO LEFT");
+                else write_at(0,15,words[i]);
+            } else {
+                write_at(0,seconds_left?12:10,"GO");
+                write_at(0,seconds_left?15:13,words[i]);
+            }
         } else if (seconds_left) write_at(0,14,"SELECT");
         else write_at(0,8,"SELECT GUIDE");
         if (board_here==2 || (board_here && blocked)) center(1,"A TO RIDE ACROSS");
@@ -331,15 +482,16 @@ void hud(void) BANKED {
         else if (danger) center(1,"WAIT OR GO AROUND");
         else if (blocked && flight_hint) center(1,"COLLECT MORE TO FLY");
 #endif
+        else if (detour) center(1,hint?"GO AROUND THE LEDGE":"GATE ON ANOTHER PATH");
         else if (blocked) center(1,"TRY ANOTHER WAY");
-        else if (auto_walk && hold_a) center(1,total==launch_at && !award?"B AND A TO FLY":"RELEASE A");
-        else if (total==launch_at && GOAL==1 && !award) center(1,"B AND A TO FLY");
+        else if (auto_walk && hold_a) center(1,hold_a<J_A?"HOLD A TO FOLLOW":"LET GO THEN HOLD A");
+        else if (total==launch_at && GOAL==1 && !award && landing[cell]) center(1,auto_walk?"A WALK   B AND A FLY":"B AND A TO FLY");
         else if (auto_walk && hint) center(1,"HOLD A TO FOLLOW");
 #ifdef TT_CAMERA
 
         else if (SPACE_THEME && (total==ITEM_COUNT || carrying) && total<launch_at) center(1,"RETURN TO SHIP");
-        else if (carrying) center(1,"TAKE KEY TO GATE");
-        else if (total>=launch_at) center(1,"B A FLY  START HELP");
+        else if (carrying) center(1,custom_art[8]?"RETURN TO THE GATE":"TAKE KEY TO GATE");
+        else if (total>=launch_at) center(1,landing[cell]?"B A FLY  START HELP":"WALK TO A CLEAR PATH");
         else if (ghost && !total) center(1,"DODGE THE RED GHOST");
         else if (!hint && !total && cell==START_CELL && guide_key) {
             for (i=0;i<4;++i) if (buttons[i]==guide_key) break;
@@ -359,15 +511,37 @@ void hud(void) BANKED {
         center(0,"RACE   SELECT TO END");
     }
 #endif
+    if (quest && scene==HELP && !journal) {
+        say(3,"A MAP  RIGHT BAG  B");
+    }
+    if (quest && scene==PLAY && !IS_STORM && !q_page && !radio && !dial && !battle &&
+        !turn && !caught && !airborne && !riding && !carrying && hint &&
+        !bridge_hint && board_here!=2 && !seconds_left && guide_key && next_goal<ITEM_COUNT) {
+        if (!next_goal) {
+            if (!blocked && !danger && !at_tide && heights[cell]<4) {
+                if (auto_walk && !hold_a) {
+                    write_at(1,0,"HOLD A FOR          ");
+                    write_at(1,11,STOP.npc);
+                } else if (!auto_walk) {
+                    write_at(1,0,"MEET                ");
+                    write_at(1,5,STOP.npc);
+                }
+            }
+        } else if (next_goal==1 && STOP.enemy) {
+            write_at(0,7,STOP.enemy==1?"CLAW  ":"MOTH  ");
+        }
+    }
     if (TIME_LIMIT && !menu) {
         clock_digits();
         if (scene==SPAWN) write_at(*PAGE(0)?3:2,3,"S  PRESS START");
         else if (scene==WON && !radio) write_at(2,3,"S LEFT");
         else if (scene==PLAY && !radio && !dial) write_at(0,3,"S");
     }
-    /* Enter a four-row signal prompt early enough to retire the guide
-     * sprite before the window becomes visible. */
-    if ((menu || scene==HELP || (scene==PLAY && dial)) && LY_REG>=42 && LY_REG<144) vsync();
+    /* A victory may write two battery slots before drawing its reward.
+     * Leave time for all four rows, including the last line of buttons,
+     * to reach VRAM before the LCD starts scanning the window. */
+    if ((menu || scene==HELP || scene==WON || (scene==PLAY && dial))
+            && LY_REG>=42 && LY_REG<144) vsync();
     for (i=0;i<rows;++i) {
         VBK_REG=1; set_tiles(0,i,20,1,(uint8_t *)0x9800,attr[i]);
         VBK_REG=0; set_tiles(0,i,20,1,(uint8_t *)0x9800,line[i]);

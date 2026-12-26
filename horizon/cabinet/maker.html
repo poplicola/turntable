@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Turntable · Make a Game</title>
+<style>
+*{box-sizing:border-box}
+:root{--paper:#f8f3df;--ink:#202537;--soft:#535462;--gold:#ffc857;--blue:#263d99}
+body{margin:0;color:var(--ink);background:var(--paper);font:16px/1.45 system-ui,sans-serif}
+main{max-width:1090px;margin:auto;padding:24px 4% 36px}
+header,#top,.row{display:flex;align-items:center;justify-content:space-between;gap:16px}
+header{padding-bottom:16px;border-bottom:2px solid var(--ink)}
+strong,small,label,.kicker,legend{font:bold 13px/1.35 ui-monospace,monospace;letter-spacing:.055em;text-transform:uppercase}
+strong{font-size:18px;display:flex;align-items:center;gap:10px}strong:before{content:"";border-radius:50%;width:27px;height:27px;background:radial-gradient(var(--paper) 12%,var(--ink) 13% 28%,var(--gold) 29% 38%,var(--ink) 39%)}
+small{font-size:12px}
+h1{font-size:clamp(30px,5vw,58px);line-height:1.04;letter-spacing:-.055em;margin:26px 0 8px}
+p{margin:0 0 16px;color:var(--soft)}fieldset{padding:0;border:0;margin:0 0 16px;min-width:0}legend{padding:0 0 7px}
+button,input,select{font:inherit;color:inherit;background:#fffdf4;border:1.5px solid var(--ink);border-radius:7px;padding:10px 12px;min-width:0}
+input,select{display:block;width:100%;margin-top:6px;font:600 16px system-ui}
+button{font-weight:680;cursor:pointer}button:hover{background:#ffe4a0}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #068585;outline-offset:3px}
+button:disabled{opacity:.55;cursor:wait}button[aria-pressed=true],.primary{background:var(--blue);color:#fff}
+.primary:hover{background:#344cb3}button[aria-pressed=true] img{border-color:white}
+#genres{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin:21px 0 24px}
+#genres button{padding:8px 8px 10px;line-height:1.2;display:grid;gap:9px;align-content:start}
+#genres img{width:100%;aspect-ratio:10/7;image-rendering:pixelated;border-radius:3px;border:1px solid}
+#builder{display:grid;grid-template-columns:1fr 1.1fr;gap:clamp(20px,4vw,60px);align-items:start}
+#places{display:flex;gap:6px;flex-wrap:wrap}
+#places button{flex:1;padding:10px 7px}
+.row label:first-child{flex:2}.row label:last-child{flex:1}
+#seed{border-block:1px solid #c5c1af;padding:13px 0;margin:16px 0}
+#seed input{margin:0;max-width:43%}
+#budget,#made,.caption{color:var(--soft);font-size:14px}
+#make{font-size:18px;padding:13px 22px;box-shadow:0 3px 0 var(--ink)}
+#made{margin-top:14px;min-height:22px}
+figure{margin:0;border-radius:16px 16px 42px;background:var(--ink);padding:18px 20px 24px}
+#preview{display:block;width:100%;image-rendering:pixelated;border-radius:4px}
+figcaption{color:var(--gold);margin-top:12px}
+figcaption span:last-child{letter-spacing:4px}
+.caption{margin-top:8px}
+#top{padding:10px 2%;background:var(--paper);flex-wrap:wrap}
+#top button{padding:7px 12px;font-size:15px}
+iframe{width:100%;height:100%;border:0;background:#111a20}
+#workspace{height:100vh;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+[hidden]{display:none!important}
+@media(max-width:700px){
+ main{padding-top:14px}header small{font-size:10px;max-width:45%;text-align:right}
+ #genres{gap:5px;margin:16px 0 20px}#genres button{font-size:12px;padding:4px 2px 6px;gap:6px}
+ #builder{grid-template-columns:1fr}#seed{gap:8px}#seed button{font-size:14px}
+ #places button{font-size:15px}#top{gap:6px}#top button{font-size:13px;padding:8px}
+ #made{margin:9px 0 0}.row{gap:8px}
+}
+#extra{margin-top:12px}
+#add{color:var(--blue);font-size:15px;background:none;text-decoration:underline;border:0;padding:4px 0}
+#games .row{font-size:14px;padding:7px 0;border-bottom:1px solid #20253744}
+#games button{padding:6px 10px;font-size:13px}
+#games{margin-bottom:10px}
+#add:disabled{cursor:default;text-decoration:none}
+</style>
+<main>
+<header><strong>Turntable</strong><small>Game Boy Color · Offline</small></header>
+<h1>Make a game.</h1>
+<p>Pick a starting point. Move the pieces, try a route and save a playable cartridge.</p>
+<div id="genres" role="group" aria-label="Game type"></div>
+<div id="builder">
+<form id="form">
+<div id="games" aria-live="polite"></div><fieldset><legend>Where does it happen?</legend><div id="places"></div></fieldset>
+<div class="row"><label>Game title<input id="title" required maxlength="16" pattern="[A-Za-z0-9 ]+" title="Use letters A to Z, numbers and spaces." autocomplete="off"></label>
+<label>Stages<select id="count"></select></label></div>
+<div id="seed" class="row"><label for="word">Seed</label><input id="word" value="midnight" maxlength="40" required autocomplete="off"><button type="button" id="random">Shuffle</button></div>
+<p id="tip"></p>
+<div class="row"><button class="primary" id="make">Make my game →</button><span id="budget"></span></div>
+<div id="extra"><button type="button" id="add">+ Put another game on this cartridge</button></div>
+<div id="made"  role="status" aria-live="polite">Your seed picks new positions on the built-in terrain.</div>
+</form>
+<div><figure><img id="preview" width="160" style="width:100%" alt=""><figcaption class="row"><span class="kicker" id="caption"></span><span>● ● ●</span></figcaption></figure>
+<p class="caption">Example from the cartridge. Your version opens in the editor.</p></div>
+</div>
+</main>
+<div id="workspace" hidden><div id="top"><button id="back">← Back</button><small id="summary"></small></div>
+<iframe id="editor" title="Game editor" sandbox="allow-scripts allow-downloads"></iframe></div>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+__LOGIC__
+__ASSEMBLY__
+__SOUND__
+const kitSource='__SKELETON__';
+const pool=__POOL__;
+const types={golf:['Mini golf','Aim for the flag. Climbing a step costs extra power.'],vault:['Stealth','Sneak past the guards, collect every key and reach the arch.'],flight:['Flight','Fly through the rings in order. Change altitude to match each one.'],slide:['Ice','Push crates onto pads. They slide until they hit a pad or an obstacle.'],tactics:['Tactics','Defeat every foe, then reach the arch. Keep a heal in reserve.']};
+const locations={haunted:'Haunted',clouds:'Sky',canyon:'Canyon'};
+const queue=[];
+function room(){return 15-queue.reduce((n,item)=>n+item.count,0)}
+function drawQueue(){
+ $('games').replaceChildren();
+ queue.forEach(({item,name,count},i)=>{
+   const row=document.createElement('div'),desc=document.createElement('span'),remove=document.createElement('button');
+   row.className='row';desc.textContent=name+' · '+types[item.game.mode][0]+' × '+count;
+   remove.type='button';remove.textContent='Remove';remove.setAttribute('aria-label','Remove '+name);
+   remove.onclick=()=>{queue.splice(i,1);drawQueue();show()};
+   row.append(desc,remove);$('games').append(row);
+ });
+ for(const opt of $('count').options)opt.disabled=Number(opt.value)>room();
+ $('count').value=Math.min(room(),Number($('count').value));
+ $('make').textContent=queue.length?'Make '+(queue.length+1)+' games →':'Make my game →';
+}
+function currentGame(){
+ if(!$('form').reportValidity())return;
+ const name=$('title').value.toUpperCase().trim().replace(/ +/g,' '),seed=$('word').value.trim();
+ const count=Number($('count').value);
+ if(!name||!seed){$('made').textContent='Enter a title and a seed.';return}
+ if(queue.some(x=>x.name===name)){$('made').textContent='Give each game a different title for the cartridge menu.';$('title').focus();return}
+ return {name,seed,count,item:pick(mode)};
+}
+$('add').onclick=()=>{
+ const spec=currentGame();
+ if(!spec||spec.count>=room())return;
+ queue.push(spec);
+ const names=Object.keys(types);
+ mode=names[(names.indexOf(mode)+1)%names.length];
+ place=Object.keys(locations)[(Object.keys(locations).indexOf(place)+1)%3];custom=false;
+ drawQueue();show();
+ $('made').textContent='Choose another game above. Up to 15 stages fit across all games.';
+ $('genres').scrollIntoView({block:'start'});
+};
+let mode='golf',place='haunted',custom=false,active=false;
+const max=pool[0].game.stages.length;
+function pick(m){return pool.find(v=>v.game.mode===m&&v.game.stages[0].place===place)}
+for(let i=1;i<=max;i++)$('count').add(new Option(i,i));
+$('count').value=Math.min(9,max);
+function button(box,text,fn){
+ const b=document.createElement('button');b.type='button';b.onclick=fn;b.textContent=text;$(box).append(b);return b;
+}
+const modes={},spots={};
+for(const [key,[title]] of Object.entries(types)){
+ const b=button('genres',title,()=>{mode=key;show()});
+ const im=new Image();im.alt='';b.prepend(im);modes[key]=b;
+}
+for(const [key,name] of Object.entries(locations))spots[key]=button('places',name,()=>{place=key;show()});
+function show(){
+ const item=pick(mode);
+ for(const [key,b] of Object.entries(modes)){
+   b.setAttribute('aria-pressed',key===mode);b.firstChild.src='data:image/png;base64,'+pick(key).image;
+ }
+ for(const [key,b] of Object.entries(spots))b.setAttribute('aria-pressed',key===place);
+ $('preview').src='data:image/png;base64,'+item.image;
+ $('preview').alt=types[mode][0]+' on '+locations[place].toLowerCase()+' terrain';
+ $('caption').textContent=locations[place]+' · '+types[mode][0];
+ $('tip').textContent=types[mode][1];
+ if(!custom){
+   let name=item.game.title,k=1;
+   while(queue.some(g=>g.name===name))name=item.game.title.slice(0,13)+' '+(++k);
+   $('title').value=name;
+ }
+ $('add').disabled=Number($('count').value)>=room();
+ $('add').textContent=$('add').disabled?'15 stages full · Pick fewer to add a game':'+ Put another game on this cartridge';
+ $('budget').textContent=cartBytes(15-room()+Number($('count').value))/1024+' KiB';
+}
+$('count').onchange=show;
+$('title').oninput=()=>custom=!!$('title').value.trim();
+$('random').onclick=()=>{$('word').value=crypto.getRandomValues(new Uint32Array(1))[0].toString(36)};
+function hash(text){
+ let n=2166136261;
+ for(const c of text)n=Math.imul(n^c.charCodeAt(0),16777619);
+ return n>>>0;
+}
+function pause(){return new Promise(done=>setTimeout(done,0))}
+async function create(selection){
+ const entries=[],groups=[];
+ let remixes=0;
+ const total=selection.reduce((n,g)=>n+g.count,0);
+ for(const {item,count,name,seed} of selection){
+ const game=JSON.parse(JSON.stringify(item.game));
+ game.title=name;
+ const packed=Uint8Array.from(atob(item.rom),c=>c.charCodeAt(0));
+ const src=new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'));
+ const rom=new Uint8Array(await new Response(src).arrayBuffer());
+
+ const selected=[];
+ let last=0;
+ for(let i=0;i<count;i++){
+   $('made').textContent='Checking stage '+(entries.length+1)+' of '+total+'…';await pause();
+   const j=count===1?0:Math.round(i*(max-1)/(count-1));
+   const s=game.stages[j], route=board(game.mode,s).solve();
+   const ceiling=i===count-1?route.length+1:route.length;
+   let best=null;
+   let attempts=0;
+  for(const candidate of routeIdeas(game.mode,s,route,'new',hash(seed+'/'+j))){
+     if(++attempts%8===0)await pause();
+     if(!candidate||candidate.route.length<Math.max(2,last,route.length-1)||candidate.route.length>ceiling)continue;
+     best=candidate;break;
+   }
+   if(best){
+     last=best.route.length;remixes++;
+   }else last=route.length;
+   selected.push(entries.length);
+   entries.push({i:j,slot:j,source:rom,game,s:best?best.stage:s});
+ }
+ groups.push(selected);
+ }
+ const result=compileSelection(entries[0].source,entries,{},groups,BoardSound.track,__NOTICE__);
+ return {html:await packEditor(result),remixes};
+}
+$('form').onsubmit=async e=>{
+ e.preventDefault();if(active)return;
+ const spec=currentGame();if(!spec)return;
+ const count=15-room()+spec.count;
+ active=true;document.querySelector('main').inert=true;
+ try{
+   const {html,remixes}=await create([...queue,spec]);
+   $('summary').textContent=queue.length?(queue.length+1)+' games · Left and right switch games on the title screen':count+(count===1?' stage':' stages')+' · Save editor keeps your edits';
+   $('editor').srcdoc=html;
+   $('made').textContent=remixes+' of '+count+' stages changed. Other stages kept their original route.';
+   document.querySelector('main').hidden=true;$('workspace').hidden=false;
+ }catch(err){$('made').textContent='Could not make the cartridge. '+err.message}
+ finally{active=false;document.querySelector('main').inert=false}
+};
+$('back').onclick=()=>{
+ if(!confirm('Back to the start? Save your editor first to keep your changes.'))return;
+ $('editor').srcdoc='';$('workspace').hidden=true;document.querySelector('main').hidden=false;
+};
+show();
+</script></html>

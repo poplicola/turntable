@@ -218,7 +218,7 @@ def choose(seed, stage, title):
 LAYOUT = {2: [0, 4], 3: [0, 1, 4], 4: [0, 1, 3, 4], 5: [0, 1, 2, 3, 4]}
 
 
-def make(out, seed, name, count=5):
+def make(out, seed, name, count=5, *, terrain=None):
     out = Path(out)
     from soundtrack import signature, score_pair
 
@@ -237,6 +237,8 @@ def make(out, seed, name, count=5):
         score_pair(pair, course, stages[i - 1], identity)
         (out / "sky" / f"{i}.json").write_text(json.dumps(course, indent=2) + "\n")
         for root, w in zip((out, out / "night"), pair, strict=True):
+            if terrain:
+                w["terrain"] = terrain
             (root / f"{i}.json").write_text(json.dumps(w, indent=2) + "\n")
     return inspect_campaign(sorted(out.glob("*.json")))[1]
 
@@ -281,7 +283,7 @@ def expand(source, destination, seed, count=5):
                 continue
             day, dark = choose(seed, stage, TITLES[stage])
             for level in [day, dark]:
-                for key in ("hero", "item", "art"):
+                for key in ("hero", "item", "art", "terrain", "shading"):
                     if key in first:
                         level[key] = first[key]
             fresh = {"": day, "night": dark, "sky": sky.generate(day, stage, seed)}
@@ -292,6 +294,8 @@ def expand(source, destination, seed, count=5):
                     entry["music"] = first["music"]
             for folder in folders:
                 (root / folder / board).write_text(json.dumps(fresh[folder], indent=2) + "\n")
+        import quest
+        quest.grow(source, root)
         inspect_campaign(sorted(root.glob("*.json")))
         target.mkdir()
         root.rename(target / "maps")

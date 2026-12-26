@@ -22,7 +22,7 @@ nav button[aria-pressed=true]{color:var(--aqua);border-color:currentColor}
 main{display:grid;grid-template-columns:minmax(290px,1.05fr) minmax(0,1fr);gap:36px}
 canvas{width:100%;display:block;image-rendering:pixelated;outline:1px solid var(--edge);background:#111b34}
 .preview{align-self:start;position:sticky;top:20px}
-.preview .row{margin:13px 0}
+.preview .row{margin:13px 0}#throttle{width:auto;margin:0;min-height:40px}#position{margin-left:auto}
 aside{display:grid;align-content:start;gap:22px;min-width:0}
 .settings{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(110px,1fr);gap:12px}
 label{display:block;color:var(--mist);font-size:14px;font-weight:500;min-width:0}
@@ -50,6 +50,13 @@ summary{cursor:pointer}details{color:var(--mist);font-size:14px}details p{margin
 #sound .cues{display:grid;grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:8px}
 #sound p{margin:.4em 0;font-size:14px}
 #sound input::placeholder{color:#9ebdc4}
+#sound .style{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:8px}
+#sound select{font-size:14px;padding:9px 7px}
+#sound .take{display:flex;gap:9px;margin:8px 0;align-items:center}
+#sound #take{margin:0;flex:1}
+#sound output{overflow-wrap:anywhere}
+#sound label{min-width:0}
+#song{width:100%;margin:0 0 5px}
 </style>
 <header><strong>◈ Turntable <small> / Channel</small></strong><div class=actions>
 <button id=load>Open JSON</button><input type=file id=file accept=".json,application/json" hidden style="display:none">
@@ -58,16 +65,28 @@ summary{cursor:pointer}details{color:var(--mist);font-size:14px}details p{margin
 <p>Pick a gate. Move it across the water. Bend the river as you leave it. All three courses travel together on one cartridge.</p>
 <nav id=tabs aria-label=Courses></nav>
 <main><section class=preview><canvas width=160 height=128 id=screen aria-label="Water race preview"></canvas>
-<div class=row><button id=play>Preview course</button><output id=position></output></div>
-<details><summary>How to play the ROM</summary><p>Choose a course with left or right. Press A to race. Steer through the flags, hold A to boost or B to brake. Start pauses the race. Your best score lasts until you switch the game off.</p>
-<p>The preview shows the route. Open the downloaded cartridge in a Game Boy Color emulator to drive it.</p></details>
+<div class=row><button id=play>Preview course</button>
+<select id=throttle aria-label="Preview throttle"><option value=cruise>Cruise</option><option value=boost>Boost</option><option value=brake>Brake</option></select>
+<output id=position></output></div>
+<details><summary>How to play the ROM</summary><p>Choose a course with left or right. Press A to race. Follow the arrow beside your boat. A check mark means you’re lined up. Hold A to boost or B to brake. Start pauses the race. Your best score lasts until you switch the game off.</p>
+<p>Try Boost or Brake while the preview runs. The preview follows the gates for you and leaves the course speed alone. Open the downloaded cartridge in a Game Boy Color emulator to drive it.</p></details>
 <fieldset id=sound><legend>Soundtrack</legend>
-<div class=row><select id=song aria-label="Music"><option value=auto>Match the light</option><option value=effects>Effects only</option><option value=off>Silent</option></select><button id=listen>Listen</button></div>
+<select id=song aria-label="Music"><option value=auto>Match the light</option><option value=effects>Effects only</option><option value=off>Silent</option></select>
+<div class=style>
+<label>Lead<select id=tone><option value="">Theme</option></select></label>
+<label>Drums<select id=groove><option value="">Theme</option></select></label>
+</div>
+<div class=take><select id=take aria-label="Music preview">
+<option value="run">Racing</option><option value="title">Title</option>
+<option value="repeat">Second pass</option><option value="bridge">Third pass</option>
+<option value="fill">Fourth pass</option><option value="win">Victory</option><option value="ending">Final course</option>
+</select><button id=listen>Listen</button></div>
 <output id=theme></output>
 <div class=actions><button data-cue=4>Gate</button><button data-cue=12>Miss</button><button data-cue=8>Finish</button></div>
 <details><summary>Write a melody</summary><p>Enter 8, 16, 32 or 64 notes between C3 and B6. A dash lets the previous note fade. Clear the box to use the theme’s melody.</p>
 <label>Notes<input id=notes type=text placeholder="8 notes separated by spaces" spellcheck=false></label>
 <label>Tempo <output id=bpm></output><input id=tempo type=range min=8 max=28 step=1></label>
+<label><input type=checkbox id=vary>Vary the backing on each repeat</label>
 <label><input type=checkbox id=fx>Play sound effects</label>
 <p>Try one to four notes for each cue. Leave a field blank to use the theme’s notes.</p>
 <div class=cues>
@@ -98,59 +117,10 @@ summary{cursor:pointer}details{color:var(--mist);font-size:14px}details p{margin
 'use strict';
 const kit=/*KIT*/,$=id=>document.getElementById(id),clone=d=>JSON.parse(JSON.stringify(d));
 const rom=Uint8Array.from(atob(kit.rom),ch=>ch.charCodeAt(0)),S=kit.sprites,ctx=$('screen').getContext('2d'),image=ctx.createImageData(160,128);
-let tracks=kit.courses,level=0,gate=0,historyList=[],timer=0,tick=0;
+let tracks=kit.courses,level=0,gate=0,historyList=[],timer=0;
 const current=()=>tracks[level],message=s=>$('status').textContent=s;
 // Keep custom scores from the Python kit editable across browser round trips.
-const presets=kit.music, songNames=Object.keys(presets);
-function note(s){
- if(s==='-')return 0;
- if(typeof s!=='string'||!/^[A-G]#?[3-6]$/.test(s)||/^[EB]#/.test(s))throw Error('Use notes C3 to B6, sharps or a dash.');
- return 1+(Number(s.at(-1))-2)*12+'C D EF G A B'.indexOf(s[0])+Number(s.includes('#'));
-}
-function phrase(text,cue=false){
- if(typeof text!=='string')throw Error('Use spaces between notes.');
- const list=text.trim().split(/\s+/);
- if(cue?(list.length>4||list.includes('-')):![8,16,32,64].includes(list.length))throw Error(cue?'Use 1 to 4 notes.':'Use 8, 16, 32 or 64 notes.');
- return list.map(note);
-}
-function compile(c){
- const spec=c.music===undefined?'auto':c.music,raw=typeof spec==='string'?{theme:spec}:spec;
- if(!raw||Array.isArray(raw)||typeof raw!=='object'||!Object.keys(raw).length||Object.keys(raw).some(k=>!['theme','frames','transpose','notes','cues','sfx'].includes(k)))throw Error('Invalid sound options.');
- const name=raw.theme===undefined?'auto':raw.theme;
- if(typeof spec==='string'&&name==='off')return new Uint8Array(128);
- const effects=typeof spec==='string'&&name==='effects';
- const key=(name==='auto'||effects)?kit.lights[c.light]:name;
- if(typeof key!=='string'||!Object.hasOwn(presets,key))throw Error('Choose a soundtrack.');
- const d=new Uint8Array(presets[key]);
- if(effects)d[0]=2;
- if('sfx' in raw){
-  if(typeof raw.sfx!=='boolean')throw Error('Check the effects switch.');
-  if(!raw.sfx)d[0]=1;
- }
- if('frames' in raw){
-  if(!Number.isInteger(raw.frames)||raw.frames<8||raw.frames>28)throw Error('Use 8 to 28 frames.');
-  d[1]=raw.frames;
- }
- if('transpose' in raw){
-  const shift=raw.transpose;
-  if(!Number.isInteger(shift)||shift<-5||shift>5)throw Error('Choose a shift from -5 to 5.');
-  for(let i=4;i<128;i++)if(d[i])d[i]+=shift+(i>=80&&i<112&&kit.roots[key]+shift<0?12:0);
- }
- if('notes' in raw){
-  const notes=phrase(raw.notes);
-  for(let i=0;i<64;i++)d[i+16]=notes[i%notes.length];
- }
- if('cues' in raw){
-  if(!raw.cues||typeof raw.cues!=='object'||Array.isArray(raw.cues))throw Error('Invalid cues.');
-  for(const [k,v] of Object.entries(raw.cues)){
-   const pos=4+4*['pickup','clear','hurt'].indexOf(k);
-   if(!pos)throw Error('Unknown cue.');
-   d.fill(0,pos,pos+4);d.set(phrase(v,true),pos);
-  }
- }
- return d;
-}
-function validMusic(c){try{compile(c);return true}catch{return false}}
+/*VOICE*/
 let context=null,stopTimer=0;
 function hush(){
  clearTimeout(stopTimer);
@@ -160,35 +130,18 @@ function hush(){
 async function audition(kind){
  if(context&&kind==='music'){hush();return}
  hush();
- const d=compile(current()),ac=new AudioContext();
- context=ac;
+ const d=compile(current());
  try{
- await ac.resume();
- if(context!==ac)return;
- const start=ac.currentTime+.04,unit=d[1]/60;
- function voice(n,at,duration,gain,type){
-  if(!n)return;
-  const t=start+at,osc=ac.createOscillator(),env=ac.createGain();
-  osc.type=type;osc.frequency.value=440*Math.pow(2,(n-34)/12);
-  env.gain.setValueAtTime(0,t);env.gain.linearRampToValueAtTime(gain,t+.004);
-  env.gain.exponentialRampToValueAtTime(.0001,t+duration);
-  osc.connect(env).connect(ac.destination);osc.start(t);osc.stop(t+duration+.005);
- }
- let end;
- if(kind==='music'){
-  $('listen').textContent='Stop';
-  for(let i=0;i<64;i++){
-   voice(d[16+i],i*unit,unit*3,.075,'square');
-   if(!(i%2))voice(d[80+(i>>1)],i*unit,unit*4,.13,'triangle');
-   if(i%4===3)voice(d[112+(i>>2)],i*unit,unit*2,.04,'square');
-  }
-  end=66*unit;
- }else{
-  const pos=Number(kind);
-  for(let i=0;i<4;i++)voice(d[pos+i],i*(pos===8?.15:.083),.34,.09,'square');
-  end=1;
- }
- stopTimer=setTimeout(hush,end*1000);
+  const ac=new AudioContext();context=ac;
+  await ac.resume();
+  if(context!==ac)return;
+  const signal=previewScore(d,kind==='music'?$('take').value:Number(kind));
+  const buffer=ac.createBuffer(1,signal.length,24000);
+  buffer.getChannelData(0).set(signal);
+  const src=ac.createBufferSource();src.buffer=buffer;
+  src.connect(ac.destination);src.start();
+  if(kind==='music')$('listen').textContent='Stop';
+  stopTimer=setTimeout(hush,buffer.duration*1000+80);
  }catch{hush();message('Unable to play here. Try the cartridge in an emulator.')}
 }
 const signals={pickup:4,hurt:12,clear:8};
@@ -211,7 +164,13 @@ function soundUI(){
  for(const button of document.querySelectorAll('[data-cue]'))button.disabled=!(d[0]&2);
  $('notes').value=s.notes||'';
  const enabled=!!(d[0]&1);
- for(const id of ['notes','tempo','fx','echo'])$(id).disabled=!enabled;
+ $('tone').value=s.tone||'';$('groove').value=s.groove||'';
+ $('vary').checked=!(d[3]&16);
+ for(const item of $('take').options){
+  item.disabled=['repeat','bridge','fill'].includes(item.value)&&!$('vary').checked;
+ }
+ if($('take').selectedOptions[0].disabled)$('take').value='run';
+ for(const id of ['notes','tempo','fx','echo','tone','groove','take','vary'])$(id).disabled=!enabled;
  $('tempo').value=36-(d[1]||14);tempoLabel(d[1]||14);
  if(!enabled)$('bpm').textContent='';
  $('fx').checked=!!(d[0]&2);
@@ -222,8 +181,21 @@ function soundUI(){
   el.disabled=!enabled||!$('fx').checked;
  }
  $('echo').disabled=!enabled||!$('fx').checked;
- $('theme').textContent=(mode==='auto'?kit.lights[c.light]:$('song').selectedOptions[0].textContent)+(d[0]&1?' · '+Math.round(1800/d[1])+' BPM':'');
+ $('theme').textContent=(mode==='auto'?kit.lights[c.light]:$('song').selectedOptions[0].textContent)+(d[0]&1?' · '+Math.round(1800/d[1])+' BPM · '+kit.tones[(d[2]>>2)&3]+' / '+kit.grooves[(d[3]>>1)&7]:'');
 }
+for(const [id,options] of [['tone',kit.tones],['groove',kit.grooves]]){
+ for(const v of options)$(id).add(new Option(v[0].toUpperCase()+v.slice(1),v));
+ $(id).onchange=e=>{
+  const val=e.target.value;
+  remember();
+  const s=score();
+  if(val)s[id]=val;else delete s[id];
+  if(!Object.keys(s).length)current().music='auto';
+  drawUI()
+ }
+}
+$('vary').onchange=e=>{remember();score().variation=e.target.checked;drawUI()};
+$('take').onchange=()=>{if(context){hush();audition('music')}};
 for(const s of songNames)$('song').add(new Option(s[0].toUpperCase()+s.slice(1),s));
 $('song').onchange=e=>{
  const mode=e.target.value,c=current();
@@ -240,7 +212,7 @@ $('notes').onchange=e=>{
  remember();
  const c=current(),s=typeof c.music==='object'?c.music:{theme:c.music||'auto'};
  if(text)s.notes=text;else delete s.notes;
- c.music=s;drawUI();
+ c.music=Object.keys(s).length?s:'auto';drawUI();
 };
 window.addEventListener('pagehide',hush);
 
@@ -252,6 +224,7 @@ function setSignal(id,text){
  const s=score();s.cues??={};
  if(text)s.cues[id]=text;else delete s.cues[id];
  if(!Object.keys(s.cues).length)delete s.cues;
+ if(!Object.keys(s).length)current().music='auto';
  drawUI()
 }
 for(const id of Object.keys(signals)){
@@ -335,47 +308,128 @@ function pixel(x,y,c){
  const n=(x+160*y)*4;
  image.data[n]=(c&31)*8;image.data[n+1]=(c>>5&31)*8;image.data[n+2]=(c>>10&31)*8;image.data[n+3]=255;
 }
-function sprite(x,y,n,p){
- for(let r=0;r<8;r++)for(let s=0;s<8;s++){
-  const v=ink(kit.obj+16*(n-180),s,r);if(v)pixel(x+s,y+r,kit.inks[4*p+v]);
- }
+// Carry the same fractional speed and integer steering as the cartridge.
+// A stopped preview leaves the boat centered so moving a gate stays visible.
+function launch(c){
+ return {k:0,phase:0,lane:0,steer:0,speed:16,pace:0,heading:0,bend:c.bends[0],
+         tick:0,last:false,wake:new Int8Array(8)};
 }
-function preview(k,phase,run=false){
- const c=current(),pal=kit.palette[c.light],t=phase/255;
- const goal=16*(c.gates[k]-2),before=k?16*(c.gates[k-1]-2):0,lane=run?Math.round(before+(goal-before)*Math.min(1,t*1.65)):0;
- const bend=Math.round(c.bends[k]+(c.bends[k+1]-c.bends[k])*phase/256);
+function advance(c,p,drive,throttle){
+ const goal=throttle==='boost'?34:throttle==='brake'?10:c.speed;
+ p.steer=drive?Math.sign(16*(c.gates[p.k]-2)-p.lane):0;
+ p.lane+=p.steer;
+ p.tick=(p.tick+1)&255;
+ p.wake[p.tick&7]=p.lane;
+ p.speed+=Math.sign(goal-p.speed);
+ p.pace+=p.speed;
+ const amount=p.pace>>3;
+ p.pace&=7;
+ p.heading=(p.heading+p.bend*amount)>>>0;
+ p.last=p.phase<224 && p.phase+amount>=224;
+ p.phase+=amount;
+ if(p.phase>=256){
+  p.phase-=256;
+  if(++p.k>=c.gates.length)return false;
+ }
+ const a=c.bends[p.k];
+ p.bend=a+(((c.bends[p.k+1]-a)*p.phase+128)>>8);
+ return true;
+}
+function courseFrame(c,p){
+ const {k,phase,lane,bend,speed,heading,tick,steer}=p;
+ const pal=kit.palette[c.light],style=Object.keys(kit.palette).indexOf(c.light);
+ const skyline=[kit.raw,0x6800,0x6c00][style];
+ const water=speed>=30?0x6500+96*((phase>>1)&7):0x7000+96*((phase-(phase>>2))&15);
  function scroll(y){
-  const j=y-56;if(j<0)return 48-bend;
-  return 48+Math.round(lane*(j+4)/104)-Math.round(bend*Math.pow(1-Math.min(48,j)/48,2))
+  if(y<24)return (48+(heading>>>10)-(bend>>3)+(lane>>3))&255;
+  if(y<56)return (48+(heading>>>8)-(bend>>1)+(lane>>1))&255;
+  const j=y-56,offset=Math.floor((Math.abs(lane)*(j+5)+52)/104);
+  const curve=j<48?rom[kit.banking+48*Math.abs(bend)+j]:0;
+  return 48+(lane<0?-offset:offset)+(bend<0?curve:-curve);
  }
  for(let y=0;y<128;y++){
-  const shift=scroll(y);
+  const shift=scroll(y),sy=y+(y<56?0:rom[kit.swells+(phase&31)*72+y-56]);
   for(let x=0;x<160;x++){
-   const u=(x+shift)&255,q=(y>>3)*32+(u>>3),f=rom[kit.attrs+q],n=rom[kit.tiles+q]+(f&8?256:0);
-   const base=n<kit.changes?({sunset:kit.raw,ice:0x6800,moon:0x6c00})[c.light]:kit.raw;
-   const ptr=n>=380?0x7000+(phase>>2&15)*96+(n-380)*16:base+n*16;
-   const v=ink(ptr,(u&7)^(f&32?7:0),(y&7)^(f&64?7:0));
+   const u=(x+shift)&255,q=(sy>>3)*32+(u>>3),f=rom[kit.attrs+q],n=rom[kit.tiles+q]+(f&8?256:0);
+   const ptr=n>=380?water+(n-380)*16:(n<kit.changes?skyline:kit.raw)+n*16;
+   const v=ink(ptr,(u&7)^(f&32?7:0),(sy&7)^(f&64?7:0));
    pixel(x,y,pal[(f&7)*4+v]);
   }
  }
- const y=Math.round(55+5000/(302-phase)-5000/302),h=y-55;
- const x=128-scroll(y)+Math.round(goal*(h+4)/52),r=4+(h>>2),size=h<2?0:h<6?1:h<10?2:h<19?3:h<32?4:5;
- for(const sign of [-1,1]){
-  const v=S.FLAG0+2*size,p=sign<0?2:3;
-  if(size>2)sprite(x+sign*r-4,y-15,v,p);sprite(x+sign*r-4,y-7,v+1,p);
+ // On CGB the first object in the table wins an overlap.
+ const objects=[];
+ function put(x,y,tile,ink){
+  if(x>-8 && x<160 && y<=120)objects.push([x,y,tile,ink]);
  }
- sprite(x-4,y-6,h<10?S.GOLD2:h<30?S.GOLD1:S.GOLD0,5);
- for(let j=0;j<3;j++)for(let i=0;i<3;i++)sprite(68+Math.trunc(lane/2)+8*i,84+8*j,S.HULL+3*j+i,0);
- for(const d of [-1,1])for(let j=0;j<3;j++)sprite(76+Math.trunc(lane/2)+d*(7+3*j),105+5*j,S.SPRAY0+((j+phase)&3),4);
- ctx.putImageData(image,0,0);$('position').textContent='Gate '+(k+1)+' / '+c.gates.length+' · '+names[c.gates[k]];
+ const x=68+Math.trunc(lane/2),y=84+((tick>>3)&1),hull=steer?S.BANKING:S.HULL;
+ for(let j=0;j<3;j++)for(let i=0;i<3;i++)put(x+8*i,y+8*j,hull+3*j+(steer<0?2-i:i),steer<0?32:0);
+ const cue=k+(phase>=224&&!p.last?1:0);
+ if(cue<c.gates.length){
+  const gap=16*(c.gates[cue]-2)-lane;
+  if(Math.abs(gap)<=15)put(x+8,y-8,S.CHECK,7);
+  else put(gap>0?x+24:x-8,y+9,S.ARROW,gap>0?3:35);
+ }
+ for(let j=0;j<3;j++){
+  const d=((phase>>1)&3)+5*j,trail=x+p.wake[(tick-1-3*j)&7]-lane;
+  const spread=speed>=30?d:speed>=14?d>>1:d>>2,foam=speed>=30?S.TURBO0:S.SPRAY0;
+  put(trail+1-spread,105+d,foam+((tick+j)&3),4);
+  put(trail+15+spread,105+d,foam+((tick+j+2)&3),36);
+ }
+ if(speed>=30)put(x+8,y+24,S.JET0+(tick&1),4);
+ const postY=rom[kit.projection+(p.last?224:phase)];
+ if(postY<=126){
+  const h=postY-55,offset=rom[kit.crossing+72*c.gates[k]+h];
+  const center=128-scroll(postY)+(offset<128?offset:offset-256),r=4+(h>>2);
+  const size=h<2?0:h<6?1:h<10?2:h<19?3:h<32?4:5;
+  for(const sign of [-1,1]){
+   const v=S.FLAG0+2*size,paint=sign<0?2:3;
+   if(size>2)put(center+sign*r-4,postY-15,v,paint);
+   put(center+sign*r-4,postY-7,v+1,paint);
+  }
+  if(phase<224)put(center-4,postY-6,h<10?S.GOLD2:h<30?S.GOLD1:S.GOLD0,5);
+ }
+ for(let j=0;j<6;j++){
+  const d=(phase+43*j)&255;
+  if(d<42 || d>245)continue;
+  const v=rom[kit.projection+d],h=v-55,center=128-scroll(v),sign=j&1?-1:1;
+  const u=center+sign*(h+(h>>2)+15),paint=[1,7,6][style];
+  if(d<150)put(u-4,v-7,d>=108?241:240,paint);
+  else if(d<184){put(u-4,v-15,242,paint);put(u-4,v-7,243,paint)}
+  else{
+   const rows=d<212?2:d<222?3:4;
+   let tile=d>=212?248:244;
+   for(let row=rows;row>0;row--){
+    put(u-8,v-8*row+1,tile++,paint);
+    put(u,v-8*row+1,tile++,paint);
+   }
+  }
+  if(h>=12 && v<77)put(center-4+sign*(h>>1),v,S.STAR0+((j+(tick>>2))&3),4);
+ }
+ for(const [x,y,n,prop] of objects.reverse()){
+  const ptr=n>=240?0x7d00+256*style+16*(n-240):kit.obj+16*(n-180);
+  for(let r=0;r<8;r++)for(let s=0;s<8;s++){
+   const v=ink(ptr,prop&32?7-s:s,r);
+   if(v)pixel(x+s,y+r,kit.inks[4*(prop&7)+v]);
+  }
+ }
+ ctx.putImageData(image,0,0);
+ $('position').textContent='Gate '+(k+1)+' / '+c.gates.length+' · '+names[c.gates[k]];
 }
+function preview(k,phase){
+ const c=current(),p=launch(c);
+ while(p.k<k || (p.k===k && p.phase<phase))advance(c,p,false,$('throttle').value);
+ courseFrame(c,p);
+}
+$('throttle').onchange=()=>{if(!timer)preview(gate,198)};
 $('play').onclick=()=>{
  if(timer){stop();drawUI();return}
- tick=0;$('play').textContent='Stop preview';timer=setInterval(()=>{
- const t=Math.floor(tick*current().speed/4);
- if(t>=256*current().gates.length){stop();drawUI();return}
- preview(t>>8,t&255,true);tick++
- },1000/30)
+ const c=current(),p=launch(c);
+ $('play').textContent='Stop preview';
+ courseFrame(c,p);
+ timer=setInterval(()=>{
+  if(!advance(c,p,true,$('throttle').value)){stop();drawUI();return}
+  courseFrame(c,p)
+ },1000/60)
 };
 $('name').onchange=e=>{const name=e.target.value.toUpperCase().trim();if(/^[A-Z0-9 ]{1,15}$/.test(name)){remember();current().name=name}else message('Use letters, numbers and spaces for the course name.');drawUI()};
 $('need').onchange=e=>{remember();current().need=Math.max(1,Math.min(current().gates.length,Math.round(+e.target.value)));drawUI()};
@@ -403,5 +457,32 @@ $('file').onchange=async e=>{
  catch{message('Choose a courses.json file saved by Turntable. Your current work is safe.')}
  finally{e.target.value=''}
 };
+// Browsers can restore the fields on Back/Forward without the courses.
+// Keep a separate snapshot for this history entry, including the selected gate.
+// WebKit has left this history entry by pagehide. No dialog is requested.
+window.addEventListener('beforeunload',()=>{
+ if(document.activeElement?.matches('input'))document.activeElement.blur();
+ try{
+  history.replaceState({race:{tracks,level,gate,throttle:$('throttle').value,take:$('take').value}},'');
+ }catch{} // The controls are repainted even if history storage is blocked.
+});
+window.addEventListener('pageshow',event=>{
+ if(event.persisted)return; // The live editor and its undo stack survived.
+ const playback={throttle:'cruise',take:'run'};
+ try{
+  const saved=history.state?.race;
+  if(saved&&valid(saved.tracks)&&Number.isInteger(saved.level)&&Number.isInteger(saved.gate)&&
+     saved.gate>=0&&saved.gate<saved.tracks[saved.level]?.gates.length){
+   tracks=clone(saved.tracks);level=saved.level;gate=saved.gate;
+   for(const id of ['throttle','take']){
+    if([...$(id).options].some(o=>o.value===saved[id]))playback[id]=saved[id];
+   }
+  }
+ }catch{} // Ignore an incompatible entry from an earlier editor.
+ requestAnimationFrame(()=>{
+  $('throttle').value=playback.throttle;$('take').value=playback.take;
+  drawUI();
+ });
+});
 drawUI();
 </script></html>

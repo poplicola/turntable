@@ -2,9 +2,25 @@
  * between game cues. A rounded wave plays bass, noise marks the beat.
  * One call per game update. sys_time also counts frames spent in DMA. */
 static const uint16_t pitches[]={0,44,157,263,363,457,547,631,711,786,856,923,986,1046,1102,1155,1205,1253,1297,1339,1379,1417,1452,1486,1517,1547,1575,1602,1627,1650,1673,1694,1714,1732,1750,1767,1783,1798,1812,1825,1837,1849,1860,1871,1881,1890,1899,1907,1915,1923,1930,1936,1943,1949,1954,1959,1964,1969,1974,1978,1982};
-static const uint8_t swell[]={
-    0x89,0xab,0xcd,0xde,0xee,0xdc,0xba,0x98,
-    0x76,0x54,0x32,0x21,0x11,0x23,0x45,0x67
+/* All style data is in ROM. No interrupts or music banks are required. */
+static const uint8_t score_colors[4][16]={
+    {0x89,0xab,0xcd,0xde,0xee,0xdc,0xba,0x98,0x76,0x54,0x32,0x21,0x11,0x23,0x45,0x67},
+    {0x89,0xbe,0xfd,0xb9,0x88,0x9a,0xba,0x98,0x76,0x54,0x45,0x67,0x76,0x42,0x01,0x46},
+    {0x89,0xab,0xcd,0xef,0xed,0xcb,0xa9,0x88,0x77,0x65,0x43,0x21,0x01,0x23,0x45,0x67},
+    {0x9b,0xcd,0xcd,0xee,0xed,0xcc,0xba,0x99,0x66,0x54,0x33,0x21,0x11,0x23,0x32,0x46}
+};
+/* Each attack is a pulse color, a strong note and an alternating weak note. */
+static const uint8_t score_timbre[][3]={
+    {0x80,0x57,0x45}, {0x40,0x73,0x52}, {0,0x66,0x44}, {0x40,0x65,0x54}
+};
+/* Noise percussion, 16 eighths per pattern. 0 leaves space, 1 thud,
+ * 2 brush, 3 tick, 4 clap. The fifth row is intentionally silent. */
+static const uint8_t score_rhythms[5][16]={
+    {1,0,0,3,2,0,3,0, 1,0,0,3,2,0,0,0},
+    {1,0,4,3,1,1,4,0, 1,0,4,0,1,3,4,3},
+    {1,3,2,0,3,1,2,3, 1,3,2,3,0,1,2,0},
+    {1,3,4,3,1,3,4,0, 1,3,4,1,0,3,4,3},
+    {0,0,0,0,0,0,0,0, 0,0,0,0,0,0,0,0}
 };
 enum { QUIET, START_CUE, PICKUP, HURT, CLEAR_CUE, FAIL_CUE, CLICK, LIFT,
        DROP, PING, FIRE_CUE, HIT, BOOST, FOAM, BUZZ, TREAD, ALERT };
@@ -18,7 +34,8 @@ static const uint8_t calls[][4]={
 };
 static uint8_t installed,previous_frame,beat,remaining,call_step,call_age;
 static const uint8_t *part;
-static uint8_t wave_age;
+static uint8_t signature_notes[3];
+static uint8_t wave_age,score_tone,score_groove,score_tonic,score_intro,score_pace;
 volatile uint8_t __at(0xc550) score_flags;
 volatile uint8_t __at(0xc551) cue;
 volatile uint8_t __at(0xc552) cue_count;
@@ -38,6 +55,7 @@ static void quiet_all(void) {
 #define WIN_MIX 5
 #define LOSS_MIX 6
 #define VISTA_MIX 7
+#define FINISH_MIX 8
 static void tune(const uint8_t *p) {
     if(!installed){
         NR52_REG=0x80;
@@ -45,12 +63,21 @@ static void tune(const uint8_t *p) {
 
         NR10_REG=0;
         NR30_REG=0;
-        for(uint8_t i=0;i<16;i++)*((volatile uint8_t *)(0xff30u+i))=swell[i];
         cue_count=beat_count=section=last_cue=0;
         installed=1;
     }
     quiet_all();
     part=p;score_flags=p[0];beat=remaining=0;
+    score_pace=p[1];score_tone=(p[2]>>2)&3;score_groove=(p[3]>>1)&7;score_tonic=1+(p[2]>>4);
+    score_intro=section==TITLE_MIX;
+    /* The title and finale quote this track's first three sounding
+     * notes. A sparse opening resolves to the home chord. */
+    signature_notes[0]=score_tonic+24;
+    signature_notes[1]=score_tonic+31;
+    signature_notes[2]=score_tonic+36;
+    for(uint8_t i=16,j=0;i<24 && j<3;i++)
+        if(p[i])signature_notes[j++]=p[i];
+    for(uint8_t i=0;i<16;i++)*((volatile uint8_t *)(0xff30u+i))=score_colors[score_tone][i];
     NR51_REG=score_flags && section!=PAUSE_MIX?0xff:0;
     previous_frame=(uint8_t)sys_time;
 }
@@ -73,6 +100,130 @@ static void effect(uint8_t id) {
     }
     ++cue_count;last_cue=id;
 }
+/* The title uses a two-bar score_overture. The eight-note cadence closes
+ * a map, the extended last verse closes each voyage or the last race.
+ * Entries 1..5 outline the tonic chord and 6..8 quote the motif.
+ * Zero leaves room for the previous note to decay. */
+#ifdef SCORE_RACE
+/* Start on the throttle. No rest after the opening call. */
+static const uint8_t score_sprint[14]={0,0,0,0,0,3,6,7,8,3,4,0,0,0};
+#define SCORE_FINAL_BEATS 14
+#else
+#define SCORE_FINAL_BEATS 24
+#endif
+static const uint8_t score_overture[16]={6,0,7,8,0,3,2,0, 6,7,0,8,5,4,0,0};
+static const uint8_t score_reprise[24]={0,0,0,0,5,3,4,0, 6,0,7,8,5,0,3,0, 1,2,3,0,4,0,0,0};
+static void score_render_note(uint8_t n,uint8_t width,uint8_t level){
+    uint16_t f=pitches[n];
+    NR21_REG=width;NR22_REG=level;NR23_REG=(uint8_t)f;NR24_REG=0x80|(uint8_t)(f>>8);
+}
+static void score_play_bass(uint8_t n,uint8_t length){
+    uint16_t hz=(pitches[n]>>1)+1024;
+    NR30_REG=0x80;NR32_REG=0x40;
+    NR33_REG=(uint8_t)hz;NR34_REG=0x80|(uint8_t)(hz>>8);
+    wave_age=length;
+}
+static void score_phrase(uint8_t mix,uint8_t dt,uint8_t occupied){
+    uint8_t i=beat&63,phase=(part[3]&16)?0:beat>>6;
+    uint8_t lead=part[16+i];
+    uint8_t intense=mix==FINAL_MIX;
+    uint8_t swift=(part[3]&1) || mix==RUSH_MIX || intense;
+    uint8_t soft=mix==TITLE_MIX || mix==VISTA_MIX;
+#ifdef SCORE_RACE
+    if(mix==TITLE_MIX)score_intro=0;
+#endif
+    uint8_t goal=part[1];
+    if(mix==RUSH_MIX || intense)goal-=goal>>2;
+    if(mix==VISTA_MIX)goal+=goal>>2;
+    /* Keep phase on movement changes. The next beats accelerate or
+     * coast back to the written tempo without restarting the bar. */
+    if(score_pace<goal)++score_pace;
+    else if(score_pace>goal)--score_pace;
+    uint8_t length=score_pace;
+    if(mix==WIN_MIX || mix==FINISH_MIX || mix==LOSS_MIX){
+        if(i>=(mix==FINISH_MIX?SCORE_FINAL_BEATS:8))return;
+        length=9;
+#ifdef SCORE_RACE
+        if(mix==FINISH_MIX)length=7;
+#endif
+    }
+    remaining=length+remaining-dt;
+    if(remaining>length || !remaining)remaining=length;
+    ++beat;++beat_count;
+    if(score_intro || mix==WIN_MIX || mix==FINISH_MIX || mix==LOSS_MIX){
+        uint8_t degree;
+        if(mix==LOSS_MIX){
+            if(i==0 || i==2)score_play_bass(i?score_tonic:score_tonic+7,17);
+            return;
+        }
+#ifdef SCORE_RACE
+        if(mix==FINISH_MIX) {
+            if(i>10)return;
+            degree=score_sprint[i];
+            if(i==10){
+                score_play_bass(score_tonic,23);
+                accent(score_tonic+31,0x56);
+                score_render_note(score_tonic+36,0x80,0x86);
+                if(score_groove!=4)rustle(0x35,0x42);
+                return;
+            }
+        }else
+#endif
+        if(score_intro){
+            degree=score_overture[i];
+            if(i==15)score_intro=beat=0;
+        }else degree=score_reprise[i];
+        if(!(i&3))score_play_bass((i&4)?score_tonic+7:score_tonic,length*3);
+        if(degree){
+            uint8_t third=part[3]&32?3:4;
+            uint8_t dist=degree==1?0:degree==2?third:degree==3?7:degree==4?12:12+third;
+            uint8_t note=degree>5?signature_notes[degree-6]:score_tonic+24+dist;
+            score_render_note(note,score_intro?0x80:0x40,score_intro?0x56:0x65);
+        }
+        return;
+    }
+    if(lead){
+        if(intense && lead>24)lead-=12;
+        uint8_t width=intense?0x40:score_timbre[score_tone][0];
+        uint8_t volume=score_timbre[score_tone][1+(i&1)];
+        if(soft || occupied)volume-=0x10;
+        if(phase==2 && (i&8))width=part[2]<<6;
+        score_render_note(lead,width,volume);
+    }
+    if(!(i&1)){
+        uint8_t root=part[80+(i>>1)];
+        if(root){
+            if(intense && root>12)root-=12;
+            if(phase==3 && (i&6)==6)root+=12;
+            score_play_bass(root,swift?length+(length>>1):length<<1);
+        }
+    }
+    if(occupied)return;
+    uint8_t response=part[112+(i>>2)];
+    /* A thinner third pass makes the returning bass and drum fill
+     * audible. Never rewrite the user's pitches to vary the backing. */
+    if(phase==2 && i<16 && !intense){
+        if(!lead && i && part[15+i])accent(part[15+i],0x33);
+        return;
+    }
+    if((i&3)==3 || (!lead && !swift && !(i&1)))
+        accent(response,soft?0x35:0x43);
+    else if((phase&1) && (i&3)==1 && !soft)
+        accent(response+12,0x32);
+#ifdef SCORE_RACE
+    if(mix==TITLE_MIX && score_groove!=4){
+        if(!(i&3))rustle(0x65,0x31);
+        else if((i&3)==2)rustle(0x35,0x21);
+    }
+#endif
+    if(soft || score_groove==4)return;
+    uint8_t hit=score_rhythms[intense?1:score_groove][i&15];
+    if(phase && (i&31)==31)hit=phase==3?4:2;
+    if(hit==1)rustle(0x65,intense?0x61:0x41);
+    else if(hit==2)rustle(0x35,0x31);
+    else if(hit==3)rustle(0x13,0x21);
+    else if(hit==4)rustle(0x45,0x31);
+}
 static void play_score(uint8_t mix) {
     uint8_t now=(uint8_t)sys_time,dt=now-previous_frame;
     previous_frame=now;
@@ -82,10 +233,14 @@ static void play_score(uint8_t mix) {
          * envelopes alone can leave an audible transient in mGBA. */
         if(mix==PAUSE_MIX)NR51_REG=0;
         else if(section==PAUSE_MIX && score_flags)NR51_REG=0xff;
-        if(mix==PAUSE_MIX || mix==WIN_MIX || mix==LOSS_MIX)quiet_all();
-        if(mix==WIN_MIX)effect(CLEAR_CUE);
+        if(mix==PAUSE_MIX || mix==WIN_MIX || mix==FINISH_MIX || mix==LOSS_MIX)quiet_all();
+        if(mix==WIN_MIX || mix==FINISH_MIX)effect(CLEAR_CUE);
         if(mix==LOSS_MIX)effect(FAIL_CUE);
-        if(mix==FINAL_MIX || section>=WIN_MIX)beat=remaining=0;
+        if(mix==TITLE_MIX || section==TITLE_MIX || mix==WIN_MIX || mix==FINISH_MIX ||
+           mix==LOSS_MIX || section==LOSS_MIX){
+            beat=remaining=0;score_pace=part[1];
+        }
+        score_intro=mix==TITLE_MIX;
         section=mix;
     }
     if(mix==PAUSE_MIX)return;
@@ -95,55 +250,21 @@ static void play_score(uint8_t mix) {
     if(cue){
         if(call_age>dt)call_age-=dt;
         else {
-            const uint8_t *phrase=calls[cue];
-            if(cue==PICKUP || cue==PING)phrase=part+4;
-            if(cue==CLEAR_CUE)phrase=part+8;
-            if(cue==BUZZ || cue==HURT)phrase=part+12;
-            uint8_t n=phrase[call_step];
+            const uint8_t *signal=calls[cue];
+            if(cue==PICKUP || cue==PING)signal=part+4;
+            if(cue==CLEAR_CUE)signal=part+8;
+            if(cue==BUZZ || cue==HURT)signal=part+12;
+            uint8_t n=signal[call_step];
             if(n)accent(n,cue==CLEAR_CUE?0x86:cue==CLICK?0x42:0x72);
             if(!n || ++call_step==4)cue=0;
             else call_age=cue==CLEAR_CUE?9:cue==FAIL_CUE?10:5;
         }
     }
-    if(!(score_flags&1) || mix==WIN_MIX || mix==LOSS_MIX)return;
+    if(!(score_flags&1))return;
     if(wave_age){
         if(wave_age<=dt){NR32_REG=0;wave_age=0;}
         else wave_age-=dt;
     }
     if(remaining>dt){remaining-=dt;return;}
-    uint8_t duration=part[1];
-    if(mix==RUSH_MIX || mix==FINAL_MIX)duration-=duration>>2;
-    if(mix==VISTA_MIX)duration+=duration>>2;
-    remaining=duration+remaining-dt;
-    if(remaining>duration || !remaining)remaining=duration;
-    uint8_t i=beat;
-    beat=(beat+1)&63;++beat_count;
-    uint8_t lead=part[16+i];
-    uint8_t intense=mix==FINAL_MIX;
-    uint8_t swift=part[3] || mix==RUSH_MIX || intense;
-    uint8_t soft=mix==TITLE_MIX || mix==VISTA_MIX;
-    if(lead){
-        if(intense && lead>24)lead-=12;
-        uint16_t f=pitches[lead];
-        NR21_REG=intense?0x40:(part[2]<<6);
-        NR22_REG=soft?0x67:swift?((i&1)?0x53:0x64):((i&1)?0x55:0x67);
-        NR23_REG=(uint8_t)f;NR24_REG=0x80|(uint8_t)(f>>8);
-    }
-    if(!(i&1)){
-        uint8_t root=part[80+(i>>1)];
-        if(root) {
-            if(intense && root>12)root-=12;
-            uint16_t hz=(pitches[root]>>1)+1024;
-            NR30_REG=0x80;NR32_REG=0x40;
-            NR33_REG=(uint8_t)hz;NR34_REG=0x80|(uint8_t)(hz>>8);
-            wave_age=swift?(duration+(duration>>1)):(duration<<1);
-        }
-    }
-    if(!occupied && ((i&3)==3 || (!lead && !swift && !(i&1))))
-        accent(part[112+(i>>2)],soft?0x35:0x43);
-    if(!soft && !occupied){
-        if(!(i&3))rustle(0x65,intense?0x61:0x41);
-        else if((i&3)==2)rustle(0x35,0x31);
-        else if(swift)rustle(0x13,0x21);
-    }
+    score_phrase(mix,dt,occupied);
 }

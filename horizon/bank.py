@@ -1,22 +1,85 @@
 """Pack one island into the 47-bank archive used by the Highwater campaign."""
 
-import json, hashlib
+import hashlib
+import json
 from pathlib import Path
-from orbit128 import pack, world, cinema
+
+from orbit128 import cinema, pack, weather, world
 from orbit128.cartridge import BANK
+from orbit128.refit import ground_points
+from orbit128.render import coastal_palette
+
+# Each ground record ends with 255 bytes and a weather/tile-count byte.
+# Above 85 anchors, keep three arbitrary bridge heights there and put
+# ordinary sprite indices in unused CGB attribute bit 4. Up to 126 XY
+# pairs fit directly. Larger maps use every interior square if needed.
+INLINE_ANCHORS = 85
+DIRECT_ANCHORS = 126
+GROUND_ANCHORS = 175
+TRACK_START = 43
 
 
 def anchors(w):
     needed = {k for k, c in enumerate(world.cells(w)) if c in world.WALK}
     needed.update(range(6))
     needed.update((52, 108, 172, 116, 112))
-    if len(needed) > 85:
+    if len(needed) > GROUND_ANCHORS:
         raise ValueError(
-            "The ground camera needs at most 85 anchor slots including the six crossing markers and encounter sites."
+            f"The ground camera needs at most {GROUND_ANCHORS} anchor slots including the six crossing markers and encounter sites."
         )
     compact = sorted(needed)
     lookup = bytes(compact.index(i) if i in needed else 255 for i in range(225))
     return compact, lookup
+
+
+def ground_record(prefix, page, compact):
+    dense = len(compact) > DIRECT_ANCHORS
+    direct = compact[:TRACK_START] if dense else compact
+    xy = b"".join(page[5632 + 2 * k : 5634 + 2 * k] for k in direct)
+    actors = bytes(page[6146 + k] for k in compact)
+    if len(compact) <= INLINE_ANCHORS:
+        return prefix + xy.ljust(INLINE_ANCHORS * 2, b"\0") + actors
+    record = bytearray(prefix + xy.ljust(DIRECT_ANCHORS * 2, b"\0") + actors[:3])
+    for j in range(3, len(actors)):
+        code, remainder = divmod(actors[j], 14)
+        if remainder or code > 8:
+            raise ValueError("Invalid ground sprite base")
+        pos = 3328 - (768 if dense else 512) + 4 * j
+        for bit in range(4):
+            if record[pos + bit] & 16:
+                raise ValueError("Ground attribute bit already in use")
+            record[pos + bit] |= (code >> (3 - bit) & 1) << 4
+    return record
+
+
+def track_offset(angle, slot):
+    # Each of the four 3584-byte pages holds 43 direct pairs, 33 tracks,
+    # one pad byte, and three deck heights before the weather byte.
+    q = slot - TRACK_START
+    page = (angle // 4) * BANK + (q & 3) * 3584
+    return page + 3328 + 2 * TRACK_START + 5 * (q >> 2)
+
+
+def write_tracks(archive, pages, compact):
+    # The nearer edge travels farther to the left than the far edge does
+    # to the right. The current ground lenses fit X in [-10, 5] and Y in
+    # [-8, 7]. Reject a lens outside those bounds instead of truncating.
+    # The six outer markers always stay in the direct portion.
+    for angle in range(0, 128, 4):
+        for j in range(TRACK_START, len(compact)):
+            k = 5632 + 2 * compact[j]
+            p = track_offset(angle, j)
+            x, y = pages[angle][k : k + 2]
+            archive[p : p + 2] = bytes((x, y))
+            for tick in range(1, 4):
+                u, v = pages[angle + tick][k : k + 2]
+                dx, dy = u - x + 10, v - y + 8
+                if not (0 <= dx < 16 and 0 <= dy < 16):
+                    raise ValueError(
+                        f"Ground anchor {compact[j]} exceeds track range at angle {angle + tick}"
+                    )
+                archive[p + tick + 1] = (dx << 4) | dy
+                x, y = u, v
 
 
 def tail_offset(j):
@@ -47,6 +110,31 @@ def remap(p, parity):
     return bytes(b)
 
 
+def extra_tiles(w, frames):
+    # Moving ground pages alone follow every walkable anchor and the
+    # fixed arena sites. All stops and every other lens keep their format.
+    points = ground_points(w)
+    extra = []
+    for i, (_, xy) in enumerate(frames[:128]):
+        # The follow camera centers boots at row 72. On a deck (or in
+        # battle) the framing only moves up. Keep a full 17-row DMA window.
+        last = max(32, int(xy[points, 1].max()) - 72)
+        dead = max(0, min(4, (95 - last) // 8))
+        extra.append(4 * dead if i % 32 else 0)
+    return extra
+
+
+def share_ground(w):
+    # An interactive turn always leaves a compass stop on an odd view,
+    # which loads the resident patterns in VRAM bank 1. A scripted ground
+    # shot can address an intermediate view directly, so keep independent
+    # dictionaries on islands with a ground-level circle or swing.
+    return not any(
+        shot["lens"] == 0 and "circle" in shot
+        for shot in w.get("cinema", {}).get("shots", [])
+    )
+
+
 def bake(w, opening=False):
     angles = list(poses(opening))
     if opening and w["cinema"].get("dive"):
@@ -55,13 +143,29 @@ def bake(w, opening=False):
     frames = []
     stats = []
     originals = []
+    waves = coastal_palette(w)
+    reserve = weather.RESERVED if waves else 0
+    flags = {i: [] for i in range(0, 128, 32)}
     for i, (a, z) in enumerate(angles):
-        p, f, s = pack.pack_view(w, a, z, originals=originals)
+        if i < 128 and a % 32:
+            p, f, s = pack.prepare_ground(w, a, originals)
+        else:
+            p, f, s = pack.pack_view(
+                w,
+                a,
+                z,
+                originals=originals,
+                reserve=reserve if not z and not a % 32 else 0,
+                flags=flags.get(i) if waves else None,
+                defer=i < 192 and a % 32 != 0,
+            )
         if 192 <= i < 200:
             p = remap(p, 1)
         data.append(p)
         frames.append(f)
         stats.append(s)
+    extra = extra_tiles(w, frames)
+    share = share_ground(w)
     stops = {
         i: pack.decode(data[i]).crop((48, 32, 208, 160)).tobytes()
         for i in range(192)
@@ -77,6 +181,11 @@ def bake(w, opening=False):
             count=size,
             prefix=(96 if start != 160 else 64),
             originals=originals,
+            reserve=reserve if not start else 0,
+            extra=extra if not start else None,
+            share=share and not start,
+            # Verify every image and metric without retaining RGB copies.
+            keep_previews=False,
         )
     if not all(
         pack.decode(data[i]).crop((48, 32, 208, 160)).tobytes() == value
@@ -84,16 +193,37 @@ def bake(w, opening=False):
     ):
         raise ValueError("Compass images changed")
     archive = bytearray(BANK * 47)
-    compact, lookup = anchors(w)
+    if waves:
+        # One phase in each free gap after the second Sky tail (7,776).
+        # The 384-byte payload ends exactly at the half-bank boundary.
+        for phase in range(8):
+            off = 43 * BANK + phase * 8192 + weather.OFFSET
+            assert tail_offset(17 + 2 * phase) + 688 <= off
+            archive[off : off + 128] = weather.crests(phase)
+        for i in range(0, 128, 32):
+            data[i], banner = weather.animate(w, data[i], originals[i], flags[i])
+            stats[i]["tiles"] = len(set(data[i][3840:4736]))
+            stats[i]["error"] = pack.packed_error(w, originals[i], data[i])
+            for phase in range(8):
+                off = 43 * BANK + phase * 8192 + weather.OFFSET + 128 + i * 2
+                archive[off : off + 64] = banner[phase].tobytes()
+            archive[(i // 4) * BANK + 3583] = weather.MARKER
+    compact, _ = anchors(w)
     # Each ground view needs only walkable anchors and encounter sites.
     # Four 3584-byte views leave room for one fixed-crop Sky view.
     for i, p in enumerate(data[:128]):
         start = i // 4 * BANK + (i % 4) * 3584
-        assert len(compact) <= 85
-        xy = b"".join(p[5632 + 2 * k : 5634 + 2 * k] for k in compact).ljust(170, b"\0")
-        actors = bytes(p[6146 + k] for k in compact)
-        part = p[:1536] + p[3840:5632] + xy + actors
+        # Each unreachable pair of 32-byte map and attribute rows
+        # buys four extra 16-byte CHRs. XY starts at 3328 either way.
+        cut = 1536 + extra[i] * 16
+        rows = 896 - extra[i] * 8
+        prefix = p[:cut] + p[3840 : 3840 + rows] + p[4736 : 4736 + rows]
+        part = ground_record(prefix, p, compact)
+        if i % 32:
+            archive[start + 3583] = extra[i]
         archive[start : start + len(part)] = part
+    if len(compact) > DIRECT_ANCHORS:
+        write_tracks(archive, data, compact)
     for j, p in enumerate(data[128:160]):
         off = 32 * BANK + j * 4096
         trimmed = p[:1536] + p[3840:]
@@ -103,8 +233,11 @@ def bake(w, opening=False):
         part = p[:336] + p[3968:4480] + p[4864:5376] + p[5632:6082] + p[6146:]
         assert len(part) == 2035
         archive[off : off + len(part)] = part
-        extra = tail_offset(j)
-        archive[extra : extra + 688] = p[336:1024]
+        tail = tail_offset(j)
+        archive[tail : tail + 688] = p[336:1024]
+    # Retain the four full compass dictionaries even when both moving
+    # pages share the fifth one. Verify each referenced slot, not just
+    # the dictionaries at the ends of the turn.
     for layer, (start, quarter) in enumerate(((0, 32), (128, 8), (160, 8))):
         cut = 1024 if layer == 2 else 1536
         span = 3840 - cut
@@ -116,7 +249,7 @@ def bake(w, opening=False):
             p = data[start + i]
             choices = (
                 [4]
-                if i % 2
+                if i % 2 or (not layer and share and i % quarter)
                 else [i // quarter]
                 if not i % quarter
                 else [i // quarter, (i // quarter + 1) % 4]
@@ -125,7 +258,7 @@ def bake(w, opening=False):
                 off = (40 + layer) * BANK + j * span
                 for tile in set(p[3840:4736]):
                     n = tile ^ 128
-                    if n >= cut // 16:
+                    if n >= cut // 16 + (extra[i] if not layer else 0):
                         a = n * 16
                         assert (
                             p[a : a + 16] == archive[off + a - cut : off + a - cut + 16]
@@ -144,12 +277,17 @@ def bake(w, opening=False):
 
 
 def key(w, first):
-    h = hashlib.sha256()
+    from PIL import __version__ as pillow
+    from numpy import __version__ as numpy
+
+    h = hashlib.sha256(f"{pillow}/{numpy}/".encode())
     for f in [
         "bank.py",
         "orbit128/pack.py",
+        "orbit128/weather.py",
         "orbit128/refit.py",
         "orbit128/render.py",
+        "orbit128/highlands.py",
         "orbit128/shores.py",
         "orbit128/aerie.py",
         "orbit128/cartridge.py",
@@ -167,6 +305,7 @@ def key(w, first):
         "reflections",
         "framing",
         "terrain",
+        "shading",
         "bridges",
         "crossings",
         "tides",
@@ -181,8 +320,13 @@ def key(w, first):
                 first,
                 {k: w.get(k) for k in keys},
                 w["cinema"].get("light"),
-                w["cinema"].get("dive"),
-                w["cinema"].get("shots") if first else None,
+                # The film is rebuilt on every edit. The archive only
+                # needs the actual descent, whether Ground tiles are
+                # shared, and which centers compete for them. Repeated
+                # centers get extra votes, so keep duplicates.
+                cinema.dive(w) if first and w["cinema"].get("dive") else None,
+                share_ground(w),
+                sorted((shot["x"], shot["z"]) for shot in w["cinema"].get("shots", [])),
             ],
             sort_keys=True,
         ).encode()
@@ -267,7 +411,8 @@ def prepare(boards, folder):
 
 
 def render_worker(w, folder, first, k):
-    import subprocess, sys
+    import subprocess
+    import sys
 
     proc = subprocess.run(
         [sys.executable, str(Path(__file__).resolve()), "--render"],

@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blind playtest · Turntable</title>
+<style>/*STYLE*/
+#players{margin-bottom:16px}
+#run{line-height:1.45}
+</style>
+<main>
+<header><b>◈ Turntable</b><small>Blind playtest · Game Boy Color</small></header>
+<h1>Which game gets another go?</h1>
+<p id=intro class=lead>Open both games in the same Game Boy Color emulator. Start with fresh saves. Play for a minute each before you look at the recorded route.</p>
+<div id=players class=actions hidden>
+<a class="button primary" href="A/Play.html" target="_blank" rel="noopener">Play A ↗</a>
+<a class="button primary" href="B/Play.html" target="_blank" rel="noopener">Play B ↗</a>
+</div>
+<p id=run class=callout hidden></p>
+<p id=local hidden>For a separate emulator, open <strong>A/Game.gbc</strong> and <strong>B/Game.gbc</strong>.</p>
+<div class=actions id=downloads><a class="button primary" href="A/Game.gbc" download="A.gbc">Game A ↓</a><a class="button primary" href="B/Game.gbc" download="B.gbc">Game B ↓</a></div>
+<p style="margin-top:12px">Build order and source filenames are hidden. The games may show their titles.</p>
+<details id=look><summary>Compare the recordings</summary>
+<p id=probe hidden><a class="button primary" href="Compare.html" target="_blank" rel="noopener">Watch both at the same time ↗</a></p>
+<div class=row><label for=scene>Recorded stop</label><select id=scene></select></div>
+<div class=pair style="margin-top:16px"><div class=dark id=A></div><div class=dark id=B></div></div>
+</details>
+<form id=ballot>
+<section class=panel><h2>Your call</h2>
+<p>Use “Not tested” if you skipped a part. Choose Tie if both work equally well. Choose Neither if both need another pass.</p>
+<div id=questions></div>
+</section>
+<section><h2>What tipped it?</h2>
+<div class=pair><label>One moment in A<textarea id=noteA required maxlength=1200></textarea></label>
+<label>One moment in B<textarea id=noteB required maxlength=1200></textarea></label></div>
+<div id=choice></div>
+<label>One change to test next<textarea required id=change maxlength=1200></textarea></label>
+<div id=followup hidden>
+<label for=nextFocus id=prompt></label>
+<select id=nextFocus style="max-width:100%"><option value="">Leave it to the maker</option></select>
+</div>
+</section>
+<button class=primary>Save my ballot ↓</button><output id=status aria-live=polite></output>
+</form>
+<footer>Return the downloaded JSON to the maker. Your answers stay on this device until you share the file.</footer>
+</main>
+<script>
+const pair=/*DATA*/;
+const el=id=>document.getElementById(id);
+el('probe').hidden=!pair.trial;
+if(pair.players){
+ el('players').hidden=false;
+ el('intro').textContent='Play each game for a minute before you check the recordings. Each link opens an offline player with a fresh save. Press Enter for Start, X for A and Z for B.';
+}
+if(pair.instructions){el('run').textContent=pair.instructions;el('run').hidden=false}
+if(pair.trial){
+ el('followup').hidden=false;
+ el('prompt').textContent='What should the next test try on stage '+pair.stage+'? (Optional)';
+ for(const [key,label] of Object.entries(pair.followup))
+  el('nextFocus').add(new Option(label,key));
+}
+if(location.protocol==='file:'){
+ el('local').hidden=false;el('downloads').hidden=true;
+}
+function frame(tag,text,parent){
+ const child=document.createElement(tag);child.textContent=text;parent.append(child);return child
+}
+function render(){
+ const ix=el('scene').selectedIndex;
+ for(const label of ['A','B']){
+  const area=el(label);area.replaceChildren();
+  frame('h2','Game '+label,area);
+  const pics=frame('div','',area);pics.className='stills';
+  for(const role of pair.cards[ix].roles){
+   const fig=frame('figure','',pics);
+   const zoom=frame('a','',fig);zoom.target='_blank';zoom.rel='noopener';zoom.title='View at full size';
+   const img=frame('img','',zoom);zoom.href=img.src=label+'/'+ix+'-'+role+'.png';img.alt=label+' · '+pair.captions[role];
+   frame('figcaption',pair.captions[role],fig)
+  }
+  if(pair.audio){
+   const audio=frame('audio','',area);audio.controls=true;audio.preload='metadata';audio.src=label+'/'+ix+'.wav'
+  }
+  if(pair.video){
+   frame('p','Gameplay clip · same excerpt across stops',area);
+   const video=frame('video','',area);video.controls=true;video.playsInline=true;video.preload='metadata';video.poster=label+'/0-'+pair.cards[0].roles[0]+'.png';video.src=label+'/Play.mp4'
+  }
+ }
+ const media=[...document.querySelectorAll('audio,video')];
+ for(const item of media)item.onplay=()=>{for(const other of media)if(item!==other)other.pause()}
+}
+pair.cards.forEach((card,i)=>{
+ const trip=card.trip?' · '+card.trip:'';
+ const end=card.roles.includes('harbor')?' ending':'';
+ el('scene').add(new Option('Stop '+(i+1)+' of '+pair.cards.length+trip+end,i))
+});
+el('scene').onchange=()=>{for(const media of document.querySelectorAll('audio,video'))media.pause();render()};
+el('look').ontoggle=()=>{if(!el('look').open)for(const media of document.querySelectorAll('audio,video'))media.pause()};
+render();
+function options(container,id,prompt,choices){
+ const set=frame('fieldset','',container);
+ frame('legend',prompt,set);const box=frame('div','',set);box.className='choices';
+ for(const text of choices){
+  const lab=frame('label','',box),input=frame('input','',lab);
+  input.type='radio';input.name=id;input.value=text;input.checked=text==='Not tested';input.required=true;lab.append(text)
+ }
+}
+for(const [k,prompt] of Object.entries(pair.questions))options(el('questions'),k,prompt,['A','B','Tie','Neither','Not tested']);
+options(el('choice'),'pick','Which one would you keep?',['A','B','Tie','Neither']);
+el('ballot').onsubmit=e=>{
+ e.preventDefault();const form=new FormData(el('ballot'));
+ const choices=Object.fromEntries(Object.keys(pair.questions).map(k=>[k,form.get(k)]));
+ const vote={id:pair.id,choices,pick:form.get('pick'),evidence:{A:el('noteA').value.trim(),B:el('noteB').value.trim()},next:el('change').value.trim()};
+ if(pair.trial)vote.next_focus=el('nextFocus').value;
+ if(!vote.next||!vote.evidence.A||!vote.evidence.B||Object.values(choices).every(t=>t==='Not tested')){
+  el('status').textContent='Test at least one category and fill in each note.';return
+ }
+ const a=document.createElement('a');a.download='vote-'+pair.id+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(vote,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+ el('status').textContent='Check your downloads for '+a.download;
+};
+</script>
+</html>

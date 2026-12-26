@@ -39,6 +39,7 @@ summary{cursor:pointer;color:var(--mint)}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;padding:14px;background:#0e2a35}
 #retry{display:inline-block;margin-bottom:16px}
 #retry[hidden]{display:none}
+#cueSeek[hidden],#cueChoices[hidden]{display:none}
 #review{padding:0;border:none;margin:0 0 16px}
 #pairs{display:grid;gap:7px;max-height:300px;overflow:auto;padding:6px}
 #pairs button{font-size:14px;text-align:left;font-weight:500}
@@ -54,19 +55,40 @@ pre{white-space:pre-wrap;overflow-wrap:anywhere;user-select:all;padding:14px;bac
 <div class=row><small id=status></small><small id=profile></small></div>
 <div id=takes></div><p id=help hidden></p><small id=warning></small><div id=track><canvas width=1080 height=160 id=wave></canvas><input id=seek aria-label="Time in seconds" type=range step=0.01 min=0 value=0></div>
 <div class=row><button id=play>Play</button><output id=clock></output><a download id=save>Save WAV</a></div>
+<div id=chip hidden></div>
 <audio id=song preload=metadata></audio>
 </section>
 <div class=row><h2>Game cues</h2><small id=count></small></div>
-<div class=row><p>Jump to a cue to hear it in context.</p><label><input type=checkbox id=loop> Repeat the selected cue</label></div>
-<div class=row><select id=filter aria-label="Filter game cues"></select><label><input type=checkbox id=all> Include footsteps and spray</label></div><div id=list></div>
+<div class=row id=cueSeek><p>Jump to a cue to hear it in context.</p><label><input type=checkbox id=loop> Repeat the selected cue</label></div>
+<div class=row id=cueChoices><select id=filter aria-label="Filter game cues"></select><label><input type=checkbox id=all><span id=extras>Include footsteps and spray</span></label></div><div id=list></div>
 <details><summary>Show the music settings</summary>
-<p>Use this field in a map or course. An automatic theme follows the map or course you put it in.</p>
+<p id=sourceHelp>Use this field in a map, course or arcade stage. An automatic theme follows the new setting.</p>
 <pre id=source></pre></details>
 <footer><span>Captured from the ROM · 24 kHz mono</span><a href="audio.json">View event log</a></footer>
 <script>
 'use strict';
 const records=/*AUDIO*/;
+/*VOICES*/
 const $=s=>document.getElementById(s),player=$('song'),choose=$('choose'),seek=$('seek'),ctx=$('wave').getContext('2d');
+const showChannels=chipDisplay($('chip'),player);
+// Browsers ignore download on local file URLs. Don't replace the mix page.
+if(location.protocol==='file:'){
+ $('save').removeAttribute('download');
+ $('save').target='_blank';
+ $('save').rel='noopener';
+ $('save').textContent='Open WAV ↗';
+}
+if(records[0].stage!==undefined)$('extras').textContent='Include footsteps';
+if(records[0].chapter!==undefined){
+ const flight=records[0].mode==='flightway';
+ $('extras').textContent='Include footsteps';
+ $('extras').parentNode.hidden=flight;
+ $('sourceHelp').textContent=flight?'Use this music field in a route in flightway.json.':'Use this music field in a night in depths.json.'
+}
+const retry=records.find(r=>r.replay);
+if(retry?.mode==='flightway')$('retry').textContent='Hear a missed flight and a clean ring ↗';
+if(retry?.mode==='depths')$('retry').textContent='Hear a blocked step and restart ↗';
+if(retry?.stage!==undefined)$('retry').textContent='Hear a pause, blocked '+(retry.mode==='golf'?'putt':'move')+' and retry ↗';
 const fmt=n=>String(Math.floor(n/60))+':'+String(Math.floor(n)%60).padStart(2,'0');
 const current=()=>records[choose.selectedIndex];
 let channel='full',selected=null;
@@ -93,7 +115,9 @@ async function play(){
 function switchTrack(keepPosition=false){
  const at=keepPosition?player.currentTime:0,resume=keepPosition&&!player.paused;
  const t=track();player.pause();player.src=t.file;player.currentTime=at;
- $('save').href=t.file;
+ showChannels(t.apu);
+ if(t.apu)$('help').textContent=t.mask===0?'This part is muted in your project.':"Switch takes at the same spot. The lights show which channels are on, even as notes fade.";
+ $('save').href=t.file;$('save').title=t.file;
  $('warning').textContent=t.changed_frames?'Scene timing differs on '+t.changed_frames+' frames.':'';
  for(const b of $('takes').children)b.setAttribute('aria-pressed',b.dataset.mix===channel);
  if(resume)play();
@@ -119,6 +143,7 @@ function load(){
  switchTrack();
  $('status').textContent=r.status==='captured'?'ROM recording':r.status;
  $('profile').textContent=r.profile;
+ $('cueSeek').hidden=$('cueChoices').hidden=r.chapter!==undefined&&!r.cues.length;
  $('filter').replaceChildren(new Option('All cues',''),...[...new Set(r.cues.map(c=>c.name))].sort().map(v=>new Option(v,v)));
  $('all').checked=false;
  events();progress();

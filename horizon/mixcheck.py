@@ -9,10 +9,18 @@ from channel.link import checksums, validate
 from islands import B, verify_header
 from soundcheck import audio_frame, downsample, mark_pairs, page, waveform
 from soundtrack import MAGIC, RACE_OFFSET
+import chaptermix
 
 
 def remix(source, mask):
-    if len(source) == 32768:
+    stride = 128
+    if source[0x8001:0x8009] == b"TTARCADE":
+        from cabinet.mixer import slots
+
+        start, count, stride = slots(source)
+    elif chaptermix.kind(source):
+        start, count, stride = chaptermix.slots(source)
+    elif len(source) == 32768:
         validate(source)
         start, count = RACE_OFFSET, 3
     else:
@@ -22,7 +30,7 @@ def remix(source, mask):
         count = 15
     rom = bytearray(source)
     for i in range(count):
-        k = start + 128 * i
+        k = start + stride * i
         if rom[k] > 3 or (rom[k] & 1 and not 8 <= rom[k + 1] <= 28):
             raise ValueError("This cartridge has no Horizon audio table")
         rom[k] &= mask
@@ -30,7 +38,7 @@ def remix(source, mask):
     return bytes(rom)
 
 
-def replay(rom, buttons, total):
+def replay(rom, buttons, total, *, trace=False, pictures=None):
     from pyboy import PyBoy
 
     gb = PyBoy(
@@ -43,8 +51,12 @@ def replay(rom, buttons, total):
     gb.set_emulation_speed(0)
     held = set()
     pcm = np.empty((total, 400), dtype="<i2")
-    scene = np.empty((total, 2), dtype=np.uint8)
+    scene = np.empty((total, 36 if trace else 2), dtype=np.uint8)
     control = 0xC507 if len(rom) == 32768 else 0xC51B
+    if rom[0x8001:0x8009] == b"TTARCADE":
+        control = 0xC503
+    elif game := chaptermix.kind(rom):
+        control = 0xC507 if game == "flightway" else 0xC501
     frame = 0
     try:
         for record in buttons:
@@ -57,8 +69,17 @@ def replay(rom, buttons, total):
             for _ in range(record["frames"]):
                 if frame >= total:
                     return pcm, scene
-                gb.tick(1, False, True)
-                scene[frame] = (gb.memory[0xC500], gb.memory[control])
+                gb.tick(1, pictures is not None, True)
+                if pictures is not None:
+                    pictures.append(sha256(gb.screen.ndarray).digest())
+                ram = gb.memory
+                if trace:
+                    # Gameplay state, the shared score driver and NR52.
+                    scene[frame, :29] = ram[0xC500:0xC51D]
+                    scene[frame, 29:35] = ram[0xC550:0xC556]
+                    scene[frame, 35] = ram[0xFF26] & 15
+                else:
+                    scene[frame] = (ram[0xC500], ram[control])
                 pcm[frame] = downsample(audio_frame(gb)[:, 0])
                 frame += 1
     finally:
@@ -114,7 +135,10 @@ def retry(path, buttons, logs, dest):
         else:
             pad.expect(m[0xC528] == 1, "Missing boss")
             pad.tap("a")
-            for _ in range(1800):
+            # A saved ward absorbs a full fire cycle. The longest hunt
+            # takes 255 ticks, followed by 24 of flame and 32 of recovery.
+            wards = m[0xC585] + m[0xC547] if m[0xC544] == 1 else 0
+            for _ in range(1800 + 400 * wards):
                 if m[0xC553] == 6:
                     break
                 pad.act(1)
@@ -139,12 +163,20 @@ def compare(path, dest):
     root = path.parent
     data = path.read_bytes()
     digest = sha256(data).hexdigest()
-    if not (root / "audio.json").is_file() or not (root / "SHA256.txt").is_file():
+    pocket = data[0x8001:0x8009] == b"TTARCADE"
+    audio = "audio.wav" if pocket else "audio.json"
+    if not (root / audio).is_file() or not (root / "SHA256.txt").is_file():
         raise ValueError(
             "Use a verified build folder with the ROM, audio and button replay. Rebuild with playtesting enabled."
         )
     if (root / "SHA256.txt").read_text().split()[:1] != [digest]:
         raise ValueError("This cartridge doesn't match the replay. Rebuild the game first.")
+    if pocket:
+        from cabinet.mixer import export
+
+        return export(root, data, digest, dest)
+    if chaptermix.kind(data):
+        return chaptermix.export(path, data, digest, dest)
     src = root if len(data) == 32768 else root / "replay"
     buttons = json.loads((src / "inputs.json").read_text())
     logs = json.loads((root / "audio.json").read_text())

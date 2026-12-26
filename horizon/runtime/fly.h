@@ -6,6 +6,7 @@ static void lens_step(void) {
     anchor();actors();vsync();present();
     if (grade==target_grade) {
         if (IS_STORM && airborne) flight_course();
+        else if (!airborne && !dive_pending && !battle) route();
         if (dive_pending) {
             dive_pending=0;cell=config[1233];anchor();enter_duel();
         }
@@ -61,7 +62,7 @@ static uint8_t camera_buttons(uint8_t keys,uint8_t press) {
         hold_a=J_A;
         if (landing[cell]==2) {
             if (GOAL==1) award=1;
-            tick=0;
+            motion_start=(uint8_t)sys_time;tick=0;
             airborne=target_grade=blocked=0;
             route();tone(1760,0x83);
         } else {

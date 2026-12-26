@@ -2,18 +2,18 @@
 the full turn exactly, including the join between west and north."""
 
 from functools import lru_cache
-from math import sin, pi
+from math import pi, sin
+
 import numpy as np
 from PIL import Image, ImageDraw
-from .render import (
-    _DEEP as D,
-    _INK as I,
-    _LIGHT as L,
-    _WATER as W,
-    _SURF as F,
-    _ROCK as R,
-    _PATH as P,
-)
+
+from .render import _DEEP as D
+from .render import _INK as I
+from .render import _LIGHT as L
+from .render import _PATH as P
+from .render import _ROCK as R
+from .render import _SURF as F
+from .render import _WATER as W
 
 
 @lru_cache(4)
@@ -209,13 +209,8 @@ def layers(kind):
 def panorama(kind, shift, lift):
     from .aerie import panorama as base
 
-    p = base(shift, lift)
+    p = base(shift, lift, layers(kind))
     x = np.arange(256)
-    y = np.arange(76 - lift)
-    row = np.maximum(0, y + lift - np.maximum(0, 64 - y) * lift // 16)
-    for layer, offset in zip(layers(kind), (shift // 2, 3 * shift // 4, shift)):
-        band = layer[row[:, None], (x - offset) % layer.shape[1]]
-        np.copyto(p[: 76 - lift], band, where=band != 255)
     if kind in ("garden", "caldera"):
         for k in (0, 1, 4, 6, 9, 13):
             i = (x - shift // 2 - 117 + 128 + (k * 7) % 9 - 4) % 256 - 128

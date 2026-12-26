@@ -10,4 +10,8 @@ The bundled cartridge runtimes were linked with [GBDK 2020 4.6.0](https://github
 
 The workshop uses NumPy and Pillow to build the terrain. PyBoy plays each game from the title through the final voyage. You install those packages separately on the first run.
 
+## Browser player
+
+The Game Boy cartridge works on its own. HTML players also contain a WebAssembly build of [mGBA 0.10.5](https://github.com/mgba-emu/mgba/releases/tag/0.10.5) by Jeffrey Pfau and contributors (MPL 2.0), blip_buf by Shay Green (LGPL 2.1 or later) and inih by Ben Hoyt. Use the download in the player’s **Offline player** section for the corresponding source, license texts, modifications and rebuild instructions. The same archive lives in [consolekit/source.zip](consolekit/source.zip). Keep that archive and the notices with the player.
+
 Turntable is not affiliated with Nintendo, ModRetro, OpenAI or BX Foundry.

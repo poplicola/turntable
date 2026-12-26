@@ -1,6 +1,56 @@
-# Turntable
+# Turntable Horizon
 
-Make a Game Boy Color game and try it on a handheld. The two examples take different approaches to moving through a scene.
+**Field Kit preview**
+
+Give Codex a game idea or start with one of the examples below. You'll get an editable project and a Game Boy Color cartridge file you can open in an emulator.
+
+## Play first
+
+If you have the Field Kit, open **Start Here.html** and try Far Vale. Press Start to land. Hold B and tap Up to see the valley from above. Choose **Watch run**, then press an arrow to take over. Drag the timeline back to try another move.
+
+With this source folder and Python 3.12 you can make the same kit. Run the command below in a terminal here. Leave a few minutes for the games to build and play through.
+
+    python3 start.py kit Field
+
+Open **Field/Start Here.html**. [The Field Kit guide](FIELD-KIT.md) covers the editors, recording a run, editing a quest and giving someone else the controls. To start with a single tool, try one of these.
+
+| What you want to make | Run in this folder | Next step |
+| --- | --- | --- |
+| A landscape you can turn in your hand | `python3 start.py sculpt` | Draw a shoreline, choose a camera move and build the game. Add an island to get two guides and a story. |
+| A low flight over a river | `python3 start.py hangar` | Open Flight School. Drag a ring, change a bend and try it in the cartridge. [Flightway](firmament/README.md) |
+| A lantern puzzle | `python3 start.py lantern` | Open Lantern. Draw a hall and lead a moth home. [Mothlight](DEPTHS.md) |
+| A trip with two endings | `python3 start.py quest Kitefall --terrain highlands` | Open the logbook. Run `python3 start.py story Kitefall` to rewrite it. [Kitefall](QUESTS.md) |
+| A new score | `python3 start.py sound` | Listen to the voices, change an instrument and compare the full mix to effects alone. [Music and sound](SOUND.md) |
+
+## Try one example
+
+    python3 start.py example
+    python3 start.py example "Far Vale" -o Fox
+
+The first command lists the nine games. The second builds just one. Open **Fox/Play.html** and choose **Watch intro** or **Watch run**. Edit **Fox/maps/1.json** and run `python3 start.py remix Fox -o SecondFox` to play your version. Use a fresh output folder each time.
+
+## Start with an idea
+
+Open this folder in Codex and tell it what you’d like to play. Try this to start.
+
+> Read SKILL.md. Make a spooky Game Boy Color game about a lighthouse keeper who discovers an underwater city. Give me ten missions, an original tune, a secret and a reason to go back at night. Play it, look at the screens and listen to the game. Show me how to start.
+
+Or open a terminal here and run one command.
+
+    python3 start.py pitch "A lighthouse keeper discovers a city under the sea. Ten missions." -o Beacon
+
+Open **Beacon/builds/run-001/Play.html** for controls. The **.gbc** file beside it is the game. Keep **Beacon/maps** to change the islands, music and story. [Try a different premise or compare two versions](PLAYTEST.md).
+
+The command looks for a few keywords and picks a local starting game. You can also ask for seven holes of mini golf or a speedboat race.
+
+    python3 start.py pitch "Seven holes of mini golf" --title "Stellar Putt" --seed spring -o Spring
+    python3 start.py pitch "A three-course speedboat race" --seed 141 -o Bay
+
+Open **Spring/Boards.html** to move a flag or **Bay/builds/run-001/Water Race.html** to change a bend. Every pitch gets a playtest and a **design/Review.html** beside the game unless you ask for maps only. The project saves the words you type. You don't need a plugin or a separate AI account.
+
+## Try a different kind of game
+
+**[Pocket Worlds](ARCADE.md)** puts five little games on rotating boards. Run `python3 arcade.py gallery -o Worlds` and open **Worlds/Boards.html**. Turn the island, move a key, watch the route change and download the cartridge. For three new golf holes, try `python3 arcade.py new golf --title "Cloud Club" --seed spring -o Club`.
 
 **Wakebreak** bends a river while you steer. Open [Water Race.html](Water%20Race.html) in a browser. Pick a gate, move it, try a bend and click **Download .gbc**. That file is your game. Save the JSON too if you want to keep editing. Everything runs locally.
 
@@ -8,11 +58,11 @@ Make a Game Boy Color game and try it on a handheld. The two examples take diffe
 
 ## Hear what you made
 
-[Give the game its own sound](SOUND.md). Both examples play original music and effects on the Game Boy Color. Try **Listen** in Water Race.html or open **Listen.html** after a verified build to hear a playthrough, one cue at a time. Run `python3 start.py mix "path/to/game.gbc"` on that build to compare music and effects or hear a mistake and a retry.
+[Give the game its own sound](SOUND.md). Use `python3 start.py sound Beacon --record` to edit the score and hear the original in PyBoy. Save a JSON copy and rebuild with the changes. For the golf game, open **Spring/design/Review.html** and pick a hole to hear it. Try `python3 start.py sound Spring --record`. Save a JSON copy and choose **Load music** in **Spring/Boards.html** to hear your tune while you play.
 
-## Try it with Codex
+Island, race, flight and dungeon builds include **Listen.html**. Run `python3 start.py mix "path/to/game.gbc"` on a verified build to compare music and effects. See [how to score a flight or a dungeon](SOUND.md#score-a-flight-or-a-dungeon) for examples.
 
-Open the folder you unzipped and paste this into Codex.
+## More prompts for Codex
 
 > Read SKILL.md. Make me a two-island Game Boy Color game called Blue Bay. Give me a sunrise fly-in, a glider and a boss. Use seed 855. Write a little tune that comes back when I find a key. Play through the game and show me the ROM, logbook and audio recordings.
 
@@ -28,13 +78,17 @@ The instructions are in the folder. You don't need to install a Codex extension 
 
 ## Try it yourself
 
-Run these commands from this folder. Python 3.12 is the simplest setup. The first build may need internet access to get NumPy, Pillow and PyBoy. The launcher uses installed packages, then tries uv if it's available. Otherwise it creates a private .workshop environment.
+Run these commands from this folder. Python 3.12 is the simplest setup. The first build may need internet access to get NumPy, Pillow and PyBoy. If the installed packages are compatible, the launcher uses them. Otherwise it sets up a private .workshop folder with uv or pip.
+
+To prepare for offline use, run `python3 start.py prepare` once while you’re online. It installs the tools in .workshop, checks the linked cartridge code and boots a race in PyBoy. You can run it again to check the setup. Use the same folder on the same computer. When moving to another computer, unzip a fresh copy there.
+
+For repeatable builds, keep your project JSON, kit and package versions together. Pillow versions can draw different edge pixels. The cache checks the rendering libraries before reusing a view.
 
 Build Highwater with one command.
 
     python3 start.py
 
-Make your own two-island campaign. The title can have 1–16 capital letters, spaces and the digits 1–5. The cover shows up to 16 characters. The cartridge header stores the first 15.
+Make your own two-island campaign. Use letters, spaces or the digits 1–5 for a title up to 16 characters long. All 16 fit on the cover (the cartridge header stores the first 15).
 
     python3 start.py new "Blue Bay" --count 2 --title "BLUE BAY" --seed 855
 
@@ -83,7 +137,7 @@ On the cover, press Start to play. Left and right switch islands. Select shows t
 
 For a clean view, pause with Start and press Up. Turn with left or right. A toggles automatic rotation. Use up and down to frame the shot, or hold Select and move left or right to pan. Tap Select to see each voyage’s colors. B returns to help. Start resumes the game.
 
-Clear every island in your voyage to open Night Voyage. Finish that to unlock Sky Trials, where each ring needs the right altitude and facing. Press B on a cover to cycle through unlocked voyages. Medals are optional.
+Clear every island in your voyage to open Night Voyage. Finish that to open Sky Trials, where each ring needs the right altitude and facing. Press B on a cover to cycle through unlocked voyages. Medals are optional.
 
 Clears and medals save automatically. You can pick up at an unfinished island. For a fresh start, press Select twice from a cover, press A, then hold A and Start on the confirmation screen. This clears all voyages. B cancels. Keep a copy of your save before changing maps. Different campaigns have separate save identities.
 
@@ -91,6 +145,6 @@ Clears and medals save automatically. You can pick up at an unfinished island. F
 
 Read [Making islands](MAKING.md) for the map format, camera limits and tests. [Making a water race](RACING.md) covers course files and the scanline renderer.
 
-This is a local preview. Both examples require Game Boy Color hardware or a compatible emulator. Two islands use 2 MiB. Three to five use 4 MiB. Both island sizes use MBC5 with 8 KiB of battery RAM. Wakebreak fits in 32 KiB and remembers scores until you turn it off. Only changes to the cartridge code or its built-in art require GBDK.
+This is a local preview. Use Game Boy Color hardware or a compatible emulator. One or two islands use 2 MiB. Three to five use 4 MiB. Both island sizes use MBC5 with 8 KiB of battery RAM. Wakebreak fits in 32 KiB and remembers scores until you turn it off. Only changes to the cartridge code or its built-in art require GBDK.
 
 Original code and example art are MIT licensed. Keep the [license](LICENSE) and see [credits](NOTICE.md).

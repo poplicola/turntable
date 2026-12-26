@@ -5,13 +5,13 @@ from .scenery import tiles
 
 PENS = [
     ["000000", "0f1731", "f64032", "ffdc65"],
-    ["000000", "131933", "3b8eb9", "e7ffed"],
+    ["000000", "0a1735", "2fb769", "ffee6f"],
     ["000000", "111731", "ff3644", "ffffef"],
     ["000000", "111731", "ffc733", "fffce0"],
     ["000000", "1373aa", "60d9dc", "fffcea"],
     ["000000", "15122c", "ed7829", "ffea72"],
-    ["000000", "191430", "884858", "f79255"],
-    ["000000", "101630", "38adb7", "fbfaef"],
+    ["000000", "0f102e", "f04f53", "ffcc78"],
+    ["000000", "101630", "3686b7", "effff3"],
 ]
 
 
@@ -108,20 +108,60 @@ def art():
         p.line((2, 3, 4, 1), 3)
         p.point((4, 3), 3)
         add("GOLD" + str(j), im)
+    for i, pixels in enumerate(
+        (
+            (
+                "..11....",
+                ".1331...",
+                ".12231..",
+                "..12231.",
+                "..12231.",
+                ".12231..",
+                ".1331...",
+                "..11....",
+            ),
+            (
+                ".....11.",
+                "....1331",
+                "...1331.",
+                ".11331..",
+                "13331...",
+                ".131....",
+                "..1.....",
+                "........",
+            ),
+        )
+    ):
+        im = Image.new("L", (8, 8))
+        for y, line in enumerate(pixels):
+            for x, pixel in enumerate(line):
+                im.putpixel((x, y), int(pixel.replace(".", "0")))
+        add("CHECK" if i else "ARROW", im)
     for j in range(4):
         im = Image.new("L", (8, 8))
         p = ImageDraw.Draw(im)
-        p.polygon([(j, 7), (j + 1, 4), (7 - j, 2 + j // 2), (7, 7)], 2, 1)
-        p.line((2 + j, 5, 6, 3 + j // 2), 3)
-        add("ROCK" + str(j), im)
-    for j in range(4):
-        im = Image.new("L", (8, 8))
-        p = ImageDraw.Draw(im)
-        for k in range(3):
-            x = (j + k * 2) % 4
-            p.line((x, 7 - k * 2, x + 3, 3 - k), 2 + k % 2)
-        p.point((7, j), 3)
+        p.polygon([(1, 7), (3, 1), (7, 0), (4, 6)], 2)
+        p.line((2, 6 - j, 4, 2 - j // 2), 3)
+        p.point((1 + j, 2), 3)
+        p.point((6, 7 - j), 2)
         add("SPRAY" + str(j), im)
+    for j in range(4):
+        im = Image.new("L", (8, 8))
+        p = ImageDraw.Draw(im)
+        p.polygon([(0, 7), (0, 3), (5, 0), (7, 0), (6, 4), (2, 7)], 2)
+        p.line((1, 4, 5, 1), 3, 2)
+        p.line((2, 7 - j, 6, 4 - j), 3)
+        p.point((j % 3, 1), 2)
+        p.point((5 + j // 2, 6), 2)
+        add("TURBO" + str(j), im)
+    for j in range(2):
+        im = Image.new("L", (8, 8))
+        p = ImageDraw.Draw(im)
+        p.polygon([(0, 0), (7, 0), (5, 7), (4, 5), (2, 7)], 2)
+        p.line((1, 0, 2, 4 - j), 3, 2)
+        p.line((5, 0, 4, 3 + j), 3)
+        p.point((5, 7 - j), 3)
+        add("JET" + str(j), im)
     for j in range(4):
         im = Image.new("L", (8, 8))
         p = ImageDraw.Draw(im)
@@ -130,3 +170,102 @@ def art():
             p.line((4, 5 - j, 4, 3 + j), 2)
         add("STAR" + str(j), im)
     return atlas, b"".join(frames)
+
+
+def shoreline():
+    """One 16-tile page per course, projected in five sizes."""
+    sheet = bytearray()
+    for style in range(3):
+        for w, h, height in (
+            (8, 8, 5),
+            (8, 8, 8),
+            (8, 16, 12),
+            (16, 16, 16),
+            (16, 32, 27),
+        ):
+            im = Image.new("L", (w, h))
+            p = ImageDraw.Draw(im)
+            base = h - 1
+            tip = h - height
+            x = w // 2
+            z = height // 4
+            width = min(x - 1, 1 + height // 3)
+            # Ground contact and trunk, always rooted on the bank.
+            p.line((x - width // 2, base, x + width // 2, base), 1)
+            p.line((x, base, x, tip + 1), 1, max(1, height // 7))
+            if style == 0:
+                if w == 16:
+                    # Exposed edges catch the sunset, shadows face the shore.
+                    p.polygon([(6, base), (7, tip + 5), (9, tip + 5), (11, base)], 1)
+                    p.line((9, base - 2, 8, tip + 6), 2)
+                    for y in range(tip + 9, base - 1, 4):
+                        p.line((8, y, 9, y), 3)
+                    for points in [
+                        [(8, 5), (4, 4), (0, 6), (3, 2), (6, 2)],
+                        [(8, 5), (4, 9), (3, 12), (2, 8), (4, 5)],
+                        [(8, 5), (8, 0), (10, 0), (11, 1)],
+                        [(8, 5), (11, 2), (14, 2), (15, 5), (12, 4)],
+                        [(8, 5), (13, 5), (15, 10), (12, 8), (10, 9)],
+                        [(8, 5), (11, 9), (10, 12), (9, 10)],
+                    ]:
+                        pts = [(u, v + tip) for u, v in points]
+                        p.polygon(pts, 1)
+                        p.line(pts[:3], 2)
+                        p.point(pts[1], 3)
+                    p.line((6, tip + 6, 9, tip + 6), 3)
+                else:
+                    p.line((x, base - 1, x, tip + 3), 2)
+                    p.line(
+                        [(0, tip + 3), (2, tip + 1), (6, tip + 1), (7, tip + 3)], 2, 2
+                    )
+                    p.line([(1, tip + 5), (3, tip + 2), (5, tip + 2), (6, tip + 5)], 1)
+                    p.point((3, tip + 1), 3)
+            elif style == 1:
+                # Snow crests alternate with blue shadows.
+                for i in range(3):
+                    y = tip + i * max(1, height // 5)
+                    r = max(1, width * (i + 2) // 4)
+                    end = min(base - 1, y + height // 3 + 1)
+                    p.polygon([(x - r, end), (x, y), (x + r, end)], 2, 1)
+                    p.line(
+                        [(x - r + 1, end - 2), (x, y), (x + max(1, r // 2), y + 2)], 3
+                    )
+                    if r > 4:
+                        p.line(
+                            [(x - r + 2, end - 2), (x - 1, y + 2), (x + 1, y + 3)], 3
+                        )
+                        p.line((x + 1, y + 5, x + 3, end - 1), 1)
+            else:
+                # Lanterns hung on the shrine approach.
+                upper = tip + z
+                lower = tip + 3 * z
+                p.rectangle((x - width + 1, upper, x + width - 1, lower), 2, 1)
+                p.line((x, upper, x, lower), 3, 1 + z // 2)
+                p.polygon([(x - width, upper), (x, tip), (x + width, upper)], 1)
+                p.line((x - width, upper, x + width, upper), 3)
+                p.line((x - width, lower, x + width, lower), 1)
+                if w == 16:
+                    p.line((x - width + 2, upper + 1, x - width + 2, lower - 1), 1)
+                    p.line((x + width - 2, upper + 1, x + width - 2, lower - 1), 1)
+                    p.line((x - width + 2, lower + 1, x + width - 2, lower + 1), 2)
+                    p.line((x - width // 2, base - 1, x + width // 2, base - 1), 2)
+                    p.line((x - 3, tip + 1, x + 3, tip + 1), 2)
+                    p.line((x, tip, x, tip + 1), 3)
+            for y in range(0, h, 8):
+                for u in range(0, w, 8):
+                    sheet += tiles(im.crop((u, y, u + 8, y + 8)))
+    assert len(sheet) == 3 * 256
+    return sheet
+
+
+def meter():
+    data = bytearray()
+    for level in range(5):
+        im = Image.new("L", (8, 8))
+        p = ImageDraw.Draw(im)
+        p.rectangle((0, 1, 6, 5), 1)
+        if level:
+            p.rectangle((0, 1, level * 2 - 2, 5), 2)
+            p.line((0, 1, level * 2 - 2, 1), 3)
+        data += tiles(im)
+    return data

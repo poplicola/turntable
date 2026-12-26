@@ -23,9 +23,14 @@ extern volatile uint8_t __at(0xc520) cleared;
 extern volatile uint8_t __at(0xc521) medals;
 extern volatile uint8_t __at(0xc522) best;
 extern volatile uint8_t __at(0xc523) award;
+#ifdef TT_SOLO
+uint8_t plain_ending(void) BANKED;
+#endif
 void chart_text(void) BANKED;
 void embark(uint8_t sail) BANKED;
 void chart_show(void) BANKED;
 
 extern volatile uint8_t __at(0xc53d) sky_open;
 void prepare_sky(void) BANKED;
+
+#include "quest.h"

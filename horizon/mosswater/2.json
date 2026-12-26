@@ -1,0 +1,115 @@
+{
+  "rule": "gather",
+  "theme": "meadow",
+  "hero": "scout",
+  "item": "key",
+  "views": 128,
+  "camera": "perspective",
+  "auto_walk": false,
+  "colors": {
+    "water": "#2978d8",
+    "path": "#ffcc72"
+  },
+  "bridges": [
+    {
+      "x": 6,
+      "z": 9,
+      "bearing": 3
+    }
+  ],
+  "story": {
+    "intro": [
+      "CLIMB TO THE TOWER",
+      "B LEFT FOR A BRIDGE"
+    ],
+    "ending": [
+      [
+        "THE BEACON IS LIT",
+        "THE VALLEY IS SAFE"
+      ]
+    ]
+  },
+  "frequency": "",
+  "heights": [
+    "000000000000000",
+    "000000000000000",
+    "000000011000000",
+    "000001212100000",
+    "000011211100000",
+    "000011110111000",
+    "000020000121000",
+    "000022000111100",
+    "000001000000000",
+    "000000000000100",
+    "000000000111000",
+    "000001001110000",
+    "000000000000000",
+    "000000000000000",
+    "000000000000000"
+  ],
+  "title": "SUNRISE PASS",
+  "map": [
+    "~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~",
+    "~~~~~~T..~~~~~~",
+    "~~~~~^.>.^.~~~~",
+    "~~~~...=..*.~~~",
+    "~~~.=*==..=.~~~",
+    "~~~.=~.~~.=^~~~",
+    "~~~.==~~.==.^~~",
+    "~~~~~=~~.=...~~",
+    "~~~^.=+==@...~~",
+    "~~~~.=~~==.^~~~",
+    "~~~~~*.~..H.~~~",
+    "~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~"
+  ],
+  "cinema": {
+    "zoom": true,
+    "flight": null,
+    "shots": [],
+    "smooth": true,
+    "pocket": true
+  },
+  "scenery": "aerie",
+  "reflections": true,
+  "framing": "sweep",
+  "music": {
+    "theme": "orchard",
+    "frames": 15
+  },
+  "medal": "shortest",
+  "cutaway": true,
+  "terrain": "highlands",
+  "art": {
+    "hero": [
+      "....oo.....oo...",
+      "...oxxo...oxxo..",
+      "...oxxxoooxxxo..",
+      "...oxxxxxxxxxo..",
+      "...oxxxx+xxxxxoo",
+      "...oxx++o++o+++o",
+      "...o+++oo++oo+oo",
+      ".oo.o+++++oo+o..",
+      "o++ooox++++oo...",
+      "o++oxxooooooo...",
+      "oxxoxoxx++xxo...",
+      ".oxxoo+x++x+o...",
+      "..oxxoxxxxxxo...",
+      "...oooxxxxooo...",
+      "..ooo+xo.ox+oo..",
+      "...oooooooooo..."
+    ],
+    "item": [
+      "..oooo..",
+      ".o++++o.",
+      "o++oo+xo",
+      "o+xoo+xo",
+      ".ox++xo.",
+      "..o+xo..",
+      "..o+xxo.",
+      "..ooooo."
+    ]
+  }
+}

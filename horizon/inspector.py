@@ -2,7 +2,8 @@
 
 import base64, json
 from pathlib import Path
-from islands import B, verify_header
+from islands import B, FINE_BANKS, cropped_sky, upper_counts, verify_header
+from bank import DIRECT_ANCHORS, GROUND_ANCHORS, INLINE_ANCHORS
 
 
 def extract(rom):
@@ -10,7 +11,7 @@ def extract(rom):
     banks = len(rom) // B
     tag = rom.index(b"TTRUN128", 0, B)
     count = rom[tag + 9]
-    if not 2 <= count <= (2 if banks == 128 else 5):
+    if not 1 <= count <= (2 if banks == 128 else 5):
         raise ValueError("Invalid island count")
     atlas = rom.index(b"TTATLAS0", (banks - 6) * B, (banks - 5) * B) + 8
     modes = rom[atlas + 180] + 1
@@ -19,6 +20,8 @@ def extract(rom):
     maps = []
     for i in range(count):
         base = (1 + i * 47) * B
+        upper = upper_counts(rom, base) if count == 1 else (32, 32)
+        span = FINE_BANKS if upper != (32, 32) else 47
         day = (banks - 3) * B + i * 2048
         night = (banks - 1) * B + (i + 1) * 2048
         if rom[day : day + 8] != b"TTABLE03":
@@ -26,7 +29,11 @@ def extract(rom):
         title = rom[day + 16 : day + 33].split(b"\0")[0].decode("ascii")
         palettes = [day + 1506, night + 1506, day + 1812][:modes]
         anchor = rom[day + 13]
-        if anchor >= 225 or rom[day + 1280 + anchor] >= 85:
+        layout = rom[day + 1505]
+        if layout > 2:
+            raise ValueError("Unknown ground anchor layout")
+        limit = (INLINE_ANCHORS, DIRECT_ANCHORS, GROUND_ANCHORS)[layout]
+        if anchor >= 225 or rom[day + 1280 + anchor] >= limit:
             raise ValueError("Missing start cell")
         journeys = []
         for mode, rec in enumerate([day, night, day][:modes]):
@@ -50,13 +57,17 @@ def extract(rom):
             dict(
                 title=title,
                 base=base,
+                upper_views=upper,
+                cropped_sky=cropped_sky(rom, base),
+                banks=span,
                 anchor=anchor,
                 compact=rom[day + 1280 + anchor],
+                tracks=layout == 2,
                 inks=[list(rom[p : p + 64]) for p in palettes],
                 offsets=palettes,
                 lookup=list(rom[day + 1280 : day + 1505]),
                 journeys=journeys,
-                data=base64.b64encode(rom[base : base + 47 * B]).decode(),
+                data=base64.b64encode(rom[base : base + span * B]).decode(),
             )
         )
     return dict(maps=maps, size=banks // 64)

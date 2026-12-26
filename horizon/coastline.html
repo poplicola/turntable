@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Island Studio · Turntable</title>
+<style>
+*{box-sizing:border-box}
+:root{color:#252331;background:#f8f3df;font:16px/1.45 system-ui,sans-serif;--accent:#284193;--edge:1.5px solid #26263b}
+body{max-width:1080px;margin:auto;padding:24px 4%}
+header,footer,.bar,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{border-bottom:2px solid #252331;padding-bottom:14px}
+b,small,label,h2{font:bold 13px/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.04em}
+b{font-size:18px}small{font-size:12px}
+h1{margin:18px 0 14px;font-size:clamp(32px,5vw,56px);letter-spacing:-.055em;line-height:1}
+p{font-size:15px;color:#505262;margin:10px 0}
+button,input,select{font:600 15px system-ui,sans-serif;background:#fffdf5;color:inherit;border:var(--edge);border-radius:6px;padding:10px 13px;min-width:0}
+#spin{color:#252331}button,select{cursor:pointer}button:hover{background:#ffde86}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid #008a82;outline-offset:2px}
+button[aria-pressed=true],#save{background:var(--accent);color:white}
+main{display:grid;grid-template-columns:1.1fr 1fr;gap:5%;margin:20px 0}
+canvas{display:block;image-rendering:pixelated;max-width:100%;touch-action:none}
+figure{color:#ffeebf;margin:0;background:#272737;padding:12px;border-radius:12px}
+#view{width:100%;border-radius:4px}figcaption{padding:10px 2px 0}
+#objective{width:100%}#musicBox select{display:block;width:100%;margin-top:4px}#angle{display:block;min-width:120px;flex:1;padding:0;accent-color:#ffc65d}
+nav{margin-bottom:14px}nav button{flex:1}
+#grid,#art{width:min(92%,335px);border-radius:4px;margin:14px auto;cursor:crosshair}
+#grid{background:#244953}#art{background:#e1d9c1}
+[hidden]{display:none!important}
+label{display:block;margin-bottom:12px}
+input[type=text]{display:block;width:100%;margin-top:4px}
+#message{color:var(--accent);font-weight:650;min-height:1.5em}
+footer{padding-top:14px;border-top:2px solid #252331}
+#colors button[aria-pressed=true]{outline:3px solid #284193;outline-offset:2px}
+#colors button{height:39px;width:46px}
+@media(max-width:730px){main{grid-template-columns:1fr;gap:12px}body{padding:14px 4%}button,select{font-size:14px;padding:10px}nav{gap:5px}h1{margin:14px 0}.bar{gap:6px}#view{max-width:430px;margin:auto}#isle{max-width:57vw}}
+#try{background:#244953;color:white}
+dialog{padding:16px;border:var(--edge);border-radius:12px;background:#f8f3df;color:inherit;width:min(95%,490px);max-height:96dvh}
+dialog::backdrop{background:#14172abb}
+#trial{width:min(100%,50dvh);margin:10px auto;border-radius:6px}
+#pad{display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px}
+#pad button{font-size:16px;padding:10px 5px}
+#guide{min-height:2.7em;margin:6px 0}
+#play label{display:flex;align-items:center;margin:0}
+</style>
+<header><b>◉ Turntable</b><small>Game Boy Color · Offline</small></header>
+<h1>Island Studio</h1>
+<div class="bar"><div class="bar"><select id="count" aria-label="Game length"><option value="2">2 islands</option><option value="3">3 islands</option><option value="4">4 islands</option><option value="5">5 islands</option></select><select id="isle" aria-label="Edit island"></select></div><div><button id="undo" disabled>Undo</button> <button id="redo" disabled>Redo</button></div></div>
+<main>
+<section>
+<figure><canvas id="view" width="160" height="128" aria-label="Rotating island preview"></canvas>
+<figcaption class="bar"><small id="angleLabel"></small><input aria-label="Camera angle" type="range" id="angle" min="0" max="127" value="0"><button id="spin">Rotate</button></figcaption></figure>
+<div class="bar" id="opening" style="margin-top:12px"><select id="movie" aria-label="Opening shot"><option value="-1">No opening</option></select><button id="watch">Play opening</button></div>
+<div class="bar" style="margin-top:12px"><button id="try">Play here</button><button id="walk">Watch route</button><small id="step"></small></div>
+<p>Preview of the cartridge terrain with simplified characters. The route counts steps on foot. In the game, hold B and turn to line up a bridge.</p>
+</section>
+<section>
+<nav><button id="path" aria-pressed="true">Trail</button><button id="tale">Story</button><button id="pixel">Draw</button><button id="music">Sound</button></nav>
+<div id="pathBox">
+<select id="objective" aria-label="Island objective"><option value="gather">Collect in any order</option><option value="sequence">Collect in order</option><option value="ferry">Deliver one at a time</option></select>
+<p id="task"></p>
+<canvas id="grid" width="285" height="285" aria-label="Place the fox or a key on the map"></canvas>
+<div class="bar"><button id="shuffle">Shuffle keys</button><button id="longer">Find a longer trail</button></div>
+</div>
+<div id="taleBox" hidden>
+<p>Use letters, spaces and the digits 1–5. Each line fits 20 characters.</p>
+<label>Island name<input id="title" type="text" maxlength="16"></label>
+<label>Opening<input id="line0" type="text" maxlength="20"></label>
+<input id="line1" aria-label="Second opening line" type="text" maxlength="20">
+<label style="margin-top:16px">Ending<input id="line2" type="text" maxlength="20"></label>
+<input id="line3" aria-label="Second ending line" type="text" maxlength="20">
+</div>
+<div id="pixelBox" hidden>
+<div class="bar"><select id="role" aria-label="Draw which sprite"><option value="hero">Player · 16 × 16</option><option value="item">Key · 8 × 8</option></select><div class="bar" id="colors"></div></div>
+<canvas id="art" width="320" height="320" aria-label="Draw a sprite"></canvas>
+<p>Drag to paint. Both islands share your drawing. The lightest square erases a pixel.</p>
+</div>
+<div id="musicBox" hidden>
+<label>Music for this island<select id="theme"></select></label>
+<label>Lead<select id="tone"></select></label>
+<label>Drums<select id="groove"></select></label>
+<div class="bar"><button id="listen">Play theme</button><button id="pickup">Find a key</button><button id="clear">Clear the island</button></div>
+<p>The browser approximates the cartridge sound. Choose Original to restore this island’s score.</p>
+</div>
+<p id="message" role="status">Opening your islands…</p>
+</section>
+</main>
+<footer><button id="open">Open project</button><input type="file" id="file" hidden accept=".json"><button id="project">Save project</button><button id="save">Download .gbc ↓</button></footer>
+<p>Keep the project file to edit later. Play the .gbc on a color handheld or in an emulator. Changes stay in this tab until you save them.</p>
+<dialog id="play" aria-labelledby="playing">
+<div class="bar"><b id="playing"></b><button id="done">Back to editor</button></div>
+<canvas id="trial" width="160" height="128"></canvas>
+<div class="bar"><small id="tally"></small><label><input id="soundOn" type="checkbox"> Cues</label></div>
+<p id="guide" role="status"></p>
+<div id="pad">
+<button data-key="q">Turn ↶</button><button data-key="up" aria-label="Walk up">↑</button><button data-key="e">Turn ↷</button>
+<button data-key="left" aria-label="Walk left">←</button><button data-key="down" aria-label="Walk down">↓</button><button data-key="right" aria-label="Walk right">→</button>
+</div>
+<p>Arrow keys walk. Q and E rotate. Try a guided step if you get stuck.</p>
+<div class="bar"><button id="tipMove">Guided step</button><button id="again">Restart</button></div>
+</dialog>
+<script>
+'use strict';
+const kit=/*islands*/;
+const $=id=>document.getElementById(id);
+/*walk.js*/
+/*look.js*/
+const sound=((kit)=>{
+/*player*/
+function track(w,i,id=0){
+ const fallback=['harbor','orchard','crystal','thermals','cinder'][i];
+ const preset=Uint8Array.from(atob(kit.islandScores[i]).slice(id*128,id*128+128),c=>c.charCodeAt(0));
+ return compile(w,{fallback,preset});
+}
+return {track,previewScore};
+})(kit.audio);
+/*film.js*/
+/*hike.js*/
+/*studio.js*/
+</script></html>

@@ -1,0 +1,110 @@
+<style>
+:host{--ivory:#fff3d0;--gold:#ffc16d;--mint:#82f0c7}
+*{box-sizing:border-box}
+dialog{padding:0;border:0;background:#13182a;color:var(--ivory);filter:drop-shadow(0 7px 22px #070c1e99);border-radius:16px;width:min(94vw,580px);max-width:none;max-height:97dvh;overscroll-behavior:contain;font:15px/1.4 system-ui,sans-serif;scrollbar-width:thin}
+dialog::backdrop{background:#070a17df}
+article{padding:15px 20px 20px}
+header,.row,#pad,.action,footer{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
+header{margin-bottom:12px}
+b{font:800 17px ui-monospace,monospace;letter-spacing:.045em}
+small,summary{color:#c5cbe4}
+button{font:600 14px/1.3 system-ui,sans-serif;appearance:none;border:1px solid #505879;border-radius:9px;padding:9px 12px;color:inherit;background:#242b46;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+button:hover,button:active,button:focus-visible,button[aria-pressed=true]{background:var(--ivory);color:#10162a}
+button:focus-visible,summary:focus-visible{outline:3px solid var(--mint);outline-offset:1px}
+button[disabled]{opacity:.45}
+[hidden]{display:none!important}
+canvas{display:block;width:100%;height:auto;image-rendering:pixelated;background:#0a0a14}
+figure{position:relative;margin:auto;width:min(100%,59dvh);border:4px solid #060a17;border-radius:7px;overflow:hidden}
+#veil{display:grid;position:absolute;inset:0;background:#0a1127b8;place-items:center;text-align:center;font-size:18px;padding:22px;line-height:1.4}
+#pad{flex-wrap:nowrap;touch-action:none;padding:10px 1px 14px}
+#pad button{touch-action:none}
+#dirs{display:grid;grid-template-columns:repeat(3,41px);grid-template-rows:repeat(3,36px);gap:1px}
+#dirs button{font-size:20px;padding:0}
+#dirs button:first-child{grid-column:2}
+#dirs button:nth-child(2){grid-column:1}
+#dirs button:last-child{grid-column:2}
+#middle{display:flex;gap:6px}
+#middle button{padding:9px}
+.action button{border:0;color:#13182a;background:var(--mint);font:bold 20px ui-monospace,monospace;border-radius:50%;width:52px;height:52px;padding:0}
+.action button:last-child{background:var(--gold);margin-bottom:37px}
+#pad button[aria-pressed=true]{background:white;color:#13182a;transform:translateY(2px)}
+footer{margin-top:10px;padding-top:8px;border-top:1px solid #333b5b}
+#message{color:var(--gold);margin:6px 0;font-size:14px}
+details{font-size:13px;color:#ccd4e8}
+summary{cursor:pointer}
+#screen{outline:none}
+@media(max-width:510px){
+ article{padding:10px}b{font-size:14px}button{font-size:13px;padding:8px 10px}
+ #dirs{grid-template-columns:repeat(3,34px);grid-template-rows:repeat(3,36px)}
+ .action button{width:42px;height:42px}
+ #middle{flex-direction:column}#middle button{font-size:13px;padding:8px 6px}
+ .row{justify-content:center}
+}
+@media(max-width:320px){.action button{width:34px;height:34px}#dirs{grid-template-columns:repeat(3,29px)}}
+@media(max-height:510px) and (orientation:landscape){
+ dialog{width:min(98vw,810px)}
+ article{display:grid;grid-template-columns:1.05fr 1fr;gap:0 14px;padding:10px}
+ figure{grid-column:1;grid-row:1/9;width:min(100%,calc(100dvh - 18px));margin:0 auto;align-self:start}
+ header,.row,footer,details,#message,#pad,small{grid-column:2}
+ #middle{flex-direction:column}#pad{padding:0}.action button{width:39px;height:39px}
+ #dirs{grid-template-columns:repeat(3,32px);grid-template-rows:repeat(3,31px)}
+}
+#replay{display:flex;align-items:center;gap:8px;margin:10px 0;font:12px ui-monospace,monospace}
+#timeline{min-width:44px;flex:1;accent-color:var(--mint)}
+#replay button{font-size:13px;padding:7px 10px}
+#pilot{background:var(--gold);color:#13182a}
+#time{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(max-width:420px){#time{font-size:11px}#replay{gap:5px}#replay button{padding:7px}}
+@media(max-width:375px){
+ article{padding:8px}header{margin-bottom:6px}
+ .row{gap:4px}.row button{padding:7px 4px;font-size:12px}
+ #replay{margin:5px 0;gap:3px}#replay button{font-size:12px;padding:7px 5px}
+ #time{font-size:10px}#timeline{margin:0}
+}
+@media(max-height:610px) and (orientation:portrait){
+ #pad{padding:6px 0}
+ figure{max-width:calc(94dvh - 260px);margin:auto}
+}
+@media(max-width:300px){#replay{flex-wrap:wrap}}
+#scrub:not([hidden]){display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#scrub button{padding:4px 10px;font-size:14px}
+#scrub output{font:12px ui-monospace,monospace}
+#scrub small{font-size:12px}
+</style>
+<dialog aria-labelledby="title"><article>
+<header><b id="title">Game Boy Color</b><button id="close">Close</button></header>
+<figure><canvas width="160" height="144" tabindex="-1" id="screen" aria-label="Cartridge display"></canvas><div id="veil" role="status">Loading…</div></figure>
+<div id="pad">
+<div id="dirs"><button data-bit="6" aria-label="Up">↑</button><button data-bit="5" aria-label="Left">←</button><button data-bit="4" aria-label="Right">→</button><button data-bit="7" aria-label="Down">↓</button></div>
+<div id="middle"><button data-bit="2">Select</button><button data-bit="3">Start</button></div>
+<div class="action"><button data-bit="1">B</button><button data-bit="0">A</button></div>
+</div>
+<div class="row"><button id="pause">Pause</button><button id="mute">Mute</button><button id="reset">Restart</button><button id="snapshot">Screenshot</button></div>
+<div id="replay">
+ <button id="back" title="Rewind three seconds">↶ 3s</button>
+ <input id="timeline" aria-describedby="stepHint" type="range" min="10" max="10" value="10" step="1" aria-label="Seek in this run">
+ <output id="time">0:00</output>
+ <button id="pilot" hidden>Take over</button>
+</div>
+<div id="scrub" hidden>
+<button id="previous" aria-label="Back one frame">−1</button>
+<output id="frameAt">Frame 10</output>
+<button id="following" aria-label="Next frame">+1</button>
+<small id="stepHint">Arrows step on the slider. Press X to play.</small>
+</div>
+<p id="message" role="status"></p>
+<small>Standard gamepad · Right face button for A, bottom for B. Release all buttons once to connect.</small>
+<small>Arrows to move · X or A for A · Z or B for B · Enter for Start · Shift for Select · Space to pause</small>
+<footer id="battery" hidden><button id="save">Save progress</button><button id="load">Load save</button><input id="file" type="file" accept=".sav,.ram" hidden><small>Uses cartridge saves. Download a .sav before closing to keep your progress.</small></footer>
+<footer><button id="share">Save playable HTML</button><small>Includes the game and emulator. Progress and editor files stay here.</small></footer>
+<footer><details><summary>Save or play a run</summary>
+<p id="hint"></p>
+<div class="row"><button id="saveDemo">Playable replay</button><button id="sheet">Playtest sheet</button><button id="writeTape">Save run</button><button id="readTape">Open run</button></div>
+<input id="tapeFile" type="file" accept=".json" hidden>
+<p>A playtest sheet shows nine recent frames and the buttons you held. A playable replay bundles the game and your moves in one HTML file. Save run only stores the moves for this version of the cartridge. Opening a run restarts the game. Save your progress first.</p>
+</details></footer>
+<footer><details><summary>Offline player · mGBA 0.10.5</summary>
+<p>This page runs a copy of the cartridge locally. Its emulator stays out of your .gbc. The emulator runs at the speed of your browser and may differ from the handheld.</p>
+<p>mGBA by Jeffrey Pfau and contributors (MPL 2.0), blip_buf by Shay Green (LGPL 2.1 or later), inih by Ben Hoyt. Source, license notices and rebuild instructions are included below.</p>
+<button id="source">Emulator source and licenses (.zip)</button></details></footer>
+</article></dialog>

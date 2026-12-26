@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Design review · Turntable</title>
+<style>/*STYLE*/</style>
+<main>
+<header><b>◈ Turntable</b><small>Design review · Maker copy</small></header>
+<h1>Where would you stop?</h1>
+<p class=lead>Watch someone make their first move without helping. After a few minutes, ask if they want to keep going and what they’d try next.</p>
+<section>
+<div class=row><select id=chapter aria-label="Mission"></select><div class=actions><button id=prev aria-label="Previous mission">←</button><button id=next aria-label="Next mission">→</button></div></div>
+</section>
+<section class=dark>
+<small class=eyebrow id=place></small>
+<h2 id=goal></h2>
+<p id=route></p>
+<div id=frames class=stills></div>
+<audio controls preload=metadata id=song></audio>
+<small id=first></small><div id=listen class=actions style="margin-top:10px"></div>
+</section>
+<section id=focus></section>
+<details><summary>Check the whole game</summary><div id=all></div></details>
+<section class=panel>
+<small class=eyebrow id=current></small><h2>One thing to change</h2>
+<p>Pick the moment that made the player hesitate, smile or quit. Try one change in a new build. Compare both versions without telling the next player which one changed.</p>
+<form id=form>
+<label>What did the player do?<textarea id=observed required placeholder="They walked past the gate twice."></textarea></label>
+<label>What will you test?<textarea id=change required placeholder="Give the gate a brighter outline."></textarea></label>
+<div class=actions><button class=primary>Save this note</button><button type=button id=prompt>Get a prompt for Codex</button></div>
+<div id=handoff hidden>
+<label>Open the kit and your project in Codex, then paste this prompt.<textarea rows=6 readonly id=brief></textarea></label>
+<div class=actions><button type=button id=copy>Copy prompt</button><small>Nothing gets sent from this page.</small></div>
+</div>
+<output id=status aria-live=polite></output>
+</form>
+</section>
+<footer>Controller replay · Timings are for the driver, not a new player.<a href="review.json">Evidence log</a></footer>
+</main>
+<script>
+const data=/*DATA*/;
+const el=id=>document.getElementById(id);
+const chapter=el('chapter'),scenes=data.scenes,song=el('song');
+const drafts=new Map();
+let active;
+function choose(i){
+ if(active!==undefined){
+  drafts.set(active,[el('observed').value,el('change').value]);
+ }
+
+ chapter.selectedIndex=(i+scenes.length)%scenes.length;
+ active=chapter.selectedIndex;
+ [el('observed').value,el('change').value]=drafts.get(active)||['',''];
+ el('status').textContent='';el('handoff').hidden=true;
+ const s=scenes[active];
+ el('place').textContent='Stop '+(chapter.selectedIndex+1)+' of '+scenes.length;
+ el('goal').textContent=s.goal;el('current').textContent=s.name;
+ el('route').textContent=s.actions.join(' · ')+(s.seconds!==null?' · '+s.seconds+' s on the recorded route':'');
+ el('frames').replaceChildren(...s.stills.map(t=>{
+  const f=document.createElement('figure'),img=document.createElement('img'),caption=document.createElement('figcaption');
+  const zoom=document.createElement('a');zoom.href=img.src=t.file;zoom.target='_blank';zoom.rel='noopener';zoom.title='View at full size';
+  img.alt=caption.textContent=t.caption||t.label;zoom.append(img);f.append(zoom,caption);return f
+ }));
+ song.pause();song.hidden=!s.file;if(s.file)song.src=s.file;
+ el('first').textContent=s.first_reward===null?(s.moments?'Listen to the last move.':'No timed reward cue for this scene.'):'First reward sound after '+s.first_reward+' s of play. Jump times include the opening.';
+ el('focus').replaceChildren();
+ el('listen').replaceChildren();
+ if(s.file){
+  const moments=[...(s.moments||[]),...(s.reward_frame!==null?[['Jump to reward',s.reward_frame]]:[]),...s.close_pairs.slice(0,3).map(c=>[c.name+' + '+c.followed_by,c.frame])];
+  for(const [label,frame] of moments){
+   const jump=document.createElement('button');
+   jump.textContent=label+' · '+(frame/60).toFixed(1)+' s';
+   jump.onclick=()=>{song.currentTime=Math.max(frame/60-0.65,0);song.play().catch(()=>{el('first').textContent='Use the audio controls to start playback.'})};
+   el('listen').append(jump)
+  }
+ }
+ const checks=data.checks.filter(c=>c.scene===chapter.selectedIndex).map(c=>c.note);
+ if(!chapter.selectedIndex)checks.push('Cover the guide for a moment. Can the player point to the first target?');
+ if(s.close_pairs.length){
+  const c=s.close_pairs[0];
+  checks.push('Listen at '+(c.frame/60).toFixed(1)+' s. Can you hear both '+c.name+' and '+c.followed_by+'?');
+ }
+ if(!checks.length)checks.push('What did this part let the player do that the previous one didn’t?');
+ for(const text of checks){const p=document.createElement('p');p.className='callout';p.textContent=text;el('focus').append(p)}
+}
+scenes.forEach((r,i)=>{
+ chapter.add(new Option(r.name,i));
+ const b=document.createElement('button'),box=document.createElement('div'),p=document.createElement('p');
+ b.textContent=r.name;b.onclick=()=>{choose(i);chapter.focus()};
+ p.textContent=r.goal+' · '+r.actions.join(' · ');box.className='rule';box.append(b,p);el('all').append(box);
+});
+chapter.onchange=()=>choose(chapter.selectedIndex);el('prev').onclick=()=>choose(chapter.selectedIndex-1);el('next').onclick=()=>choose(chapter.selectedIndex+1);
+el('form').oninput=()=>{el('handoff').hidden=true;el('status').textContent=''};
+el('prompt').onclick=()=>{
+ if(!el('form').reportValidity())return;
+ const observed=el('observed').value.trim(),change=el('change').value.trim();
+ if(!observed||!change){el('status').textContent='Write down one observation and a change to test first.';return}
+ const s=scenes[active];
+ el('brief').value=[
+  'Read Turntable’s SKILL.md. Find the editable project for the ROM with SHA-256 starting '+data.sha256.slice(0,12)+'.',
+  'On '+s.name+' I observed '+JSON.stringify(observed)+'.',
+  'Test one change in a fresh folder. '+change,
+  'Keep my original intact. Build the new ROM, play both versions to that moment and compare the controls, screen and sound. Make a blind packet with the original first. Tell me what you actually tested and where I can try it.'
+ ].join('\n');
+ el('handoff').hidden=false;
+ el('status').textContent='';
+ el('brief').focus();el('brief').select();
+};
+el('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(el('brief').value);el('status').textContent='Prompt copied.'}
+ catch{el('brief').focus();el('brief').select();el('status').textContent='Use your keyboard to copy the selected prompt.'}
+};
+el('form').onsubmit=e=>{
+ e.preventDefault();
+ const note={sha256:data.sha256,scene:scenes[chapter.selectedIndex].name,observed:el('observed').value,change:el('change').value};
+ if(!note.observed.trim()||!note.change.trim()){el('status').textContent='Fill in both notes before saving.';return}
+ const a=document.createElement('a');a.download='note-'+data.sha256.slice(0,8)+'-'+(active+1)+'.json';a.href=URL.createObjectURL(new Blob([JSON.stringify(note,null,2)],{type:'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+ el('status').textContent='Check your downloads for '+a.download;
+};
+choose(0)
+</script>
+</html>

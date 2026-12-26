@@ -13,7 +13,7 @@
 #define WIN 3
 #define LOST 4
 #define PASS 224
-#define FONT 130
+#define FONT 130u
 #define LIMIT 48
 volatile uint8_t __at(0xc500) race_state;
 volatile int8_t __at(0xc501) lane;
@@ -35,30 +35,42 @@ volatile uint8_t __at(0xc510) best[3];
 volatile uint8_t __at(0xc513) message;
 volatile uint8_t __at(0xc514) pace;
 volatile uint8_t __at(0xc515) steer;
+volatile uint8_t __at(0xc516) render_ly;
+volatile uint8_t __at(0xc517) show_ly;
+// Bench reads this completed pose with its raster page after VBlank.
+// Ordinary game variables may already be advancing to the next frame.
+uint8_t __at(0xc520) pose[28];
+uint8_t __at(0xc800) hud[96];
 uint8_t __at(0xc600) lines[512];
 
-static uint8_t changed, fading, nobj, oldobj, previous, passed, hud[60], key, edge;
+static uint8_t changed, fading, nobj, oldobj, previous, passed, clip, key, edge;
 static uint8_t wave;
 static uint8_t water,level;
+volatile uint32_t __at(0xc518) heading;
+static int8_t wake[8];
 static const uint8_t *track;
-static uint8_t paint,record;
+static uint8_t painted=255,paint,record;
 static uint16_t elapsed,fastest[3];
 #define GATE(i) track[19+(i)]
 #define CURVE(i) ((int8_t)track[39+(i)])
 #define INKS ((const palette_color_t *)(track+64))
-/* HBlank writes the next row's horizontal position. Each table lives in
- * a separate aligned page, swapped only at the vertical blank. */
+/* The first half of each aligned page holds horizontal offsets. The
+ * second half selects a surface map with SCY. Swap pages in VBlank. */
 void waterline(void) __naked {
     __asm
         push af
         push hl
         ldh a,(#0x44)
         inc a
+        and #127
         ld l,a
         ld a,(_active)
         ld h,a
         ld a,(hl)
         ldh (#0x43),a
+        set 7,l
+        ld a,(hl)
+        ldh (#0x42),a
         pop hl
         pop af
         reti
@@ -75,7 +87,8 @@ static void letterset(void) {
     }
     memset(ink,0,16);
     ink[10]=ink[11]=ink[12]=ink[13]=0x18;
-    set_bkg_data(FONT+37,1,ink);
+    set_bkg_data((uint8_t)(FONT+37),1,ink);
+    set_bkg_data((uint8_t)(FONT+38),sizeof(gauge)/16,gauge);
 }
 static uint8_t glyph(char c) {
     if (c>='A') return FONT+1+c-'A';
@@ -83,22 +96,22 @@ static uint8_t glyph(char c) {
     return FONT+(c=='0'?36:26+c-'0');
 }
 static void text(uint8_t at,const char *str) {
-    while (*str && at<60) hud[at++]=glyph(*str++);
+    while (*str && at<96) hud[at++]=glyph(*str++);
 }
 static void mid(uint8_t row,const char *s) {
-    text(row*20+((20-(uint8_t)strlen(s))>>1),s);
+    text(row*32+((20-(uint8_t)strlen(s))>>1),s);
 }
 static void number(uint8_t at,uint8_t v){
     hud[at]=glyph('0'+v/10);hud[at+1]=glyph('0'+v%10);
 }
 static void clock_reading(uint8_t at,uint16_t frames){
     number(at,frames/60);
-    hud[at+2]=FONT+37;
+    hud[at+2]=(uint8_t)(FONT+37);
     hud[at+3]=glyph('0'+(frames%60)/6);
     hud[at+4]=glyph('S');
 }
 static void panel(void){
-    memset(hud,FONT,60);
+    memset(hud,FONT,sizeof(hud));
     if(race_state==COVER){
         if(best[course]){
             text(1,"BEST");number(6,best[course]);text(9,"TIME");clock_reading(14,fastest[course]);
@@ -113,22 +126,30 @@ static void panel(void){
         mid(0,race_state==LOST?"TRY AGAIN":
             best[0] && best[1] && best[2] && course==2?"ALL COURSES CLEAR":
             record?"NEW BEST":"COURSE CLEAR");
-        text(21,"GATES");number(27,score);text(30,"TIME");clock_reading(35,elapsed);
+        text(33,"GATES");number(39,score);text(42,"TIME");clock_reading(47,elapsed);
         mid(2,race_state==WIN?"A NEXT    B MENU":"A RETRY   B MENU");
     }else{
-        text(0,"GATES");number(6,score);text(9,"NEED");number(14,must);
-        if(!passed){
-            int8_t d=lane-((int8_t)target-2)*16;
-            text(17,d>15?"L":d< -15?"R":"OK");
+        text(0,"GOT");number(4,score);text(7,"NEED");number(12,must);
+        text(15,"SPD");number(18,speed);
+        text(32,message==1?"CLEAN PASS":message==2?"MISSED GATE":
+                speed>=30?"BOOST":speed<=11?"BRAKING":
+                gate?"A FAST B SLOW":"BETWEEN FLAGS");
+        uint8_t bars=speed-10;
+        for(uint8_t i=46;i!=52;i++){
+            uint8_t fill=bars>4?4:bars;
+            hud[i]=FONT+38+fill;
+            bars-=fill;
         }
-        mid(1,message==1?"CLEAN PASS":message==2?"MISSED GATE":gate?"A BOOST    B BRAKE":"STEER BETWEEN FLAGS");
     }
     changed=2;
 }
 static void object(int16_t x,uint8_t y,uint8_t tile,uint8_t ink){
-    if(x<=-8 || x>=160 || y>=144 || nobj==40)return;
-    set_sprite_tile(nobj,tile);set_sprite_prop(nobj,8|ink);
-    move_sprite(nobj,(uint8_t)x+8,y+16);++nobj;
+    if((uint16_t)(x+7)>166 || y>clip || nobj==40)return;
+    volatile uint8_t *o=(volatile uint8_t *)&shadow_OAM[nobj++];
+    *o++=y+16;
+    *o++=(uint8_t)x+8;
+    *o++=tile;
+    *o=8|ink;
 }
 static void boat(void) {
     int8_t x=68+lane/2;
@@ -136,12 +157,26 @@ static void boat(void) {
     uint8_t base=steer?BANKING:HULL;
     for(uint8_t j=0;j<3;j++)for(uint8_t i=0;i<3;i++)
         object(x+8*i,y+8*j,base+3*j+(steer==1?2-i:i),steer==1?32:0);
-    for (uint8_t j=0;j<3;j++){
-        uint8_t offset=(water+5*j)&15;
-        uint8_t v=y+20+offset;
-        object(x+2-offset/2,v,SPRAY0+((tick+j)&3),4);
-        object(x+14+offset/2,v,SPRAY0+((tick+j+2)&3),36);
+    // Hold the current target on the crossing frame, then lead into the
+    // next gate while the posts sweep astern.
+    uint8_t cue=gate+passed-last;
+    if(race_state==RUN && cue<goals){
+        int8_t gap=((int8_t)GATE(cue)-2)*16-lane;
+        if(gap>15)object(x+24,y+9,ARROW,3);
+        else if(gap< -15)object(x-8,y+9,ARROW,35);
+        else object(x+8,y-8,CHECK,7);
     }
+    uint8_t froth=speed>=30?TURBO0:SPRAY0;
+    wake[tick&7]=lane;
+    for (uint8_t j=0;j<3;j++){
+        uint8_t offset=((water>>1)&3)+5*j;
+        uint8_t v=105+offset;
+        uint8_t spread=speed>=30?offset:speed>=14?offset>>1:offset>>2;
+        int8_t trail=x+ (wake[(tick-1-3*j)&7]-lane);
+        object(trail+1-spread,v,froth+((tick+j)&3),4);
+        object(trail+15+spread,v,froth+((tick+j+2)&3),36);
+    }
+    if(speed>=30)object(x+8,y+24,JET0+(tick&1),4);
 }
 static void marker(int16_t x,uint8_t y,uint8_t size,uint8_t ink){
     uint8_t tile=FLAG0+2*size;
@@ -151,47 +186,78 @@ static void marker(int16_t x,uint8_t y,uint8_t size,uint8_t ink){
 static void hoop(uint8_t *table,uint8_t u,uint8_t where) {
     uint8_t y=projection[u],h=y-55;
     if(y>126)return;
-    int16_t x=128-(int16_t)table[y]+crossing[88u*where+h];
+    int16_t x=128-(int16_t)table[y]+crossing[72u*where+h];
     uint8_t r=4+(h>>2),size=h<2?0:h<6?1:h<10?2:h<19?3:h<32?4:5;
     marker(x-r,y,size,2);
     marker(x+r,y,size,3);
-    object(x-4,y-6, h<10?GOLD2:h<30?GOLD1:GOLD0,5);
+    if(!passed)object(x-4,y-6,h<10?GOLD2:h<30?GOLD1:GOLD0,5);
 }
 static void scenery(uint8_t *table){
+    clip=race_state==RUN?120:112;
     boat();
-    if(gate<goals)hoop(table,phase,GATE(gate));
+    if(gate<goals)hoop(table,last?PASS:phase,GATE(gate));
+    uint8_t base=76+(track[60]<<4);
+    uint8_t ink=track[60]==0?1:track[60]==1?7:6;
     for(uint8_t j=0;j<6;j++){
         uint8_t d=water+j*43;
+        if(d<42 || d>245)continue;
         uint8_t y=projection[d],h=y-55;
-        int16_t x=128-(int16_t)table[y];
-        uint8_t r=8+h-(h>>3);
-        uint8_t v=h<12?3:h<22?2:h<36?1:0;
-        object(x-r-5,y-6,ROCK0+v,6);
-        object(x+r-3,y-6,ROCK0+v,38);
-        object(x-4+(j&1?-1:1)*(r>>1),y,STAR0+((j+tick/4)&3),4);
+        int16_t center=128-(int16_t)table[y];
+        uint8_t r=h+(h>>2)+15;
+        int16_t x=center+(j&1?-r:r);
+        if(d<150)object(x-4,y-7,base+(d>=108),ink);
+        else if(d<184){
+            object(x-4,y-15,base+2,ink);
+            object(x-4,y-7,base+3,ink);
+        }else{
+            uint8_t start=base+(d>=212?8:4);
+            uint8_t rows=d<212?2:d<222?3:4;
+            uint8_t v=y-(rows<<3)+1;
+            while(rows--){
+                object(x-8,v,start++,ink);
+                object(x,v,start++,ink);
+                v+=8;
+            }
+        }
+        if(h>=12 && y<77)
+            object(center-4+(j&1?-(h>>1):h>>1),y,STAR0+((j+(tick>>2))&3),4);
     }
     for (uint8_t i=nobj;i<oldobj;i++) move_sprite(i,0,0);
     oldobj=nobj;nobj=0;
 }
-static void draw(uint8_t *out) {
-    uint8_t j;
-    const uint8_t *c=banking+88u*(bend>=0?bend:-bend);
-    const uint8_t *x=lateral+88u*(lane>=0?lane:-lane);
-    memset(out,48-bend,56);
-    uint8_t *p=out+56;
-    if (lane>=0){
-        if (bend>=0)for(j=88;j;j--) *p++=48+*x++-*c++;
-        else for(j=88;j;j--) *p++=48 + *x++ + *c++;
-    }else{
-        if (bend>=0)for(j=88;j;j--) *p++=48-*x++-*c++;
-        else for(j=88;j;j--) *p++=48 - *x++ + *c++;
+/* The hull takes half the steer, rounded toward zero. At y=103 the
+ * bank takes the other half, rounding ties away from zero. Even with
+ * an odd lane the distance to a post now matches the collision test. */
+static void perspective(uint8_t *p){
+    uint8_t step=lane<0?-lane:lane,dir=lane<0?-1:1;
+    uint8_t frac=52,base=48,j;
+    for(j=5;j;j--){
+        frac+=step;
+        if(frac>=104){frac-=104;base+=dir;}
     }
+    for(j=72;j;j--){
+        *p++=base;
+        frac+=step;
+        if(frac>=104){frac-=104;base+=dir;}
+    }
+}
+static void draw(uint8_t *out) {
+    const uint8_t *c=banking+48u*(bend>=0?bend:-bend);
+    // The boat turns through the bend, so scenery keeps moving on
+    // constant-radius arcs. Let nearby headlands pass four times faster.
+    memset(out,48+(uint8_t)(heading>>10)-(bend>>3)+(lane>>3),24);
+    memset(out+24,48+(uint8_t)(heading>>8)-(bend>>1)+(lane>>1),32);
+    memcpy(out+184,swells+72u*(water&31),72);
+    perspective(out+56);
+    uint8_t *p=out+56,j;
+    if (bend>=0)for(j=48;j;j--){*p-=*c;++p;++c;}
+    else for(j=48;j;j--){*p+=*c;++p;++c;}
     scenery(out);
 }
 static void prepare_race(void){
-    track=config+8+((uint16_t)course<<7);paint=1;elapsed=record=0;tick=water=0;level=CURVE(0)<0;
-    gate=score=missed=passed=message=steer=phase=lane=pace=fading=0;
-    speed=16;
+    track=config+8+((uint16_t)course<<7);paint=(painted!=course);elapsed=record=0;tick=water=0;level=CURVE(0)<0;
+    gate=score=missed=passed=message=steer=phase=lane=pace=fading=last=0;
+    speed=16;heading=0;memset(wake,0,sizeof(wake));
     bend=CURVE(0);goals=track[16];must=track[17];
     target=GATE(gate);
     changed=1;
@@ -202,7 +268,7 @@ static void simulate(void){
         if(edge&(J_LEFT|J_RIGHT)){
             course=(course+(edge&J_LEFT?2:1))%3;prepare_race();
         }
-        if(edge&(J_START|J_A)){race_state=RUN;prepare_race();}
+        if(edge&(J_START|J_A)){race_state=RUN;prepare_race();return;}
         else if(!(tick&3)){bend+=level?1:-1;if(bend>=26)level=0;else if(bend<=-26)level=1;}
         water++;return;
     }
@@ -223,16 +289,14 @@ static void simulate(void){
     ++elapsed;
     if(fading && !--fading){message=0;changed=1;}
     steer=(key&J_LEFT)?1:(key&J_RIGHT)?2:0;
-    int8_t gap=lane-((int8_t)target-2)*16;
     if(steer==1 && lane>-LIMIT)--lane;
     if(steer==2 && lane<LIMIT)++lane;
-    if((steer==1 && (gap==16 || gap== -15)) ||
-       (steer==2 && (gap== -16 || gap==15)))changed=1;
     goal=(key&J_B)?10:(key&J_A)?34:track[18];
-    if(speed<goal)speed++;else if(speed>goal)speed--;
-
+    if(speed!=goal){speed+=speed<goal?1:-1;changed=1;}
+    last=0;
     pace+=speed;
     uint8_t amount=pace>>3;pace&=7;
+    heading+=(int16_t)bend*amount;
     water+=amount;
     uint8_t before=phase;phase+=amount;
     if(phase>=PASS && !passed){
@@ -240,7 +304,7 @@ static void simulate(void){
         if(delta<0)delta=-delta;
         if(delta<=15){score++;message=1;}
         else {missed++;message=2;}
-        passed=1;fading=36;changed=1;
+        last=passed=1;fading=36;changed=1;
     }
     if(phase<before){
         gate++;passed=0;changed=1;
@@ -260,16 +324,33 @@ static void simulate(void){
         bend=from+((delta*phase+128)>>8);
     }
 }
+// CGB palette RAM is open throughout VBlank. Stream all 32 colors
+// in 256 machine cycles instead of polling STAT per color.
+static void light(const uint8_t *inks) __naked {
+    inks;
+    __asm
+        ld h,d
+        ld l,e
+        ld a,#0x80
+        ldh (#0x68),a
+        ld c,#0x69
+        .rept 64
+        ld a,(hl+)
+        ldh (c),a
+        .endm
+        ret
+    __endasm;
+}
 static void set_light(void){
-    // All three panoramas share the same tile map. Only the first
-    // patterns change, in one aligned transfer during vertical blank.
+    // Switch sky and palette in VBlank. All three sets of shoreline
+    // objects are already resident in VRAM bank one (tiles 76..123).
     uint8_t style=track[60];
     VBK_REG=0;
     HDMA1_REG=style==0?0x50:style==1?0x68:0x6c;
     HDMA2_REG=HDMA3_REG=HDMA4_REG=0;
     HDMA5_REG=sizeof(ice)/16-1;
-    set_bkg_palette(0,8,INKS);
-    paint=0;
+    light((const uint8_t *)INKS);
+    paint=0;painted=course;
 }
 #include "motor.h"
 void main(void) {
@@ -277,14 +358,17 @@ void main(void) {
     memset((uint8_t *)0xc500,0,32);
     VBK_REG=0;set_bkg_data(0,0,scene);
     VBK_REG=1;set_bkg_data(0,sizeof(scene)/16-256,scene+4096);
+    set_sprite_data(76,48,trees);
+    set_bkg_data(124,6,ripples);
     set_sprite_data(180,sizeof(objects)/16,objects);
     letterset();
     set_sprite_palette(0,8,pens);
-    set_tiles(0,0,32,18,(uint8_t *)0x9800,attrs);
-    memset(hud,15,60);set_tiles(0,0,20,3,(uint8_t *)0x9c00,hud);
-    VBK_REG=0;set_tiles(0,0,32,18,(uint8_t *)0x9800,patterns);
-    active=0xc6;prepare_race();set_light();panel();draw(lines);memcpy(lines+256,lines,144);
-    set_tiles(0,0,20,3,(uint8_t *)0x9c00,hud);
+    set_tiles(0,0,32,32,(uint8_t *)0x9800,attrs);
+    memset(hud,15,sizeof(hud));set_tiles(0,0,32,3,(uint8_t *)0x9c00,hud);
+    VBK_REG=0;set_tiles(0,0,32,32,(uint8_t *)0x9800,patterns);
+    memset(lines,0,sizeof(lines));
+    active=0xc6;prepare_race();set_light();panel();draw(lines);memcpy(lines+256,lines,256);
+    set_tiles(0,0,32,3,(uint8_t *)0x9c00,hud);
     SCX_REG=lines[0];SCY_REG=0;WX_REG=7;WY_REG=120;
     STAT_REG=STATF_MODE00;
     set_interrupts(VBL_IFLAG|LCD_IFLAG);
@@ -293,33 +377,36 @@ void main(void) {
     for(;;){
         vsync();
         active^=1;
-        SCX_REG=*((uint8_t *)((uint16_t)active<<8));
-        uint8_t busy=paint || changed;
+        SCX_REG=*((uint8_t *)((uint16_t)active<<8));SCY_REG=0;
         if(paint){set_light();}
         if(changed==2){
             WY_REG=race_state==RUN?128:120;
-            set_tiles(0,0,20,3,(uint8_t *)0x9c00,hud);
+            HDMA1_REG=0xc8;HDMA2_REG=0;
+            HDMA3_REG=0x1c;HDMA4_REG=0;HDMA5_REG=5;
             changed=0;
         }
-        uint8_t frame=(water>>2)&15;
-        if(!busy && frame!=wave){
+        uint8_t frame=speed>=30?16+((water>>1)&7):(water-(water>>2))&15;
+        if(frame!=wave){
             VBK_REG=1;
             // General DMA from aligned ROM into six water tiles in bank 1.
-            uint16_t src=(uint16_t)ripples+96u*frame;
+            uint16_t src=frame<16?(uint16_t)ripples+96u*frame:(uint16_t)spray+96u*(frame-16);
             HDMA1_REG=src>>8;HDMA2_REG=(uint8_t)src;
             HDMA3_REG=7;HDMA4_REG=0xc0;HDMA5_REG=5;
             VBK_REG=0;
             wave=frame;
         }
+        show_ly=LY_REG;
         ENABLE_OAM_DMA;
         loop_time=sys_time-prev;prev=sys_time;
         key=joypad();edge=key&~previous;previous=key;
-        if(race_state!=REST)++tick;
+        if(race_state<REST)++tick;
         simulate();
         water_audio();
         if(changed)panel();
         DISABLE_OAM_DMA;
         draw((uint8_t *)((uint16_t)(active^1)<<8));
+        memcpy(pose,(const uint8_t *)0xc500,sizeof(pose));
         ENABLE_OAM_DMA;
+        render_ly=LY_REG;
     }
 }

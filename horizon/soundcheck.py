@@ -26,8 +26,9 @@ CUES = (
     "warning",
     "step",
     "last chance",
+    "gust warning",
 )
-MIX = ("title", "play", "fast", "duel", "pause", "win", "loss", "lookout")
+MIX = ("title", "play", "fast", "duel", "pause", "win", "loss", "lookout", "ending")
 
 
 def audio_frame(gb):
@@ -89,7 +90,7 @@ class Monitor:
             if e is None:
                 continue
             # Stop at the return to the chart, before the next track starts.
-            if "win" in e["sections"] and self.gb.memory[0xC500] == 0:
+            if ("win" in e["sections"] or "ending" in e["sections"]) and self.gb.memory[0xC500] == 0:
                 self.entry = None
                 continue
             left = audio_frame(self.gb)[:, 0]
@@ -176,5 +177,7 @@ def waveform(raw, filename):
 
 def page(folder, data):
     template = Path(__file__).with_name("listen.html").read_text()
+    voices = (Path(__file__).parent / "channel/voices.js").read_text(encoding="utf-8")
+    template = template.replace("/*VOICES*/", voices)
     payload = json.dumps(data, separators=(",", ":")).replace("<", r"\u003c")
     (folder / "Listen.html").write_text(template.replace("/*AUDIO*/", payload))

@@ -76,19 +76,41 @@ def lap(pad, pages, pics, direction, title):
 
 
 def measure(path, folder, island=None):
-    if path.stat().st_size not in (128 * B, 256 * B):
-        raise ValueError("Choose a Turntable Islands ROM")
+    if path.stat().st_size in (32 * B, 64 * B, 512 * B):
+        with path.open("rb") as f:
+            f.seek(0x4020)
+            signature=f.read(24)
+        if signature[:8]==b"TTFLY001" or signature[16:]==b"TTDEPTH1":
+            from instruments import bench
+            if island is not None:
+                raise ValueError("Remove --island to check the whole cartridge")
+            return bench(path,folder)
+    if path.stat().st_size == 32768:
+        from channel.lens import measure as race_camera
+
+        return race_camera(path, path.read_bytes(), folder, island)
+    if path.stat().st_size not in (32 * B, 64 * B, 128 * B, 256 * B):
+        raise ValueError("Choose a Turntable cartridge")
     rom = path.read_bytes()
+    if rom[0x8001:0x8009] == b"TTARCADE":
+        from cabinet.lens import measure as board_camera
+
+        return board_camera(path, rom, folder, island)
     maps = extract(rom)["maps"]
     if island is not None and island not in range(1, len(maps) + 1):
         raise ValueError(f"Choose island 1 to {len(maps)}")
     report = dict(
         rom=path.name, sha256=sha256(rom).hexdigest(), camera=[], verified_views=0
     )
+    import questplay
+    save = None
+    if island != 1 and questplay.installed(rom):
+        save, _, _ = questplay.voyage(rom)
+        report["day_unlock"] = "Played from a blank battery in PyBoy"
     for i, level in enumerate(maps, 1):
         if island is not None and island != i:
             continue
-        pad = Tester(path)
+        pad = Tester(path, save=save)
         shots = []
         try:
             pad.act(205)
@@ -99,10 +121,11 @@ def measure(path, folder, island=None):
             if pad.m[0xC500] == 4:
                 pad.tap("start", 30)
             pad.expect(pad.m[0xC500] == 1, "Could not enter island")
-            blob = rom[level["base"] : level["base"] + 47 * B]
+            blob = rom[level["base"] : level["base"] + level["banks"] * B]
+            survey, sky = level["upper_views"]
             anchor = 5632 + 2 * level["anchor"]
             for z, (start, n, lens) in enumerate(
-                [(0, 128, "ground"), (128, 32, "survey"), (160, 32, "sky")]
+                [(0, 128, "ground"), (128, survey, "survey"), (128 + survey, sky, "sky")]
             ):
                 if z:
                     pad.tap("b up", 35)

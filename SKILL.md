@@ -5,7 +5,7 @@ description: Make and playtest original Game Boy Color island adventures from a 
 
 # Turntable
 
-For a Horizon game, follow [the Horizon skill](horizon/SKILL.md) in a full checkout or open the standalone Horizon kit. Use its own start.py and sound settings. For any new game, design an original musical theme and distinct feedback for success and danger. Respect mute settings. Listen to the cartridge mix and report which sounds you checked.
+For a connected quest, low flight, first-person dungeon, rotating island campaign, boat race, stealth puzzle, miniature golf, ring flight, turn-based battle or sliding crates, follow [the Horizon skill](horizon/SKILL.md) in a full checkout or open the standalone Horizon kit. Run its commands from the folder with start.py. See FIELD-KIT.md for editable games and playable replays. Local MCP tools are optional. Use the pitch command to pick a template, adapt the project, verify the ROM and review a recording. For a second version, make a blind comparison. Share only the judge folder and keep key.json private. If this download lacks Horizon, use the separate Horizon kit for those games. For any new game, design an original musical theme and distinct feedback for success and danger. Respect mute settings. Listen to the cartridge mix and report which sounds you checked.
 
 Work in the folder containing this file and make.py. Take the player's idea through to a playable ROM. Preserve their source and earlier builds. Keep everything local unless asked to share or flash it.
 

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Your game · Turntable</title>
+<style>/*STYLE*/</style>
+<main>
+<header><b>◈ Turntable</b><small>Game Boy Color · Player guide</small></header>
+<section class=leadbox>
+<div>
+<small class=eyebrow id=count></small>
+<h1 id=name></h1>
+<p class=lead id=goal></p>
+<p id=local hidden>Open <strong id=filename style="overflow-wrap:anywhere"></strong> in this folder with your Game Boy Color emulator or copy it to a compatible flash cartridge. Press Start to play.</p>
+<div class=actions><a id=rom class="button primary" download>Get the game ↓</a><a class=button href="Listen.html">Listen</a></div>
+<p id=remote style="margin-top:16px">Open the .gbc in a Game Boy Color emulator or use a compatible flash cartridge. Press Start to play.</p>
+</div>
+<figure><img src="First step.png" width=160 height=144 alt="First playable frame"><figcaption>First stop · in-game view</figcaption></figure>
+</section>
+<section class=panel><h2>Try this first</h2>
+<dl>
+<dt id=walkKey><kbd>A</kbd></dt><dd id=walk>Hold A to follow the guide on the first island. Let go after each pickup. Tap A to dismiss a message, then hold it again. You can walk on your own with the D-pad.</dd>
+<dt><kbd>B</kbd> + <kbd>←</kbd> or <kbd>→</kbd></dt><dd>Turn the island and look behind a landmark. Some bridges only open at one angle.</dd>
+<dt id=flyKey><kbd>B</kbd> + <kbd>A</kbd></dt><dd id=fly></dd>
+<dt><kbd>Start</kbd> then <kbd>A</kbd></dt><dd>Pause and check the map and medal goal. Press B to resume.</dd>
+</dl>
+<details id=later><summary>Later in the game</summary>
+<ul id=late></ul>
+<p id=night hidden>After the daytime finale, try the night voyage. Same islands, different jobs.</p>
+<p id=sky hidden>In the sky trials, match the height and direction of each ring. B with Up or Down changes your height. Hold A against a gust, then release and tap A at the gate.</p>
+</details></section>
+<section><h2>A hidden message</h2>
+<p id=clue>At each daytime victory, write down the first letter of the story below the result. Enter those letters in island order to unlock a short extra ending here.</p>
+<form id=puzzle><div class=actions><input id=answer type=text required autocomplete=off autocapitalize=characters aria-label="Victory letters" placeholder="Your letters"><button>Read the message</button></div>
+<output id=result aria-live=polite></output></form>
+</section>
+<section><h2>Behind the scenes</h2><p>The logbook and design review show later islands and the ending.</p><div class=actions><a class=button href="Logbook.html">Logbook</a><a class=button href="Inspector.html">Inspector</a><a class=button href="design/Review.html">Design review</a></div></section>
+<footer>Turntable · Local build<a href="SHA256.txt">Cartridge checksum</a></footer>
+</main>
+<script>
+const build=/*DATA*/;
+const el=id=>document.getElementById(id);
+document.title=build.name+' · Turntable';
+el('name').textContent=build.name;
+el('goal').textContent=build.goal;
+if(!build.autoWalk){
+ el('walkKey').textContent='D-pad';
+ el('walk').textContent='Walk toward the marker. Tap A to dismiss a message.';
+}
+if(build.launch==null){
+ el('flyKey').hidden=el('fly').hidden=true;
+}else{
+ const when=build.launch===0?'right away':build.launch===1?'after the first pickup':'after '+build.launch+' pickups';
+ el('fly').textContent='Launch '+when+'. Tap A to land on an open path.';
+}
+el('later').hidden=!build.tips.length&&!build.sky&&!build.night;
+if(!build.code){
+ el('puzzle').hidden=true;
+ el('clue').textContent='Add a story ending to every daytime island and rebuild to give players a hidden message to discover.';
+}
+el('count').textContent=build.count+' islands · '+build.missions+' missions';
+el('rom').href=build.button;
+if(location.protocol==='file:'){
+ el('local').hidden=false;el('remote').hidden=true;el('rom').hidden=true;
+ el('filename').textContent=build.button;
+}
+el('night').hidden=!build.night;el('sky').hidden=!build.sky;
+for(const text of build.tips){const line=document.createElement('li');line.textContent=text;el('late').append(line)}
+el('answer').placeholder=build.count+' letters';
+el('puzzle').onsubmit=event=>{
+ event.preventDefault();
+ const input=el('answer').value.toUpperCase().replace(/\s/g,'');
+ el('result').textContent=input===build.code?build.epilogue:'Try the first letter of the story, not the heading above it.';
+};
+</script>
+</html>

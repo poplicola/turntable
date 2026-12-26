@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Side by side · Turntable</title>
+<style>
+/*STYLE*/
+main{max-width:974px}
+h1{font-size:clamp(31px,5vw,46px);margin:22px 0 8px}
+.lead{font-size:17px;max-width:75ch}
+.deck{background:#17192d;color:#fffcf2;border-radius:16px;padding:16px 24px 20px}
+#screens{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+#screens>div{min-width:0}
+#screens h2{font-size:20px;font-weight:600;margin:0;letter-spacing:-.03em}
+#screens .row{margin:0 0 12px;gap:6px}
+#screens small{font-variant-numeric:tabular-nums}
+canvas{display:block;image-rendering:pixelated;width:min(100%,320px);height:auto}
+.native canvas{width:min(100%,160px)}
+.lcd{position:relative;display:grid;place-items:center;background:#0d0f1c;overflow:hidden;border-radius:5px}
+.lcd span{position:absolute;right:6px;top:6px;font:600 12px/1.5 ui-monospace,monospace;padding:1px 6px;border-radius:4px;background:#101327;color:white}
+.deck a{color:var(--sun);font-weight:560}
+.deck small,.deck output{color:#dedeee}
+.deck button,.deck select{border:1px solid #656984;background:#292c45;color:inherit;padding:7px 12px;font-weight:600;line-height:1.25}
+.deck button:hover{background:#3b405a}
+.deck button[aria-pressed=true]{background:#ffcc70;color:#231c32;border-color:#ffcc70}
+.deck :focus-visible{outline-color:#ffd37f}
+.deck .primary{background:#fcf7eb;color:#222339;border-color:#fcf7eb;min-width:104px}
+.deck .primary:hover{background:#dedeee}
+input[type=range]{display:block;min-width:0;width:100%;height:28px;margin:0;padding:0;accent-color:#ffcb71;border:none}
+.track{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto;gap:15px;margin:12px 0}
+.track output{font-size:14px;font-variant-numeric:tabular-nums;margin:0;white-space:nowrap}
+.monitor{font-size:14px}
+#controls{justify-content:flex-start;gap:9px}
+#controls label{font-weight:500}
+#sync{max-width:min(100%,220px)}
+#scale{margin-left:auto}
+.footage{margin-top:10px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:14px}
+table{width:100%;text-align:right;border-collapse:collapse;margin:18px 0}
+th,td{border-bottom:1px solid var(--line);padding:8px;font-variant-numeric:tabular-nums}
+th:first-child{text-align:left;padding-left:0}
+thead{color:var(--leaf)}
+td{overflow-wrap:anywhere}
+#caution{margin-top:10px;font-size:14px}
+#problem{color:#ffe29f;line-height:1.4;margin:12px 0 0}
+#packet{border-top:1px solid var(--line);margin-top:24px;padding-top:18px}
+#prior,#plan{overflow-wrap:anywhere}
+#routes{margin:16px 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px}
+#routes summary{font-weight:620;cursor:pointer;color:var(--leaf)}
+#routes p{font-size:14px;margin:9px 0}
+#routes h3{margin:3px 0 8px;font-size:16px}
+#traces{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+#traces button{display:block;margin-bottom:6px;font-size:14px}
+#traces p{line-height:1.45;margin-bottom:14px}
+.putt{display:grid;grid-template-columns:repeat(7,1fr);width:min(100%,154px);aspect-ratio:1;background:#152037;border:3px solid #152037;border-radius:6px;overflow:hidden;margin-bottom:8px}
+.putt i{display:grid;place-items:center;background:#26334b;border:1px solid #152037;color:white;font:700 14px/1 system-ui}
+.putt .trackTile{background:#195356}
+.putt .landing{background:#145745;border:3px solid #6fe6b5;border-radius:50%}
+.putt .obstacle{color:#292338;background:#ffb36f}
+.putt .ball{background:#f7faf7;border-radius:50%;color:#14283e}
+#traces .shot-info{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#traces .shot-info p{flex:1;min-width:90px}
+#traces h3{overflow-wrap:anywhere}
+#plan{margin:20px 0;border-block:1px solid var(--line);padding:14px 0}
+#plan summary{cursor:pointer;font-weight:650;color:var(--leaf)}
+#plan table{font-size:14px}
+#plan tr[data-selected]{background:rgba(57,146,104,.13)}
+#plan th{padding-left:6px}
+#plan small{display:block;margin-top:6px}
+footer{line-height:1.65}
+@media(max-width:620px){
+ main{padding-inline:12px}
+ #screens{gap:8px}
+ .deck{padding:12px}
+ #screens h2{font-size:16px}
+ #screens .row{display:grid;gap:7px}
+ .monitor{font-size:13px}
+ .deck button,.deck select{padding:9px}
+ #controls{display:grid;grid-template-columns:auto 1fr;align-items:center}
+ #controls label{display:flex;align-items:center;font-size:14px;gap:6px;min-width:0}
+ #sync{min-width:0}
+ #scale{grid-column:1/-1;margin:0}
+ .track{gap:8px}
+ .track output{font-size:12px}
+ .footage,.deck small{font-size:12px}
+ table{font-size:14px}
+ th,td{padding:8px 4px}
+}
+</style>
+<main>
+<header><b>◈ Turntable</b><small id=mode>Blind playtest · Game Boy Color</small></header>
+<h1 id=title>Watch both games together</h1>
+<p id=method class=lead></p>
+<div class=deck>
+<div id=screens></div>
+<div class=track>
+<input type=range id=seek min=0 max=1 step=1 value=0 aria-label="Playback position">
+<output id=clock for=seek>0 / 0 s</output>
+</div>
+<div class=row id=controls>
+<button type=button class=primary id=toggle>▶ Play</button>
+<label>Sync <select id=sync><option>From start</option></select></label>
+<button id=scale type=button aria-pressed=false>Native size</button>
+</div>
+<p id=problem role=status hidden></p>
+</div>
+<p id=caution>Switch the sound above either screen. Sync lines up a shared moment and starts a little before it. The shorter take holds on its last frame.</p>
+<details id=routes hidden>
+<summary id=lesson></summary>
+<p id=rule></p>
+<div id=traces></div>
+</details>
+<section id=maker hidden>
+<h2 id=what></h2>
+<p id=why></p>
+<p id=edit></p>
+<p><button type=button id=jump></button></p>
+<div class=callout id=result></div>
+<table><thead><tr><th>Measure</th><th>Current</th><th>Revision</th></tr></thead><tbody id=metrics></tbody></table>
+<p id=tradeoff></p>
+<small id=field></small>
+<details id=plan>
+<summary id=heading></summary>
+<p id=reason></p>
+<table><thead><tr><th>Stage</th><th>Route</th><th>Feature</th><th>Challenge</th></tr></thead><tbody id=choices></tbody></table>
+</details>
+<div id=prior></div>
+<div id=packet><h3>Get a second opinion</h3>
+<p>Share just the <strong>comparison/judge</strong> folder. Keep this page and the key private. A reviewer can pick either game, call it a tie or reject both.</p>
+<div class=actions>
+<a class="button primary" href="comparison/judge/Judge.html">See the ballot</a>
+<a class=button href="session.json">Read the test log</a>
+</div></div>
+</section>
+<p id=back hidden><a class="button primary" href="Judge.html">Open the ballot</a> &nbsp; If your ballot's already open, return to that tab.</p>
+<footer>Recorded in PyBoy with controller inputs. This preview samples the 160 × 144 display at 20 fps with sound captured from the same run. Playback uses 60 emulator frames per second. A scripted run can show what happened. Only a player can say how it felt.</footer>
+</main>
+<script>
+'use strict'
+const packet=/*DATA*/
+const $=id=>document.getElementById(id)
+const put=(tag,parent,text='')=>{
+ const node=document.createElement(tag)
+ node.textContent=text
+ parent.append(node)
+ return node
+}
+const link=(parent,text,path)=>{
+ const a=put('a',parent,text)
+ a.href=path
+ a.target='_blank'
+ a.rel='noopener'
+}
+function problem(text){
+ $('problem').textContent=text
+ $('problem').hidden=false
+}
+$('method').textContent=packet.method
+if(packet.edit){
+ $('mode').textContent='Private playtest · '+packet.title
+ $('title').textContent=packet.edit.question
+ $('maker').hidden=false
+ $('what').textContent='What changed in '+packet.title
+ $('why').textContent=packet.edit.observation
+ $('edit').textContent=packet.edit.change
+ $('result').textContent=packet.result
+ $('jump').textContent='Replay · '+packet.moment
+ $('jump').onclick=()=>{
+  $('sync').value=packet.moment
+  align(packet.moment)
+  $('screens').scrollIntoView({block:'start'})
+  if(!playing)$('toggle').click()
+ }
+ $('tradeoff').textContent=packet.edit.tradeoff
+ $('field').textContent=packet.edit.field
+ for(const key of Object.keys(packet.metrics[0])){
+  const tr=put('tr',$('metrics'))
+  put('th',tr,key).scope='row'
+  for(const row of packet.metrics)put('td',tr,row[key])
+ }
+ const plan=packet.plan
+ $('heading').textContent='Why stage '+plan.stage+'? · '+plan.focus
+ $('reason').textContent=plan.reason
+ for(const row of plan.stages){
+  const tr=put('tr',$('choices'))
+  const selected=row.stage===plan.stage
+  if(selected)tr.dataset.selected='true'
+  put('th',tr,(selected?'→ ':'')+row.stage+' · '+row.name).scope='row'
+  for(const key of ['route','feature','pressure'])put('td',tr,row[key])
+ }
+ for(const skip of plan.skipped)
+  put('small',$('plan'),'Skipped stage '+skip.stage+' · '+skip.reason)
+ if(packet.edit.positions_tested)
+  put('small',$('plan'),'The solver checked '+packet.edit.positions_tested+' placements before the second build.')
+ if(packet.edit.check)put('small',$('plan'),packet.edit.check)
+ if(packet.history.length){
+  put('h3',$('plan'),'Earlier tests')
+  for(const step of packet.history)
+   put('p',$('plan'),'Stage '+step.stage+' · '+step.focus+(step.kept?' · Kept '+step.kept+'. ':' · Starting from a prior experiment. ')+step.result)
+ }
+ if(packet.previous.length){
+  put('h3',$('prior'),'From the last ballot')
+  for(const note of packet.previous)put('p',$('prior'),note)
+ }
+}else{
+ $('back').hidden=false
+ $('maker').remove()
+}
+function replayAt(frame){
+ $('sync').selectedIndex=0
+ align(null)
+ seek(frame-45)
+ $('screens').scrollIntoView({block:'start'})
+ if(!playing)$('toggle').click()
+}
+if(packet.views.every(v=>v.putt)){
+ $('routes').hidden=false
+ $('routes').open=true
+ $('lesson').textContent='Why did the ball stop?'
+ $('rule').textContent='Both boards face the same way as the test putt. The white dot starts the shot. A green ring marks the landing. An orange × shows what blocked the line. The guide appears only on this page.'
+ for(const view of packet.views){
+  const p=view.putt
+  const block=put('div',$('traces'))
+  put('h3',block,view.label+' · '+p.direction+' Power '+p.power)
+  const group=put('div',block)
+  group.className='shot-info'
+  const board=put('div',group)
+  board.className='putt'
+  board.setAttribute('role','img')
+  board.setAttribute('aria-label',view.label+' · '+p.direction+' · '+(p.path.length-1)+' squares. '+p.text)
+  for(let i=0;i<49;i++){
+   const tile=put('i',board)
+   if(p.path.includes(i)){
+    tile.className='trackTile'
+    tile.textContent='·'
+   }
+   if(p.path[0]===i){
+    tile.className='ball'
+    tile.textContent=p.direction
+   }
+   if(p.path[p.path.length-1]===i){
+    tile.classList.add('landing')
+    if(p.path.length>1)tile.textContent=''
+   }
+   if(p.blocked===i){
+    tile.className='obstacle'
+    tile.textContent='×'
+   }
+  }
+  put('p',group,p.text)
+  const button=put('button',block,'Replay '+view.label)
+  button.onclick=()=>{
+   monitor(packet.views.indexOf(view))
+   $('sync').value='Test putt'
+   align('Test putt')
+   $('screens').scrollIntoView({block:'start'})
+   if(!playing)$('toggle').click()
+  }
+ }
+}
+if(packet.views.some(v=>v.corrections?.length)){
+ $('routes').hidden=false
+ $('lesson').textContent='Which way did I miss?'
+ $('rule').textContent='Each miss shows where the first run crossed. Replay either attempt to compare the turn on both screens. The second run starts steering sooner.'
+ for(const view of packet.views){
+  const block=put('div',$('traces'))
+  put('h3',block,view.label)
+  if(!view.corrections.length)put('p',block,'No misses on the first run.')
+  for(const c of view.corrections){
+   const line=put('p',block)
+   put('strong',line,c.label)
+   put('span',line,' · Passed '+c.side+'. Aim '+c.aim+' sooner.')
+   function replay(name,text){
+    const button=put('button',block,text)
+    button.setAttribute('aria-label',[view.label,c.label,text].join(' · '))
+    button.onclick=()=>{
+     monitor(packet.views.indexOf(view))
+     $('sync').value=name
+     align(name)
+     $('screens').scrollIntoView({block:'start'})
+     if(!playing)$('toggle').click()
+    }
+   }
+   replay(c.first,'See the miss')
+   replay(c.second,c.recovered?'See the save':'See the retry')
+  }
+ }
+}
+if(packet.views.every(v=>v.advice?.length)){
+ $('routes').hidden=false
+ $('lesson').textContent='Walk or call?'
+ $('rule').textContent='From each sightline, compare walking straight to the moth with calling it from here. Each count includes that choice and a shortest route to the arch. Choose a move to replay it.'
+ for(const view of packet.views){
+  const block=put('div',$('traces'))
+  put('h3',block,view.label)
+  for(const c of view.advice){
+   const line=put('p',block)
+   const button=put('button',line,'Move '+c.move)
+   button.onclick=()=>replayAt(c.frame)
+   put('span',line,'Walk '+c.walk+' · Lamp '+c.call)
+  }
+ }
+}
+let at=0,limit=0,active=0,started=0,playing=false,request=0
+const clips=packet.views.map((v,i)=>{
+ const shell=put('div',$('screens'))
+ const row=put('div',shell)
+ row.className='row'
+ put('h2',row,v.label)
+ const sound=put('button',row)
+ sound.className='monitor'
+ sound.onclick=()=>monitor(i)
+ const box=put('div',shell)
+ box.className='lcd'
+ const canvas=put('canvas',box)
+ canvas.width=160
+ canvas.height=144
+ canvas.setAttribute('aria-label','Emulator view '+v.label)
+ const ended=put('span',box,'End')
+ ended.hidden=true
+ const links=put('div',shell)
+ links.className='footage'
+ const label=put('small',links)
+ const items=put('span',links)
+ if(v.video)link(items,'60 fps ↗',v.path+'/Take.mp4')
+ else link(items,'Stills ↗',v.path+'/Moments.png')
+ const audio=put('audio',shell)
+ audio.preload='auto'
+ audio.src=v.path+'/Take.wav'
+ audio.onerror=()=>problem('Audio unavailable. Keep this page with both recording folders.')
+ return {...v,sound,label,audio,ended,context:canvas.getContext('2d'),offset:0,page:-1,last:-1}
+})
+function draw(c){
+ const frame=Math.min(c.frames-1,Math.floor(at+c.offset))
+ c.ended.hidden=at+c.offset<c.frames
+ const sample=Math.floor(frame/c.stride)
+ if(c.last===sample)return
+ const slot=sample%(c.cols*c.cols)
+ const page=Math.floor(sample/(c.cols*c.cols))
+ if(page!==c.page){
+  c.page=page
+  c.last=-1
+  c.image=new Image()
+  c.image.onload=()=>draw(c)
+  c.image.onerror=()=>problem('A screen is missing. Keep the page with both recording folders.')
+  c.image.src=c.path+'/Page-'+page+'.png'
+ }
+ if(!c.image.naturalWidth)return
+ c.context.drawImage(c.image,160*(slot%c.cols),144*Math.floor(slot/c.cols),160,144,0,0,160,144)
+ c.last=sample
+ c.label.textContent=(frame/60).toFixed(2)+' s'
+}
+function render(){
+ for(const c of clips)draw(c)
+ $('seek').value=Math.floor(at)
+ $('clock').textContent=(at/60).toFixed(1)+' / '+(limit/60).toFixed(1)+' s'
+ $('toggle').textContent=playing?'Ⅱ Pause':at>=limit?'↻ Replay':'▶ Play'
+}
+function soundtrack(){
+ for(const c of clips)c.audio.pause()
+ const c=clips[active]
+ if(!playing||at+c.offset>=c.frames)return
+ c.audio.currentTime=(at+c.offset)/60
+ c.audio.play().catch(error=>{
+  if(error.name!=='AbortError')problem('Tap the sound button to try audio again.')
+ })
+}
+function monitor(index){
+ active=index
+ for(const [i,c] of clips.entries()){
+  c.sound.setAttribute('aria-pressed',String(i===index))
+  c.sound.textContent=(i===index?'Sound · ':'Hear ')+c.labelName
+ }
+ soundtrack()
+}
+function tick(){
+ at=Math.min(limit,(performance.now()-started)*0.06)
+ if(at>=limit){
+  playing=false
+  soundtrack()
+ }else request=requestAnimationFrame(tick)
+ render()
+}
+function seek(frame){
+ at=Math.max(0,Math.min(limit,frame))
+ started=performance.now()-at/0.06
+ render()
+ soundtrack()
+}
+function align(name){
+ const times=clips.map(c=>name?c.marks.find(m=>m.name===name).frame:0)
+ const anchor=Math.min(...times)
+ clips.forEach((c,i)=>{c.offset=times[i]-anchor})
+ limit=Math.max(...clips.map(c=>c.frames-c.offset))
+ $('seek').max=String(limit)
+ seek(anchor-45)
+}
+for(const [i,c] of clips.entries())c.labelName=packet.views[i].label
+for(const mark of clips[0].marks){
+ if(clips[1].marks.some(m=>m.name===mark.name))
+  $('sync').add(new Option(mark.name,mark.name))
+}
+$('sync').onchange=e=>align(e.target.selectedIndex?e.target.value:null)
+$('seek').oninput=e=>seek(Number(e.target.value))
+$('toggle').onclick=()=>{
+ playing=!playing
+ cancelAnimationFrame(request)
+ seek(playing&&at>=limit?0:at)
+ if(playing)request=requestAnimationFrame(tick)
+}
+$('scale').onclick=()=>{
+ const flag=$('screens').classList.toggle('native')
+ $('scale').setAttribute('aria-pressed',String(flag))
+}
+document.addEventListener('visibilitychange',()=>{
+ if(document.hidden&&playing)$('toggle').click()
+})
+monitor(0)
+align(null)
+</script>
+</html>

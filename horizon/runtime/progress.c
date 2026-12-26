@@ -10,6 +10,8 @@
 #define TT_REMOTE
 #include "definition.h"
 #include "progress.h"
+#include "encounter.h"
+extern uint16_t film_length;
 volatile uint8_t __at(0xc520) cleared;
 volatile uint8_t __at(0xc521) medals;
 volatile uint8_t __at(0xc522) best;
@@ -24,6 +26,7 @@ volatile uint8_t __at(0xc53d) sky_open;
 #define RECORD (night_run==2?BASE-32:BASE+(night_run?32:0))
 #define COMPLETE (cleared==((1<<itinerary[9])-1))
 static const uint8_t version[8]={'T','I','D','E','S','0','0','1'};
+#include "quest_saves.h"
 static uint8_t valid(volatile uint8_t *p) {
     if (p[0]!=0xd6 || p[1]>=(1<<itinerary[9]) || (p[1]^p[2])!=255 ||
         (p[3]&~p[1]) || (p[3]^p[4])!=255) return 0;
@@ -32,12 +35,25 @@ static uint8_t valid(volatile uint8_t *p) {
 }
 static void choose(void) {
     best=0;
+    if (quest) {
+        for (uint8_t i=0;i<itinerary[9];i++) {
+            uint8_t dest=ROUTE[i];
+            if (!Q_DONE(dest)) {best=dest;break;}
+        }
+        return;
+    }
     while (best<itinerary[9] && (cleared&(1<<best))) best++;
     if(best==itinerary[9]) best=0;
 }
 static void read_slot(void) {
     ENABLE_RAM_MBC5;
     SWITCH_RAM_MBC5(0);
+    quest=BOOK->enabled && !night_run;
+    if (quest) {
+        read_log();
+        DISABLE_RAM_MBC5;
+        choose();chapter=best;return;
+    }
     volatile uint8_t *p=RECORD;
     cleared=medals=0;
     if (!valid(p)) p+=16;
@@ -68,6 +84,13 @@ void cleared_island(void) BANKED {
     if (award) medals|=(uint8_t)(1<<chapter);
     ENABLE_RAM_MBC5;
     SWITCH_RAM_MBC5(0);
+    if (quest) {
+        LOG->gifts=cleared;LOG->stars=medals;
+        memset(&CAMP,0,sizeof(Camp));
+        write_log();
+        DISABLE_RAM_MBC5;
+        choose();return;
+    }
     /* Commit a new record before touching the last valid one.
      * Invalidate the tag first and restore it last. */
     uint8_t first=valid(RECORD)?16:0;
@@ -102,10 +125,40 @@ void prepare_sky(void) BANKED {
 volatile uint8_t __at(0xc524) selected;
 static uint8_t tide,from,journey,leaving;
 extern void center(uint8_t row,const char *text);
+#ifdef TT_SOLO
+#define FERRY 2
+static const char day_clear[]="ALL ISLANDS CLEAR";
+/* The postcard installer replaces this slot with ALL STOPS CLEAR on
+ * every authored arc, including single-island edits of a pitch. */
+uint8_t plain_ending(void) BANKED {
+    const volatile char *caption=day_clear;
+    return !islands[188] && !quest && caption[4]=='I';
+}
+#else
+#define day_clear "ALL ISLANDS CLEAR"
+#endif
 void chart_text(void) BANKED {
     if (menu==4) {
+#ifdef TT_SOLO
+        if (plain_ending()) {
+            static const char *const names[]={"GEM","STAR","KEY"};
+            char result[20]="1 ";
+            center(0,title);
+            if (custom_art[8] || EVENT) center(1,"MISSION COMPLETE");
+            else {
+                result[0]='0'+ITEM_COUNT;
+                strcpy(result+2,names[ITEM]);
+                if (ITEM_COUNT>1) result[strlen(result)]='S';
+                strcpy(result+strlen(result),RULE==FERRY?" DELIVERED":" COLLECTED");
+                center(1,result);
+            }
+            center(2,award?"MEDAL EARNED":"WELL DONE");
+            center(3,"START FOR TITLE");
+            return;
+        }
+#endif
         center(0,night_run==2?"SKY TRIALS CLEAR":night_run?"DAWN BREAKS":"THE FLEET RETURNS");
-        center(1,(medals==cleared)?"ALL MEDALS EARNED":night_run?"BOTH VOYAGES CLEAR":"ALL ISLANDS CLEAR");
+        center(1,(medals==cleared)?"ALL MEDALS EARNED":night_run?"BOTH VOYAGES CLEAR":day_clear);
         if (sky_open && night_run==1) {
             center(2,"SKY TRIALS OPEN");center(3,"A SKY    B TITLE");
         } else if (unlocked && !night_run) {
@@ -138,12 +191,16 @@ void chart_text(void) BANKED {
         if (night_run==2) memcpy(tag,"TRIAL ",6);
         else if (night_run) {tag[0]='N';tag[1]='I';tag[2]='G';tag[3]='H';tag[4]='T';tag[5]=' ';}
         center(0,tag);center(1,(const char *)(trip+17*selected));
-        if (leaving) {
-            if (unlocked && COMPLETE) center(2,night_run?"BOTH VOYAGES CLEAR":"NIGHT UNLOCKED");
+        if (quest && Q_LOCK(selected)) {
+            center(2,"LOCKED   FINISH");
+            center(3,BOOK->stop[best].place);
+        } else if (leaving) {
+            if (quest && PIN_READY) center(2,"WIND PIN ON ISLE 1");
+            else if (unlocked && COMPLETE) center(2,night_run?"BOTH VOYAGES CLEAR":"NIGHT UNLOCKED");
             else center(2,"PROGRESS SAVED");
             center(3,"START TO LAND");
         } else {
-            center(2,goals[night_run==2?4:trip[85+selected]]);
+            center(2,quest?BOOK->stop[selected].gift:goals[night_run==2?4:trip[85+selected]]);
             center(3,"A PICK SELECT RECORD");
         }
     }
@@ -183,7 +240,7 @@ static void draw_boat(void) {
 void embark(uint8_t sail) BANKED {
     from=chapter;leaving=sail;tide=0;menu=1;
     if (sail) {
-        selected=chapter+1;
+        selected=quest?best:chapter+1;
         if (selected>=itinerary[9]) selected=best;
     } else selected=chapter;
     journey=sail?32:0;
@@ -230,7 +287,7 @@ uint8_t title_keys(uint8_t keys,uint8_t press) BANKED {
             journey=12;leaving=0;dirty=1;
         }
         if ((press&(J_START|J_A)) || (leaving && tide>=96)) {
-            chapter=selected;
+            chapter=quest && Q_LOCK(selected)?best:selected;
             return 1;
         }
         if (press&J_SELECT) {leaving=0;menu=2;dirty=1;}
@@ -242,6 +299,10 @@ uint8_t title_keys(uint8_t keys,uint8_t press) BANKED {
         ++confirm_for;
         if (confirm_for==75) {
             ENABLE_RAM_MBC5;SWITCH_RAM_MBC5(0);
+            if (BOOK->enabled) {
+                SAVES[0]=SAVES[64]=0;
+                memset(LOG,0,sizeof(QuestLog));quest=1;
+            }
             BASE[-32]=BASE[-16]=BASE[0]=BASE[16]=BASE[32]=BASE[48]=0;
             sky_open=night_run=unlocked=0;
             DISABLE_RAM_MBC5;
@@ -254,4 +315,45 @@ uint8_t title_keys(uint8_t keys,uint8_t press) BANKED {
     }
     draw_boat();
     return 0;
+}
+
+/* Reset local movement and challenge state when loading an island.
+ * The mission is already in main RAM, so this can share the atlas bank. */
+extern uint8_t gates,active_rule,auto_walk,hold_a,blocked,pending,tick,hint,flight_hint,tunnels;
+extern volatile uint8_t __at(0xc500) scene;
+extern volatile uint8_t __at(0xc502) bearing;
+extern volatile uint8_t __at(0xc504) busy;
+extern volatile uint8_t __at(0xc50a) step;
+extern volatile int8_t __at(0xc50b) turn;
+extern volatile uint8_t __at(0xc50d) radio;
+extern volatile uint8_t __at(0xc50e) dial;
+extern volatile uint8_t __at(0xc50f) grade;
+extern volatile uint8_t __at(0xc510) airborne;
+extern volatile uint8_t __at(0xc511) target_grade;
+extern volatile uint16_t __at(0xc512) reel;
+extern volatile uint8_t __at(0xc514) film_angle;
+extern volatile uint8_t __at(0xc515) seconds_left;
+extern volatile uint8_t __at(0xc517) caught;
+extern volatile uint8_t __at(0xc51d) deck;
+void prepare_island(void) BANKED {
+    uint8_t k;
+    riding=board_here=journal=dive_pending=strides=menu=confirm_for=award=battle=quarter_turns=0;
+    gust=wind_side=draft=buffeted=braced=ring_flash=ring_pos=altitude=0;
+    hp=hearts=aim=countdown_ticks=enemy_at=gap=flash_count=0;
+    deck=gates=radio=dial=0;
+    for(k=15;k<21;k++) move_sprite(k,0,0);
+    seconds_left=TIME_LIMIT;
+    active_rule=RULE; auto_walk=AUTO_WALK;
+    scene=0;
+    collected=total=step=busy=bearing=turn=hold_a=blocked=pending=tick=carrying=0;
+    hint=!night_run || IS_STORM;
+    cell=START_CELL;
+    film_angle=flight_hint=grade=airborne=target_grade=0;
+    reel=caught=0;refuge=cell;
+    tunnels=0;
+    for(k=0;k<225;k++) {
+        uint8_t h=heights[k];
+        if(h>=4 && h<8) gates=1;
+        if((h>>1)==4) tunnels=1;
+    }
 }

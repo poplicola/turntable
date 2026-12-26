@@ -24,7 +24,7 @@ static void panorama(void) {
     grade=4;ready=0;
     look_x=48;look_y=32;
     /* Begin on the inactive page, then settle on the current compass. */
-    if(!display_page) angle=(angle+4)&127;
+    if(!display_page) angle=(angle+UPPER_STEP)&127;
     for (;;) {
         upload(angle);drain();
         /* Do the banked work after the terrain copy. Read direction
@@ -53,10 +53,10 @@ static void panorama(void) {
                 else if((keys&J_RIGHT)&&look_x<96)++look_x;
             }else if(keys&(J_LEFT|J_RIGHT)){
                 spin=0;
-                angle=(angle+(keys&J_LEFT?124:4))&127;
+                angle=(angle+(keys&J_LEFT?128-UPPER_STEP:UPPER_STEP))&127;
                 break;
             }else if(spin){
-                angle=(angle+4)&127;
+                angle=(angle+UPPER_STEP)&127;
                 break;
             }
             music();vsync();
@@ -65,7 +65,7 @@ static void panorama(void) {
 resume:
     prev=keys;
     if(!display_page){
-        upload((angle+4)&127);drain();
+        upload((angle+UPPER_STEP)&127);drain();
         vsync();
         LCDC_REG=LCDCF_ON|LCDCF_BGON|LCDCF_BG9C00;
     }

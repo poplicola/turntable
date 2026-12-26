@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lantern · Turntable</title>
+<style>
+*{box-sizing:border-box}
+:root{color:#f9edce;background:#17182e;--sun:#ffcd72;--dim:#b9bada;--teal:#8fe2d4;font:16px/1.45 system-ui,sans-serif}
+body{max-width:1150px;padding:26px 4%;margin:auto}
+header,footer,.bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{padding-bottom:14px;border-bottom:1px solid #636584}
+b,label,small,h2{font:bold 13px/1.35 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.06em}
+b{font-size:19px;color:var(--sun)}
+h1{font-size:clamp(37px,6vw,65px);margin:18px 0 5px;line-height:1.1;letter-spacing:-.06em}
+p{margin:7px 0 16px;font-size:15px;color:var(--dim)}
+button,input,select{appearance:none;color:inherit;background:#262942;border:1px solid #616487;border-radius:6px;padding:10px 12px;cursor:pointer;font:650 15px/1.35 system-ui,sans-serif;min-width:0}
+input,select{display:block;margin-top:4px;width:100%;font-size:16px}
+select{appearance:auto}input{cursor:text;text-transform:uppercase}
+button[aria-pressed=true],button:hover{color:#17182e;background:var(--teal);border-color:transparent}
+dialog{background:#202139;color:inherit;border:1px solid var(--teal);border-radius:10px;padding:28px}dialog::backdrop{background:#0a0e20cc}
+#save,#call{background:var(--sun);color:#18182e;border-color:transparent}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,canvas:focus-visible{outline:3px solid #f3bf72;outline-offset:3px}
+main{display:grid;grid-template-columns:1.32fr 1fr;gap:4%;margin:18px 0}
+.fields{display:grid;grid-template-columns:1.6fr 1fr 1fr;gap:10px}
+canvas{display:block;image-rendering:pixelated;max-width:100%;border-radius:4px}
+figure{margin:0;padding:8px;background:#0f1121;border-radius:9px}
+#view{width:100%;aspect-ratio:5/3}
+figcaption{padding:12px 6px 4px;color:var(--sun)}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}
+#pad button{padding:10px 6px}
+#map{cursor:pointer;width:min(100%,345px);margin:auto;background:#18182e}
+#map.brush{touch-action:none;cursor:crosshair}
+#brushes,#tools{display:grid;gap:5px;grid-template-columns:repeat(3,1fr)}
+#brushes button,#tools button{padding:9px 3px}
+#edit{min-height:2.8em;margin-bottom:6px}
+#stats{color:var(--teal)}
+#feedback{min-height:1.45em;color:var(--sun);font-weight:600}
+summary{cursor:pointer;font-weight:650;padding-top:12px}#generate{margin-top:8px;width:100%}footer{padding-top:15px;border-top:1px solid #636584}
+#musicbar{display:flex;align-items:end;gap:9px;margin-top:15px}
+#musicbar label{flex:1}
+#mapwrap{align-self:start;background:#202139;border-radius:10px;padding:0 12px 15px}
+#cover{font-size:13px;padding:5px 9px}
+[hidden]{display:none!important}
+@media(max-width:790px){body{padding:16px 4%}main{grid-template-columns:1fr;gap:14px}button{font-size:14px;padding:9px}#pad button,#tools button{font-size:14px}.fields{grid-template-columns:1.4fr 1fr}.fields label:first-child{grid-column:span 2}header small{font-size:10px}}
+</style>
+<header><b>◉ Turntable</b><small>Game Boy Color · Offline</small></header>
+<h1>Lantern</h1>
+<p>Make a first-person dungeon. Rescue the moths, burn through briars and find the arch.</p>
+<div class="fields">
+<label>Cartridge title<input id="title" maxlength="12" autocomplete="off"></label>
+<label>Nights<select id="count"></select></label>
+<label>Edit night<select id="night"></select></label>
+</div>
+<main>
+<section>
+<figure>
+<canvas id="view" width="160" height="96" aria-label="First person view"></canvas>
+<figcaption class="bar"><small id="status" aria-live="polite"></small><button id="cover">Show title</button></figcaption>
+</figure>
+<div id="pad">
+<button data-id="3">↶ Turn left</button><button data-id="2">↑ Forward</button><button data-id="4">Turn right ↷</button>
+<button id="tip">Guide</button><button data-id="5">↓ Back</button><button data-id="1" id="call">A · Lamp</button>
+</div>
+<div class="bar"><button id="again">Restart</button><small id="stats"></small><button id="undo">Undo edit</button></div>
+<p>Use the arrows to move. Press A to call a moth or burn a briar in sight. Guide takes one step toward the exit.</p>
+<div class="fields" style="grid-template-columns:1.3fr 1fr"><label>Night name<input id="name" maxlength="12"></label><label>Light<select id="light"></select></label></div>
+<div id="musicbar"><label>Music<select id="tune"></select></label><button id="listen">Listen</button></div>
+<p>Preview uses cartridge views with simplified animation and sound.</p>
+</section>
+<section id="mapwrap">
+<canvas id="map" width="324" height="324" aria-label="Dungeon placement grid"></canvas>
+<div id="walls" hidden>
+<div class="bar"><small>Shared walls</small><small id="space"></small></div>
+<p>Draw a passage or choose a wall. Gold dots protect the pieces on every night. Apply to walk through your changes.</p>
+<div id="brushes"></div>
+<p id="check" role="status"></p>
+<div class="bar"><button id="cancel">Cancel</button><button id="revert">Undo</button><button id="apply">Apply walls</button></div>
+</div>
+<div id="pieces">
+<div id="tools">
+<button data-tool="move">Move</button><button data-tool="M">◆ Moth</button><button data-tool="!">× Briar</button>
+<button data-tool="start">▲ Start</button><button data-tool="O">Ω Door</button><button data-tool=".">Erase</button>
+</div>
+<p id="edit">Select a piece, then a free space. You can place up to six moths and briars total.</p>
+<div class="bar"><button id="turn">Turn start ↻</button><button id="shuffle">Shuffle pieces</button></div>
+<button id="design" style="width:100%;margin-top:9px;color:#16162a;background:#8fe2d4">Draw walls and passages</button>
+<details><summary>Generate a new maze</summary>
+<p>Change the walls and pieces on every night. Keep your names, light and music.</p>
+<label>Maze word<input id="word" maxlength="40" value="OCEAN" autocomplete="off"></label>
+<button id="generate">Generate</button>
+</details></div>
+</section>
+</main>
+<dialog id="building" aria-label="Building your cartridge"><b>Drawing the dungeon</b><p id="progress" role="status"></p><progress id="bar"></progress></dialog>
+<footer><button id="open">Open JSON</button><input hidden type="file" id="file" accept=".json"><button id="project">Save JSON</button><button id="save">Download .gbc ↓</button></footer>
+<p role="status" id="feedback">Opening the dungeon…</p>
+<p>Keep your JSON to edit later. Play the 8 MiB cartridge in a Game Boy Color emulator. All nights share these walls. Drawing new walls changes the maze on every night.</p>
+<script>
+'use strict';
+const kit=/*cartridge*/;
+const $=id=>document.getElementById(id);
+const audioKit=((kit)=>{
+/*../channel/score.js*/
+return {track:level=>compile(level,{fallback:lights[level.light],preset:kit.music[lights[level.light]],variant:0}),preview:previewScore};
+})(kit.sound);
+const lights=kit.light;
+/*maze.js*/
+/*paint.js*/
+/*brush.js*/
+/*workspace.js*/
+</script></html>

@@ -1,0 +1,461 @@
+{
+  "title": "WIND ATLAS",
+  "routes": [
+    {
+      "name": "CLOVER BANK",
+      "light": "sun",
+      "need": 5,
+      "speed": 3,
+      "radius": 15,
+      "gates": [
+        {
+          "x": 3,
+          "height": 26,
+          "bend": 8
+        },
+        {
+          "x": -15,
+          "height": 30,
+          "bend": 5
+        },
+        {
+          "x": 22,
+          "height": 40,
+          "bend": -6
+        },
+        {
+          "x": -26,
+          "height": 20,
+          "bend": 16
+        },
+        {
+          "x": 23,
+          "height": 14,
+          "bend": -9
+        },
+        {
+          "x": -22,
+          "height": 33,
+          "bend": 16
+        },
+        {
+          "x": 14,
+          "height": 39,
+          "bend": 2
+        },
+        {
+          "x": 13,
+          "height": 24,
+          "bend": -8
+        }
+      ],
+      "music": {
+        "theme": "thermals",
+        "frames": 13,
+        "notes": "D#4 G4 - C5 G4 - A#4 F4 G4 G#4 - A#4 - C5 D5 - A#4 - G4 C5 - A#4 F4 - G4 F4 - G#4 - G4 G4 - D#4 G4 - D#5 A#4 - A#4 G#4 G4 C5 - A#4 - C5 D5 - A#4 G4 G4 C5 - A#4 D#4 - G4 G#4 - G#4 G4 F4 D#4 -",
+        "cues": {
+          "pickup": "D#5 G5 C6",
+          "clear": "D#4 G4 C5 D#5",
+          "hurt": "C#4 C4 F3"
+        }
+      },
+      "world": {
+        "shape": "hills",
+        "seed": 317,
+        "width": 37,
+        "turn": 27,
+        "relief": 22,
+        "glints": 3,
+        "towers": 2,
+        "copies": 3,
+        "sky": "#37acf4",
+        "water": "#1b92cc",
+        "land": "#45bc63",
+        "rock": "#1b6881",
+        "tower": "#e44937",
+        "landmarks": "towers",
+        "stamp": [
+          24,
+          60,
+          60,
+          24,
+          60,
+          126,
+          255,
+          24
+        ],
+        "path": [
+          0,
+          22,
+          8,
+          -14,
+          -18,
+          -26,
+          -20,
+          5,
+          28,
+          16,
+          -11,
+          -9,
+          18,
+          29,
+          21,
+          14
+        ],
+        "ridge": [
+          7,
+          9,
+          6,
+          8,
+          10,
+          7,
+          4,
+          5,
+          11,
+          12,
+          8,
+          6,
+          10,
+          6,
+          4,
+          8,
+          7,
+          8,
+          10,
+          5,
+          4,
+          8,
+          9,
+          12,
+          16,
+          10,
+          7,
+          6,
+          7,
+          10,
+          9,
+          7
+        ]
+      }
+    },
+    {
+      "name": "ROSE CROSSING",
+      "light": "ember",
+      "need": 7,
+      "speed": 4,
+      "radius": 14,
+      "gates": [
+        {
+          "x": 3,
+          "height": 23,
+          "bend": -14
+        },
+        {
+          "x": 18,
+          "height": 39,
+          "bend": 3
+        },
+        {
+          "x": 0,
+          "height": 20,
+          "bend": 11
+        },
+        {
+          "x": -29,
+          "height": 11,
+          "bend": 16
+        },
+        {
+          "x": 2,
+          "height": 18,
+          "bend": -11
+        },
+        {
+          "x": 3,
+          "height": 35,
+          "bend": -14
+        },
+        {
+          "x": 18,
+          "height": 45,
+          "bend": 3
+        },
+        {
+          "x": 0,
+          "height": 26,
+          "bend": 11
+        },
+        {
+          "x": -29,
+          "height": 12,
+          "bend": 16
+        },
+        {
+          "x": 2,
+          "height": 20,
+          "bend": -11
+        },
+        {
+          "x": 3,
+          "height": 37,
+          "bend": -14
+        }
+      ],
+      "music": {
+        "theme": "regatta",
+        "frames": 10,
+        "notes": "D4 - F#4 B4 - - A4 D5 E5 C#5 - A4 - E4 C#5 - B4 - F#4 - D4 - F#4 A4 B4 D5 - B4 F#4 - F#4 - G4 - B4 D5 - - B4 G4 A4 - F#4 E4 - D4 A4 - E4 - G4 E5 - B4 - G4 A4 C#5 - - E5 - C#5 A4",
+        "cues": {
+          "pickup": "D5 F#5 B5",
+          "clear": "D4 F#4 B4 D5",
+          "hurt": "A3 D3"
+        }
+      },
+      "world": {
+        "shape": "canyon",
+        "seed": 3112,
+        "width": 42,
+        "turn": 19,
+        "relief": 34,
+        "glints": 1,
+        "towers": 2,
+        "copies": 2,
+        "sky": "#d76ead",
+        "water": "#3492ab",
+        "land": "#e86f72",
+        "rock": "#7f386d",
+        "tower": "#de4380",
+        "landmarks": "both",
+        "stamp": [
+          24,
+          60,
+          126,
+          255,
+          126,
+          60,
+          24,
+          36
+        ],
+        "path": [
+          21,
+          26,
+          6,
+          -9,
+          -24,
+          -5,
+          9,
+          21,
+          10,
+          -7,
+          -17,
+          -29,
+          -26,
+          -1,
+          16,
+          21
+        ],
+        "ridge": [
+          6,
+          9,
+          12,
+          13,
+          9,
+          7,
+          6,
+          7,
+          10,
+          11,
+          6,
+          5,
+          8,
+          15,
+          15,
+          8,
+          6,
+          9,
+          9,
+          10,
+          9,
+          6,
+          7,
+          11,
+          12,
+          14,
+          9,
+          8,
+          7,
+          6,
+          7,
+          6
+        ]
+      }
+    },
+    {
+      "name": "SAPPHIRE PORT",
+      "light": "moon",
+      "need": 10,
+      "speed": 5,
+      "radius": 13,
+      "gates": [
+        {
+          "x": -22,
+          "height": 35,
+          "bend": 15
+        },
+        {
+          "x": -1,
+          "height": 14,
+          "bend": -7
+        },
+        {
+          "x": 5,
+          "height": 30,
+          "bend": 6
+        },
+        {
+          "x": -20,
+          "height": 44,
+          "bend": 6
+        },
+        {
+          "x": 7,
+          "height": 21,
+          "bend": -7
+        },
+        {
+          "x": -7,
+          "height": 15,
+          "bend": 12
+        },
+        {
+          "x": -12,
+          "height": 34,
+          "bend": -5
+        },
+        {
+          "x": 16,
+          "height": 13,
+          "bend": -10
+        },
+        {
+          "x": -18,
+          "height": 17,
+          "bend": 13
+        },
+        {
+          "x": 0,
+          "height": 39,
+          "bend": -11
+        },
+        {
+          "x": 24,
+          "height": 18,
+          "bend": -11
+        },
+        {
+          "x": -29,
+          "height": 37,
+          "bend": 14
+        },
+        {
+          "x": 17,
+          "height": 13,
+          "bend": -16
+        },
+        {
+          "x": 24,
+          "height": 38,
+          "bend": -6
+        }
+      ],
+      "music": {
+        "theme": "undertow",
+        "frames": 10,
+        "notes": "C#4 E4 A4 - - C#4 G#4 C#4 E4 - C#4 G#4 - E4 C#4 - A4 - E4 C#4 - E4 A4 E4 F#4 B4 - D#4 - F#4 D#4 F#4 G#4 E4 - G#4 E4 - C#4 E4 A4 - F#4 C#4 - A4 F#4 - G#3 B3 E4 - G#4 D#4 - G#4 E4 C#4 - G#4 C#4 - - -",
+        "cues": {
+          "pickup": "C#5 E5 A5",
+          "clear": "C#4 E4 A4 C#5",
+          "hurt": "G3 C#3"
+        }
+      },
+      "world": {
+        "shape": "harbor",
+        "seed": 99,
+        "width": 43,
+        "turn": 14,
+        "relief": 44,
+        "glints": 1,
+        "towers": 3,
+        "copies": 3,
+        "sky": "#4c50ac",
+        "water": "#116699",
+        "land": "#8e6ed0",
+        "rock": "#384d9d",
+        "tower": "#37dcce",
+        "landmarks": "both",
+        "stamp": [
+          2,
+          6,
+          38,
+          118,
+          118,
+          119,
+          255,
+          255
+        ],
+        "path": [
+          -16,
+          4,
+          18,
+          21,
+          21,
+          -4,
+          -16,
+          -19,
+          0,
+          26,
+          25,
+          8,
+          0,
+          -5,
+          -22,
+          -26
+        ],
+        "ridge": [
+          11,
+          4,
+          5,
+          7,
+          13,
+          15,
+          14,
+          10,
+          6,
+          4,
+          5,
+          7,
+          6,
+          5,
+          8,
+          7,
+          6,
+          10,
+          10,
+          8,
+          7,
+          11,
+          8,
+          7,
+          10,
+          12,
+          14,
+          9,
+          8,
+          4,
+          6,
+          7
+        ]
+      }
+    }
+  ]
+}

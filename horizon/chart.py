@@ -18,6 +18,7 @@ SWATCH = [
 DARK, WATER, FILL, LIT = 0, 1, 2, 3
 
 PORTS = {
+    1: ((80, 56),),
     2: ((38, 73), (121, 40)),
     3: ((26, 75), (79, 37), (132, 74)),
     4: ((22, 74), (60, 37), (99, 75), (137, 37)),
@@ -225,12 +226,16 @@ def colors():
 
 
 def compress(im):
+    import numpy as np
+
+    # Match pattern()'s scanline order, with the low bitplane first.
+    pixels = np.asarray(im.crop((0, 0, 160, 112)), np.uint8)
+    cells = pixels.reshape(14, 8, 20, 8).transpose(0, 2, 1, 3)
+    planes = np.packbits(np.stack((cells & 1, cells & 2), axis=3), axis=4)
     tiles = {}
     ids = []
-    for y in range(0, 112, 8):
-        for x in range(0, 160, 8):
-            data = pattern(im.crop((x, y, x + 8, y + 8)))
-            ids.append(128 ^ tiles.setdefault(data, len(tiles)))
+    for data in planes.reshape(-1, 16).view("V16").ravel().tolist():
+        ids.append(128 ^ tiles.setdefault(data, len(tiles)))
     if len(tiles) > 240:
         raise ValueError("Chart exceeds the background tile budget")
     return b"".join(tiles), bytes(ids)

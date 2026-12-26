@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Turntable · Sound</title>
+<style>
+:root{color-scheme:dark;--bg:#081a25;--card:#102938;--line:#2a4e60;--paper:#f2f7f5;--mint:#7ce6c3;--note:#ffce89;--dim:#a9c4cd;--mono:ui-monospace,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0 auto;background:var(--bg);color:var(--paper);max-width:1070px;padding:0 22px 22px;font:15px/1.47 system-ui,sans-serif}
+header,footer,.row,.buttons{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header,footer,.row{justify-content:space-between}
+header{padding:19px 0;border-bottom:1px solid var(--line);margin-bottom:20px}
+strong{font-size:17px;letter-spacing:-.03em}strong span{color:var(--mint)}
+h1,h2,p{margin:0}
+h1{font-size:clamp(21px,3vw,30px);line-height:1.18;letter-spacing:-.04em;overflow-wrap:anywhere}
+h2{font-size:17px;letter-spacing:-.025em}
+p,footer,small{color:var(--dim);font-size:13px}
+section{background:var(--card);padding:18px;border:1px solid var(--line);border-radius:13px;min-width:0}
+main,.stack,form{display:grid;gap:14px;align-items:start;min-width:0}
+main{grid-template-columns:1.22fr 1fr;margin-top:18px}
+#score.quiet #audition .take,#score.quiet #summaryLine~*,#score.quiet #custom~*,#score.quiet #signals .check{display:none}
+#score.quiet #cues input:disabled{opacity:1;background:transparent}
+#score.quiet #cues input::placeholder{color:var(--dim)}
+.pick{display:grid;grid-template-columns:auto minmax(18ch,1fr) auto;gap:8px}
+label{display:grid;gap:5px;min-width:0;color:var(--dim);font-size:13px;font-weight:550}
+button,input,textarea,select{border:1px solid #3a6274;color:var(--paper);background:var(--bg);padding:10px 11px;border-radius:7px;font:inherit;min-width:0;max-width:100%}
+button,select{cursor:pointer;font-size:14px;font-weight:600;line-height:1.25;min-height:41px}
+button{background:#1b4051}
+button:hover:enabled{border-color:var(--mint)}
+button.primary{background:var(--mint);border-color:transparent;color:#08222d}
+:disabled{opacity:.48;cursor:default}
+:focus-visible{outline:3px solid var(--note);outline-offset:2px}
+input[type=range]{width:100%;padding:0;margin:8px 0}
+input[type=checkbox],input[type=range]{accent-color:var(--mint)}
+.check{display:flex;align-items:center;cursor:pointer;color:var(--paper)}
+.check input{margin:0 5px 0 0;min-width:17px;height:17px}
+input[type=text],textarea{font:14px/1.5 var(--mono);width:100%}
+input::placeholder,textarea::placeholder{color:#8daab7}
+textarea{resize:vertical}
+.pair,.take,.cue{display:grid;gap:10px;align-items:end;grid-template-columns:repeat(2,minmax(0,1fr))}
+.take,.cue{grid-template-columns:minmax(0,1fr) auto}
+#play,.cue button{min-width:90px}
+.meta{font:12px var(--mono);color:var(--note);overflow-wrap:anywhere}
+#bars{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+#bars button{min-height:34px;border:0;display:grid;place-items:center;padding:0;overflow:hidden;position:relative;border-radius:4px;background:#0a202c;font:12px var(--mono)}
+#bars button::before{content:"";position:absolute;inset:auto 0 0;height:var(--height);background:#21546a}
+#bars button:nth-child(4n+1)::before{background:#22685e}
+#bars span{position:relative}
+#bars button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--mint)}
+#bars button:hover,#bars button.on{box-shadow:inset 0 0 0 2px var(--note)}
+#bars button.on span{color:var(--note)}
+#bars button.on::before{background:#754b38}
+#bars button:focus-visible{z-index:1}
+#bars button:disabled{opacity:.8}
+#noteName{color:var(--mint);font:13px var(--mono);min-width:78px}
+#pitch{flex:1}
+#status{color:var(--note);overflow-wrap:anywhere;font-size:13px}
+#status:empty{display:none}
+footer{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+#saved{padding:12px 14px;background:#143847;border-left:3px solid var(--mint);border-radius:4px;margin-bottom:13px;font-size:14px;overflow-wrap:anywhere}
+#saved code{display:block;margin-top:5px;color:var(--mint)}
+#compareLabel{color:var(--mint);margin-right:auto}
+#bars button[aria-pressed=true]{outline:2px solid var(--mint);outline-offset:-2px}
+#bars button.on{outline:2px solid var(--note);outline-offset:-2px}
+#bars button:focus-visible{outline-offset:1px}
+#blank,#expand{min-height:34px;padding:6px 10px}
+dialog{max-width:min(92vw,32rem);padding:18px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+dialog::backdrop{background:#00101ccc}
+#reason{color:var(--note);margin-bottom:12px}
+#repair{margin-bottom:12px}
+#retry{cursor:pointer;background:var(--mint);color:var(--bg)}
+audio{display:block;width:100%;height:40px}
+a{color:var(--mint)}
+[hidden]{display:none!important}
+@media(max-width:770px){body{padding:0 12px 18px}main{grid-template-columns:1fr}.pick{grid-template-columns:auto minmax(0,1fr) auto}.buttons{gap:6px}section{padding:14px}header{margin-bottom:14px}}
+@media(max-width:410px){header button{font-size:12px;padding:8px}.meta{font-size:11px}section{padding:12px}#bars button{font-size:11px}.check{font-size:12px}.pair{gap:8px}select{padding:9px 6px}strong{font-size:15px}}
+#themeReceipt{background:#143847;border-left:3px solid var(--mint);margin-bottom:13px;padding:8px 12px;font-size:14px}
+#suite{padding:0;width:min(94vw,880px);max-width:none;color:var(--paper);max-height:94vh;max-height:94dvh;overscroll-behavior:contain}
+#suite button,#themeUndo{font-size:13px;min-height:36px;padding:7px 11px}
+#suite .primary,#suite #tour,#suite #callPlay{min-height:42px;font-size:14px}
+#suiteTitle{font-size:22px}
+#trackTotal{font:13px var(--mono);color:var(--mint)}
+#suite select{height:42px}
+.suiteHead,.suiteFoot{padding:12px 20px;background:#113143;position:sticky;z-index:3}
+.suiteHead{top:0;border-bottom:1px solid var(--line)}
+.suiteFoot{bottom:0;border-top:1px solid var(--line)}
+#scope{flex:1;min-width:12ch;color:var(--paper)}
+#suiteGrid{display:grid;gap:24px;grid-template-columns:1fr 1fr;padding:18px 20px}
+#suiteGrid>.stack{gap:11px}
+#call{display:grid;gap:6px;grid-template-columns:repeat(3,minmax(0,1fr)) auto}
+#call select{background:#143b49;color:var(--mint);font:600 18px var(--mono);padding:7px}
+.melodySwitch{align-self:center;margin-top:21px}
+#sample{background:#091f2c;border:1px solid var(--line);border-radius:9px;padding:12px;gap:9px}
+#sampleName{min-width:12ch;flex:1;overflow-wrap:anywhere;font-size:15px}
+#shape{display:flex;height:50px;align-items:flex-end;gap:1px;background:repeating-linear-gradient(to right,#123345 0%,#123345 12.5%,#0f2a3c 12.5%,#0f2a3c 25%);padding:4px 0}
+#shape span{flex:1;background:#40988c;border-radius:1px}
+#shape .quote{background:var(--mint)}
+#shape .active{background:var(--note);box-shadow:0 0 0 1px var(--note)}
+#themePlay{min-width:68px}
+#choices{border-block:1px solid var(--line);height:302px;overflow:auto;overscroll-behavior:contain;scrollbar-color:var(--line) transparent}
+#choices>div{display:flex;align-items:stretch;margin:4px 0;border:1px solid transparent;border-radius:7px}
+#choices .picked{background:#133b49;border-color:#4ab19c}
+#choices label{display:grid;place-items:center;padding:0 10px;cursor:pointer}
+#choices input{margin:0;width:18px;height:18px;accent-color:var(--mint)}
+#choices button{display:block;background:none;text-align:left;flex:1;min-width:0;padding:8px 5px;overflow-wrap:anywhere;border-color:transparent}
+#choices button[aria-pressed=true]{color:var(--mint)}
+#choices button:hover:enabled{border-color:var(--mint)}
+#choices small{display:block;font-size:12px;font-weight:450;margin-top:3px}
+#choices .written{color:var(--note)}
+#suiteGrid .row{gap:6px}
+#suiteGrid .buttons{gap:5px}
+#suiteGrid .row>.buttons{justify-content:flex-end}
+#suite #fromTrack{padding-inline:8px}
+#suite #callPlay{min-width:56px}
+#saveMaps{color:var(--mint)}
+@media(max-width:540px){
+ header>.buttons{display:grid;grid-template-columns:1fr 1fr;width:100%}
+ header>.buttons:has(#saveMaps[hidden]){grid-template-columns:1fr auto auto}
+ header>.buttons button{padding:7px 6px}
+ header{padding:12px 0}
+}
+@media(max-width:760px){
+ #suiteGrid{grid-template-columns:1fr;gap:14px;padding:12px}
+ #choices{height:auto;max-height:255px}
+ .suiteHead,.suiteFoot{padding:10px 12px}
+ #suiteGrid h2{font-size:15px}
+ #suite button{padding:6px 9px}
+ #call select{font-size:15px;padding:7px 3px}
+ #scope{font-size:12px}
+ #suite #applyTheme{font-size:13px}
+ #sample{padding:10px}
+ #shape{height:40px}
+}
+@media(max-width:370px){
+ #call{gap:3px}
+ #call select{font-size:13px}
+ #suite #fromTrack{font-size:12px}
+ #suiteGrid .row>.buttons{flex:1}
+ header>.buttons:has(#saveMaps[hidden]){grid-template-columns:1fr 1fr}
+ header>.buttons:has(#saveMaps[hidden]) #themeOpen{grid-column:1/-1}
+ #suiteGrid{padding:10px}
+ #suite #applyTheme{padding:6px}
+}
+</style>
+<header>
+ <strong><span>◆</span> Turntable / Sound</strong>
+ <div class=buttons>
+  <button id=themeOpen class=primary>Score the game</button>
+  <button id=undo>Undo</button>
+  <button id=save>Save JSON copy</button>
+  <button id=saveMaps hidden>Save all maps</button>
+ </div>
+</header>
+<div class=row id=scoreCopy>
+ <div><a href="Sound.html" style="color:var(--mint)" id=albumLink hidden>← All games</a> <strong id=sampleName></strong>
+ <p id=scopeNote>Save music only keeps your edits to the score and cues. A JSON copy includes level data.</p></div>
+ <button id=musicOnly>Save music only</button>
+</div>
+<style>#scoreCopy{margin:0 0 14px;gap:9px}#scoreCopy>div{flex:1 1 285px}#scoreCopy strong{margin-left:6px}#command{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<div id=themeReceipt class=row hidden>
+ <span role=status id=themeResult></span><button id=themeUndo>Undo theme</button>
+</div>
+<div id=saved role=status hidden><span id=where></span><code id=command></code></div>
+<div class=pick><button id=prev aria-label="Previous track">←</button><select id=track aria-label="Track"></select><button id=next aria-label="Next track">→</button></div>
+<main id=score>
+ <div class=stack>
+  <section class=stack id=audition>
+   <div class="row meta"><span id=file></span><span id=count></span></div>
+   <h1 id=title></h1>
+   <div class=take>
+    <label>Listen to<select id=part></select></label>
+    <button id=play class=primary>Play</button>
+   </div>
+   <div class=row id=summaryLine><label id=compareLabel class=check hidden><input type=checkbox id=original>Hear original</label><p id=summary></p></div>
+   <label>Mix<select id=mix><option value="-1">All four channels</option><option value=1>Lead · Pulse 2</option><option value=0>Reply · Pulse 1</option><option value=2>Bass · Wave</option><option value=3>Drums · Noise</option></select></label>
+   <div class=row><h2>Melody</h2><button id=blank>New 8-note loop</button><button id=expand hidden>Expand to 64</button></div>
+   <div class=row><p id=length></p><span id=progress class=meta></span></div>
+   <div id=bars aria-label="Eight bars of melody"></div>
+   <div class=buttons><span id=noteName></span><select aria-label="Pitch" id=pitch></select><button id=rest>Rest</button></div>
+   <p>Choose a step, then pick a pitch or a rest. To hear one row at a time, choose <b>Loop selected bar</b> and press Play.</p>
+  </section>
+  <section class=stack id=recordings>
+   <h2>Recorded in PyBoy</h2>
+   <p id=recordingHint>These short takes use the original score and Game Boy sound driver. They stay the same while you edit.</p>
+   <select id=clip aria-label="Original recording"></select>
+   <audio controls preload=metadata id=player></audio>
+   <div id=chip hidden></div>
+   <a id=wav download>Save this WAV</a>
+  </section>
+ </div>
+ <div class=stack>
+  <section class=stack>
+   <div class=row><h2>Arrangement</h2><button id=reset>Restore track</button></div>
+   <label>Theme<select id=song><option value=auto>Automatic</option></select></label>
+   <p id=custom hidden>Changing themes keeps your notes and cues. <button id=themeNotes>Use theme melody</button></p>
+   <div class=pair>
+    <label>Lead<select id=tone><option value="">Use theme</option></select></label>
+    <label>Drums<select id=groove><option value="">Use theme</option></select></label>
+   </div>
+   <label><span class=row>Tempo <output id=bpm></output></span><input id=tempo type=range min=8 max=28 step=1></label>
+   <label>Shift built-in notes<select id=transpose></select></label>
+   <label class=check><input type=checkbox id=vary>Vary the backing on each repeat</label>
+   <label>Notes<textarea id=notes spellcheck=false rows=3 placeholder="Use the theme’s melody"></textarea></label>
+   <p>Enter 8, 16, 32 or 64 notes from C3 to B6. Use # for a sharp and a dash for a rest. Leave blank to follow the theme.</p>
+  </section>
+  <section class=stack id=signals>
+   <div class=row><h2>Game cues</h2><label class=check><input type=checkbox id=fx>Play effects</label></div>
+   <div id=cues class=stack></div>
+   <p id=cueHelp>A cue can play one to four notes. Leave a field blank to use the theme’s cue.</p>
+  </section>
+ </div>
+</main>
+<footer><span>Browser playback approximates the chip. Downloads leave your original files alone.</span><span id=dirty></span></footer>
+<dialog id=suite aria-labelledby=suiteTitle>
+ <div class="row suiteHead">
+  <h2 id=suiteTitle>Score the game</h2>
+  <button id=themeCancel>Cancel</button>
+ </div>
+ <div id=suiteGrid>
+  <div class=stack>
+   <div class=row><h2>Your three notes</h2>
+    <div class=buttons><button id=fromTrack hidden>Reset</button><button id=idea>Another idea</button></div>
+   </div>
+   <div id=call>
+    <select id=call0 aria-label="First note"></select>
+    <select id=call1 aria-label="Second note"></select>
+    <select id=call2 aria-label="Third note"></select>
+    <button id=callPlay>Hear</button>
+   </div>
+   <p id=callHint></p>
+   <div class=pair>
+    <label>Game cues<select id=cueStyle>
+     <option value=answer>Echo the tune</option>
+     <option value=quick>Quick pair</option>
+     <option value=ripple>Ripple</option>
+     <option value=keep>Keep current</option>
+    </select></label>
+    <label class="check melodySwitch"><input type=checkbox id=withMelody checked>Write melody</label>
+   </div>
+   <div id=sample class=stack>
+    <div class=row><h2 id=sampleName></h2><button id=nextTake>Vary this track</button></div>
+    <div class=meta id=sampleKey></div>
+    <div id=shape aria-hidden=true></div>
+    <div class=take>
+     <label>Preview<select id=themePart></select></label>
+     <button id=themePlay class=primary>Play</button>
+    </div>
+    <label class=check><input type=checkbox id=before>Hear current version</label>
+   </div>
+  </div>
+  <div class=stack>
+   <div class=row><h2>Tracks <span id=trackTotal></span></h2><div class=buttons><button id=includeAll>All music</button><button id=excludeAll>None</button></div></div>
+   <p id=protect></p>
+   <div id=choices></div>
+   <button id=tour>Hear one bar per track</button>
+  </div>
+ </div>
+ <div class="row suiteFoot">
+  <p id=scope role=status></p>
+  <button id=applyTheme class=primary>Apply theme</button>
+ </div>
+</dialog>
+<dialog id=error>
+ <p id=reason></p>
+ <div id=repair class=stack hidden>
+  <label>Check your notes<textarea rows=5 spellcheck=false id=draft></textarea></label>
+  <input type=button value="Try again" id=retry>
+ </div>
+ <form method=dialog><button>Keep previous score</button></form>
+</dialog>
+<script>
+'use strict';
+const kit=/*KIT*/,$=id=>document.getElementById(id);
+const clone=obj=>JSON.parse(JSON.stringify(obj));
+/*VOICE*/
+/*VOICES*/
+const showChannels=chipDisplay($('chip'),$('player'));
+const tracks=kit.tracks,files=kit.files;
+const names={run:'Main theme',bar:'Loop selected bar',title:'Title',rush:'Faster movement',duel:'Battle',repeat:'Second pass',bridge:'Third pass',fill:'Fourth pass',win:'Victory',ending:'Finale',pickup:'Pickup',hurt:'Hit',clear:'Clear'};
+const cues={pickup:4,hurt:12,clear:8};
+const cueHelp=$('cueHelp').textContent;
+const sprint=t=>t.mode==='race'||t.mode==='flightway';
+function labelsFor(t){
+ if(t.mode==='race')return {pickup:'Gate',hurt:'Miss',clear:'Finish'};
+ if(t.mode==='flightway')return {pickup:'Ring',hurt:'Miss',clear:'Finish',rush:'Boost'};
+ if(t.mode==='depths')return {pickup:'Moth',hurt:'Blocked',clear:'Exit',rush:'Arch open',duel:'Briar in sight'};
+ return {}
+}
+const snapshots=tracks.map(t=>clone(t.setting));
+const historyList=tracks.map(()=>[]);
+const originalFiles=files.map(f=>clone(f.data));
+const pitches=['-',...Array.from({length:60},(_,i)=>'C C# D D# E F F# G G# A A# B'.split(' ')[i%12]+(2+Math.floor(i/12)))];
+const display=s=>s[0].toUpperCase()+s.slice(1);
+const option=(el,key,label)=>el.add(new Option(label,key));
+const current=()=>tracks[index],data=()=>compile({music:current().setting},current());
+let index=0,cell=0,playing=null,ac=null,animation=0;
+function at(file,path){return path.reduce((node,key)=>node[key],file)}
+function changed(i){return JSON.stringify(tracks[i].setting)!==JSON.stringify(snapshots[i])}
+function error(e,field,draft){
+ $('reason').textContent=e.message||String(e);
+ $('repair').hidden=!field;
+ if(field){
+  $('draft').value=draft;
+  $('retry').onclick=()=>{
+   $('error').close();
+   field.value=$('draft').value;
+   field.onchange()
+  }
+ }
+ $('error').showModal()
+}
+function edit(update,field){
+ const t=current(),old=t.setting;
+ let s=typeof old==='string'?{theme:['effects','off'].includes(old)?'auto':old}:clone(old);
+ try{
+  s=update(s)??s;
+  if(!Object.keys(s).length)s='auto';
+  compile({music:s},t);
+  if(JSON.stringify(old)!==JSON.stringify(s))historyList[index].push(clone(old));
+  setScore(s)
+ }catch(e){
+  const draft=field?.value;
+  paint();
+  error(e,field,draft)
+ }
+}
+function writeScore(i,s){
+ const t=tracks[i];t.setting=s;$('saved').hidden=true;
+ const dest=at(files[t.file].data,t.path),source=at(originalFiles[t.file],t.path);
+ if(changed(i))dest.music=clone(s);
+ else if(Object.hasOwn(source,'music'))dest.music=clone(source.music);
+ else delete dest.music
+}
+function setScore(s){
+ const loop=playing?.loop;
+ writeScore(index,s);
+ $('original').checked=false;
+ paint();
+ if(loop&&!$('play').disabled)sound('bar')
+}
+// A fast pitch change can cancel a source while WebKit is still waking
+// the audio context. A source that never started must not receive stop().
+const started=new WeakSet();
+function release(node){
+ node.onended=null;
+ if(started.has(node))node.stop();
+ node.disconnect()
+}
+function halt(){
+ cancelAnimationFrame(animation);
+ if(playing){release(playing);playing=null}
+ $('player').pause();$('play').textContent='Play';highlight(-1)
+}
+function highlight(i){
+ for(let j=0;j<64;j++)$('bars').children[j].classList.toggle('on',j===i);
+ $('progress').textContent=i<0?'':('Bar '+(1+(i>>3))+' / 8')
+}
+async function sound(part,pitch){
+ halt();
+ try{
+  const single=typeof part==='number'||part==='pitch';
+  const d=$('original').checked&&!single?new Uint8Array(current().original):data();
+  const mix=single?-1:Number($('mix').value);
+  if(pitch)d[16]=note(pitch);
+  const firstBar=cell>>3;
+  const pcm=previewScore(d,part,sprint(current()),mix,firstBar);
+  if(!ac)ac=new AudioContext();
+  const source=ac.createBufferSource();playing=source;
+  const buffer=ac.createBuffer(1,pcm.length,24000);
+  buffer.getChannelData(0).set(pcm);source.buffer=buffer;
+  source.loop=part==='bar';
+  source.connect(ac.destination);source.onended=()=>{if(playing===source)halt()};
+  await ac.resume();if(playing!==source)return;
+  const start=ac.currentTime;
+  source.start();started.add(source);
+  if(!single)$('play').textContent='Stop';
+  if(part==='bar'){
+   const tick=()=>{
+    if(playing!==source)return;
+    const i=firstBar*8+(Math.floor((ac.currentTime-start)*60/d[1])%8);
+    if(!$('bars').children[i].classList.contains('on'))highlight(i);
+    animation=requestAnimationFrame(tick)
+   };
+   tick()
+  }else if(['run','rush','duel','bridge','fill','repeat'].includes(part)){
+   const goal=['rush','duel'].includes(part)?d[1]-(d[1]>>2):d[1];
+   let i=-1,clock=0,pace=d[1];
+   const tick=()=>{
+    if(playing!==source)return;
+    while(i<63&&(ac.currentTime-start)*60>=clock){
+     if(pace>goal)pace--;
+     clock+=pace;highlight(++i)
+    }
+    animation=requestAnimationFrame(tick)
+   };
+   tick()
+  }
+ }catch(e){halt();error(e)}
+}
+function selectStep(i){
+ cell=i;
+ $('noteName').textContent='Step '+(i+1);
+ $('pitch').value=pitches[data()[16+i]];
+ for(let j=0;j<64;j++)$('bars').children[j].setAttribute('aria-pressed',String(j===i))
+}
+function setPitch(name){
+ const notes=current().setting.notes?.split(/\s+/).filter(Boolean)||Array.from(data().slice(16,80),n=>pitches[n]);
+ notes[cell%notes.length]=name;
+ edit(s=>{s.notes=notes.join(' ')});
+ if(name!=='-'&&!playing?.loop)sound('pitch',name)
+}
+function tempo(frames){$('bpm').textContent=frames?Math.round(1800/frames)+' BPM · '+frames+' frames':''}
+function selectClip(){
+ $('player').pause();const file=current().clips?.[$('clip').value];
+ showChannels(current().apu?.[$('clip').value]);
+ if(current().apu&&location.protocol==='file:'){
+  $('wav').removeAttribute('download');$('wav').target='_blank';$('wav').rel='noopener';
+  $('wav').textContent='Open WAV ↗'
+ }
+ if(file){$('player').src=file;$('wav').href=file}
+}
+function paint(){
+ halt();
+ const t=current(),file=files[t.file],s=t.setting,d=data();
+ const mode=typeof s==='string'?s:s.theme||'auto',music=!!(d[0]&1),fx=!!(d[0]&2);
+ const quiet=!music&&['flightway','depths'].includes(t.mode);
+ $('score').classList.toggle('quiet',quiet);
+ $('signals').hidden=quiet&&!fx;
+ $('cueHelp').textContent=quiet?'These cues follow the lighting. Choose a theme to edit the notes.':cueHelp;
+ $('track').value=index;$('title').textContent=t.title;
+ $('count').textContent=(index+1)+' / '+tracks.length;
+ $('file').textContent=file.label+(changed(index)?' · Edited':'');
+ $('song').value=mode;
+ $('song').options[0].textContent='Automatic · '+display(t.fallback);
+ $('tone').value=s.tone||'';$('groove').value=s.groove||'';
+ $('tempo').value=36-(d[1]||16);tempo(d[1]);
+ $('transpose').value=s.transpose||0;
+ $('vary').checked=!(d[3]&16);$('fx').checked=fx;
+ $('notes').value=s.notes||'';
+ $('custom').hidden=!s.notes;
+ const count=s.notes?.trim().split(/\s+/).length;
+ $('length').textContent=!music?'No music':!count?'Theme melody':count===64?'64 steps':count+' notes · repeats every '+(count>>3)+' bar'+(count===8?'':'s');
+ $('expand').hidden=!music||!count||count===64;
+ $('compareLabel').hidden=!music||!changed(index)||!(t.original[0]&1);
+ if($('compareLabel').hidden)$('original').checked=false;
+ const selected=$('part').value;
+ const labels=labelsFor(t);
+ for(const id of Object.keys(cues)){
+  const label=labels[id]||names[id];
+  $(id).parentNode.firstChild.textContent=label;
+  $(id+'Play').setAttribute('aria-label','Play '+label)
+ }
+ $('part').replaceChildren();$('clip').replaceChildren();
+ for(const [key,label] of Object.entries(names)){
+  if(t.clips?.[key])option($('clip'),key,labels[key]||label);
+  if(Object.hasOwn(cues,key)||key==='duel'&&sprint(t))continue;
+  if(['repeat','bridge','fill'].includes(key)&&!$('vary').checked)continue;
+  option($('part'),key,labels[key]||label)
+ }
+ const signals={start:'Start',boost:'Boost cue',brake:'Brake',loss:'Loss',turn:'Turn',step:'Footstep',briar:'Clear a briar',lamp:'Empty lamp'};
+ for(const [key,label] of Object.entries(signals))if(t.clips?.[key])option($('clip'),key,label);
+ $('part').value=Array.from($('part').options).some(item=>item.value===selected)?selected:'run';
+ $('recordings').hidden=!$('clip').options.length;
+ if(!$('recordings').hidden)selectClip();
+ for(const id of ['play','tone','groove','tempo','transpose','vary','fx','notes','pitch','rest','mix','part'])$(id).disabled=!music;
+ for(const [id,pos] of Object.entries(cues)){
+  const el=$(id);
+  el.value=s.cues?.[id]||'';
+  el.placeholder=Array.from(d.slice(pos,pos+4)).filter(Boolean).map(n=>pitches[n]).join(' ');
+  el.disabled=!music||!fx;$(id+'Play').disabled=!fx
+ }
+ $('summary').textContent=music?display(kit.tones[(d[2]>>2)&3])+' · '+(kit.grooves[(d[3]>>1)&7]==='none'?'No drums':display(kit.grooves[(d[3]>>1)&7])+' drums')+' · '+Math.round(1800/d[1])+' BPM':fx?'Effects only. Try a cue below.':'Silent. Pick a theme to begin.';
+ for(let i=0;i<64;i++){
+  const b=$('bars').children[i],n=d[16+i];
+  b.firstChild.textContent=n?pitches[n]:'·';
+  b.style.setProperty('--height',(n?Math.round((n-5)*100/55):0)+'%');
+  b.setAttribute('aria-label','Step '+(i+1)+' '+(n?pitches[n]:'rest'));
+  b.disabled=!music
+ }
+ selectStep(cell);
+ themeStatus();
+ $('reset').disabled=!changed(index);$('undo').disabled=!historyList[index].length;
+ const edited=new Set(tracks.filter((_,i)=>changed(i)).map(t=>t.file));
+ $('dirty').textContent=edited.size?edited.size+' file'+(edited.size>1?'s':'')+' edited':'';
+ for(let i=0;i<tracks.length;i++)$('track').options[i].textContent=tracks[i].title+(changed(i)?' · Edited':'')
+}
+function choose(i){
+ index=(i+tracks.length)%tracks.length;cell=0;
+ $('original').checked=false;$('mix').value=-1;$('saved').hidden=true;
+ paint()
+}
+for(const [i,t] of tracks.entries()){
+ const result=compile({music:t.setting},t);
+ if(!t.original.every((v,n)=>v===result[n]))throw Error('Score mismatch on '+t.title);
+ option($('track'),i,t.title)
+}
+for(const [id,items] of [['song',songNames],['tone',kit.tones],['groove',kit.grooves]]){
+ for(const item of items)option($(id),item,display(item))
+}
+option($('song'),'effects','Effects only');option($('song'),'off','Silent');
+for(let n=-5;n<=5;n++)option($('transpose'),n,n===0?'No shift':(n>0?'+':'')+n+' semitone'+(Math.abs(n)>1?'s':''));
+for(let i=0;i<=60;i++)if(!i||i>=13)option($('pitch'),pitches[i],i?pitches[i]:'Rest');
+for(let i=0;i<64;i++){
+ const button=document.createElement('button');button.append(document.createElement('span'));
+ button.onclick=()=>{
+  const previous=cell>>3;selectStep(i);
+  if(playing?.loop){if((cell>>3)!==previous)sound('bar');return}
+  const n=data()[16+i];
+  if(n)sound('pitch',pitches[n]);else halt()
+ };
+ $('bars').append(button)
+}
+for(const [id,pos] of Object.entries(cues)){
+ const row=document.createElement('div');row.className='cue';
+ const label=document.createElement('label'),input=document.createElement('input'),button=document.createElement('button');
+ label.textContent=names[id];input.type='text';input.id=id;input.spellcheck=false;
+ input.onchange=()=>edit(s=>{
+  const text=input.value.trim().toUpperCase();
+  if(text){s.cues??={};s.cues[id]=text}
+  else if(s.cues){delete s.cues[id];if(!Object.keys(s.cues).length)delete s.cues}
+ },input);
+ label.append(input);button.textContent='Play';button.id=id+'Play';button.setAttribute('aria-label','Play '+names[id]);button.onclick=()=>sound(pos);
+ row.append(label,button);$('cues').append(row)
+}
+$('track').onchange=()=>choose(Number($('track').value));
+$('prev').onclick=()=>choose(index-1);$('next').onclick=()=>choose(index+1);
+$('prev').disabled=$('next').disabled=tracks.length===1;
+$('blank').onclick=()=>{
+ cell=0;$('mix').value=-1;$('part').value='bar';
+ edit(s=>{s.notes='- - - - - - - -'})
+};
+$('expand').onclick=()=>edit(s=>{s.notes=Array.from(data().slice(16,80),n=>pitches[n]).join(' ')});
+$('themeNotes').onclick=()=>edit(s=>{delete s.notes});
+$('undo').onclick=()=>setScore(historyList[index].pop());
+$('reset').onclick=()=>edit(()=>clone(snapshots[index]));
+$('song').onchange=e=>edit(s=>{
+ const value=e.target.value;
+ if(['off','effects'].includes(value))return value;
+ s.theme=value
+});
+for(const id of ['tone','groove','tempo','transpose','vary','fx','notes']){
+ $(id).onchange=()=>edit(s=>{
+  const el=$(id);
+  if(id==='tempo')s.frames=36-Number(el.value);
+  else if(id==='vary')s.variation=el.checked;
+  else if(id==='fx')s.sfx=el.checked;
+  else if(id==='transpose')s.transpose=Number(el.value);
+  else if(!el.value.trim())delete s[id];
+  else s[id]=id==='notes'?el.value.trim().toUpperCase():el.value
+ },id==='notes'?$(id):null)
+}
+$('tempo').oninput=()=>tempo(36-Number($('tempo').value));
+$('pitch').onchange=()=>setPitch($('pitch').value);$('rest').onclick=()=>setPitch('-');
+$('play').onclick=()=>$('play').textContent==='Stop'?halt():sound($('part').value);
+$('part').onchange=$('mix').onchange=$('original').onchange=()=>{
+ if(current().clips?.[$('part').value]){
+  $('clip').value=$('part').value;selectClip()
+ }
+ if($('play').textContent==='Stop')sound($('part').value)
+};
+$('clip').onchange=selectClip;
+$('player').onplay=()=>{if(playing){release(playing);playing=null;$('play').textContent='Play';highlight(-1)}};
+function download(blob,name){
+ const url=URL.createObjectURL(blob);
+ const link=document.createElement('a');link.download=name;link.href=url;link.click();
+ setTimeout(()=>URL.revokeObjectURL(url),12000)
+}
+$('save').onclick=()=>{
+ const file=files[current().file];
+ download(new Blob([JSON.stringify(file.data,null,2)+'\n'],{type:'application/json'}),file.name);
+ const mode=current().mode;
+ if(kit.example){
+   $('where').textContent='This download contains the original '+kit.example.name+' level data with your score. To keep your own map edits, use Save music only.';
+   $('command').textContent='';$('saved').hidden=false;return
+ }
+ const [label,command]=mode==='race'
+  ?['Save the downloaded file as courses.json in your project. Then build the race.','python3 start.py race-build courses.json']
+  :mode==='flightway'||mode==='depths'
+  ?['Choose Open JSON in '+(mode==='flightway'?'Flight School':'Lantern')+' and select the download. For a verified build, save it as '+mode+'.json in a fresh folder.','python3 start.py '+mode+'-build "My copy/'+mode+'.json"']
+  :mode==='island'
+  ?['In a copy of your maps folder, replace '+file.label+' with this download. Keep the other maps in place. Then rebuild.','python3 start.py build maps']
+  :['Open this game’s Boards.html, choose Load music, select the downloaded JSON, then click Download .gbc. Or save it as project.json and build in a fresh folder.','python3 arcade.py build project.json -o Remix'];
+ $('where').textContent=label;$('command').textContent=command;$('saved').hidden=false
+};
+if(kit.example){
+ $('albumLink').hidden=false;$('sampleName').textContent=kit.example.name;
+ document.title=kit.example.name+' · Sound studio';
+ $('scopeNote').textContent='Editing the example. Save music only keeps your score changes. A JSON copy includes the example’s level data.';
+}
+$('musicOnly').onclick=()=>{
+ const changes=[];
+ tracks.forEach((t,i)=>{
+   if(!changed(i))return;
+   const name=(t.mode==='island'?'maps/':'')+files[t.file].label;
+   changes.push({target:[name,t.mode,t.path],music:t.setting})
+ });
+ $('saved').hidden=false;
+ if(!changes.length){
+   $('where').textContent='Change a note, theme or cue first. This saves only the tracks you edit.';
+   $('command').textContent='';return
+ }
+ const filename=(kit.example?.name||'Turntable').replaceAll(' ','-')+'.score.json';
+ download(new Blob([JSON.stringify({format:'Turntable Score 1',changes},null,2)+'\n'],{type:'application/json'}),filename);
+ const inKit=kit.example||kit.fromKit;
+ const source=kit.example?.source||(kit.islandSave?'Islands.json':'Draft/Project');
+ const input=kit.islandSave?' Name your Island Studio save Islands.json and put it beside the score.':kit.example?' For a remix, replace the ZIP with your Project folder.':' Replace Draft/Project with your own project folder.';
+ $('where').textContent='Saved '+changes.length+' edited track'+(changes.length===1?'':'s')+'. Put the file in the '+(inKit?'Field Kit':'Horizon')+' folder.'+input+' Keep the stage order. Each edit replaces a whole track, including cues. Use a fresh output name.';
+ $('command').textContent='python3 '+(inKit?'Horizon/':'')+'start.py remix "'+source+'" --score "'+filename+'" -o Rescored';
+};
+/*SUITE*/
+const themeStatus=openThemeEditor();
+setUpArchive();
+paint();
+</script>
+</html>

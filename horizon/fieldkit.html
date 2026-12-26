@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Turntable · Field Kit</title>
+<style>
+:root{color-scheme:dark;--text:#fffae9;--paper:#1d2430;--teal:#77e6c3;--ink:#111722;--muted:#c2cad1;--orange:#ffc971;--line:#38434e}
+*{box-sizing:border-box}
+body{margin:0 auto;width:min(1120px,92vw);color:var(--text);background:var(--ink);font:16px/1.45 system-ui,sans-serif}
+header,nav,.actions,footer{display:flex;flex-wrap:wrap;align-items:center;gap:16px}
+header,footer{justify-content:space-between;padding:20px 0;border-bottom:1px solid var(--line)}
+nav{font-size:14px}
+strong{font-size:20px;letter-spacing:-.05em}
+svg{vertical-align:middle;margin-right:10px}
+a{color:inherit;text-underline-offset:4px}
+a:hover{color:var(--orange)}
+button{color:inherit;background:transparent;font:inherit;cursor:pointer;padding:9px 13px;border:1px solid var(--line);border-radius:30px}
+button:hover{border-color:var(--teal)}
+button[aria-pressed=true]{background:var(--teal);color:var(--ink)}
+:focus-visible{outline:3px solid var(--orange);outline-offset:4px}
+h1,h2,p{margin:0}
+h1{letter-spacing:-.06em;font-size:clamp(36px,5.5vw,68px);line-height:1.05;margin:13px 0 17px;text-wrap:balance}
+h1 em{font-style:normal;color:var(--teal)}
+h2{font-size:clamp(25px,2.6vw,34px);line-height:1.06;letter-spacing:-.045em;margin:8px 0 12px}
+p{color:var(--muted);text-wrap:pretty}
+.intro{padding:35px 0}
+.intro p{max-width:760px;font-size:17px}
+small{font:bold 12px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.085em;color:var(--teal)}
+section{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,470px),1fr));gap:16px}
+article{display:flex;align-items:center;background:var(--paper);border-radius:12px;overflow:hidden;padding:16px;gap:20px}
+.scene{display:block;position:relative;flex:0 0 39%;overflow:hidden;border-radius:5px;background:#0b101a}
+img{display:block;width:100%;height:auto;image-rendering:pixelated;aspect-ratio:10/9}
+.scene span{position:absolute;top:8px;left:8px;background:#0b101ae8;color:white;border-radius:4px;padding:6px 12px;font:bold 14px system-ui}
+.scene:hover span,.scene:focus-visible span{background:var(--orange);color:var(--ink)}
+.text{flex:1}
+.text p{font-size:15px}
+.actions{gap:9px 13px;margin-top:17px;font-size:14px}
+.edit{display:inline-block;padding:9px 12px;border-radius:5px;background:var(--orange);color:var(--ink);font-weight:650;text-decoration:none}
+.edit:hover{background:var(--text);color:var(--ink)}
+aside{margin:32px 0;max-width:800px}#remix{margin-bottom:28px;max-width:800px}
+select,textarea{color:var(--text);background:var(--paper);border:1px solid var(--line);border-radius:8px;font:inherit;padding:10px}
+select{margin:0 8px}
+textarea{display:block;width:100%;resize:vertical;line-height:1.5;margin:14px 0}
+aside label{display:inline-block;margin-top:18px}
+aside .actions{margin:0 0 12px;font-size:16px}
+#copy{background:var(--teal);color:var(--ink);font-weight:bold}
+#copied{color:var(--teal)}
+footer{border:0;border-top:1px solid var(--line);font-size:14px;padding-bottom:40px}
+@media(max-width:540px){article{display:block}img{max-width:320px;margin:auto}.scene{margin-bottom:14px}.scene span{top:10px;left:10px}nav{gap:10px}.intro{padding:24px 0}nav a{font-size:13px}header{gap:10px}}
+@media(min-width:850px){article:first-child{grid-column:1/-1;gap:32px;padding:20px}article:first-child .scene{flex-basis:30%}article:first-child .text{max-width:520px}article:first-child h2{font-size:42px}}
+</style>
+<header><strong><svg width="34" height="32" viewBox="0 0 34 32" fill="none" stroke="#77e6c3" stroke-width="3" aria-hidden="true"><ellipse cx="17" cy="16" rx="15" ry="8" transform="rotate(-28 17 16)"/><circle cx="17" cy="16" r="3" fill="#77e6c3"/><path d="M3 26h9m-5-4v8" stroke="#ffc971"/></svg>Turntable</strong>
+<nav><a href="Guide.html">Field guide</a><a href="Player.html">Open a .gbc</a><a href="Tools/Terrain.html">Draw terrain</a><a href="Music/Sound.html">Sound studio</a><a href="#prompt">Use AI</a><button aria-pressed="false" id="motion">Play previews</button></nav></header>
+<main><div class="intro"><small>Field kit &nbsp; / &nbsp; Game Boy Color</small>
+<h1>Play a game. <em>Make it yours.</em></h1>
+<p>Pick a picture to play. You can watch a run and take over at any point. Everything here works offline.</p></div>
+<section aria-label="Games"><!--games--></section>
+<aside id="prompt">
+<small>Make a game with AI</small><h2>What would you change?</h2>
+<p>Open the Field Kit folder in Codex or your usual coding tool. Include the Horizon source folder if it’s separate. Choose a game, edit the prompt and paste it into chat.</p>
+<label>Start with <select id="title"><!--ideas--></select></label>
+<textarea id="request" rows="8" aria-label="Editable prompt" spellcheck="true"></textarea>
+<div class="actions"><button id="copy">Copy prompt</button><button id="reset">Reset idea</button><span id="copied" role="status"></span></div>
+<p>This starts from the original project. To keep a browser edit, save it inside the editor and give that file to your assistant too.</p></aside>
+<article id="remix">
+<a class="scene" href="Remix/Play.html" aria-label="Play Ember Wood"><img src="Remix/Ridge.png" width="160" height="144" alt="An autumn valley with a fox and a single star"><span>▶ Play</span></a>
+<div class="text"><small>Far Vale / A remix made with Codex</small><h2>Ember Wood</h2>
+<p>What happens if you trade four easy stars for one hidden behind a ridge? Watch the fox cross the river. Take over before the first landing and try to find a safe spot.</p>
+<div class="actions"><a class="edit" href="Remix/Play.html">Watch or play ↗</a><a download href="Remix/Ember%20Wood.gbc">.gbc</a><a download href="Remix/Project.zip">Project</a><a download href="Remix/Run.json">Run</a></div></div></article>
+</main>
+<footer><a href="LICENSE">Kit license</a><p>Players include the mGBA source and licenses. Press Enter for Start, X for A and Z for B.</p></footer>
+<!--downloads-->
+<script>
+if(location.protocol==='file:'&&typeof DecompressionStream==='function'){
+ for(const link of document.querySelectorAll('a[download]')){
+  const key=link.getAttribute('href'),data=document.getElementById('data-'+key);
+  if(!data)continue;
+  link.onclick=async ev=>{
+   if(ev.ctrlKey||ev.metaKey||ev.shiftKey||ev.altKey)return;
+   ev.preventDefault();
+   if(link.ariaBusy==='true')return;
+   link.ariaBusy='true';
+   try{
+    const raw=atob(data.textContent),bytes=new Uint8Array(raw.length);
+    for(let i=0;i<bytes.length;i++)bytes[i]=raw.charCodeAt(i);
+    const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const file=await new Response(stream).blob();
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(file);a.download=decodeURIComponent(key.split('/').pop());
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+   }catch{alert('Open '+decodeURIComponent(key)+' in the unzipped Field Kit folder.')}
+   finally{link.ariaBusy='false'}
+  };
+ }
+}
+const titles=document.getElementById('title'),request=document.getElementById('request'),statusLine=document.getElementById('copied');
+const drafts=new Map(),draftKey='turntable.drafts.'+location.pathname;
+function keepDrafts(){
+ const data={game:titles.value,drafts:[...drafts]};
+ try{sessionStorage.setItem(draftKey,JSON.stringify(data))}catch{
+   try{history.replaceState(data,'')}catch{}
+ }
+}
+function restoreDrafts(){
+ let saved=history.state;
+ try{saved=JSON.parse(sessionStorage.getItem(draftKey))||saved}catch{}
+ if(!saved||!Array.isArray(saved.drafts))return;
+ for(const pair of saved.drafts){
+   if(Array.isArray(pair)&&typeof pair[0]==='string'&&typeof pair[1]==='string')drafts.set(pair[0],pair[1]);
+ }
+ if([...titles.options].some(o=>o.value===saved.game))titles.value=saved.game;
+ promptForGame();
+}
+window.addEventListener('pageshow',restoreDrafts);
+function promptForGame(){
+ const name=titles.value;
+ request.value=drafts.get(name)??`Read Horizon’s SKILL.md. Run python3 Horizon/start.py remix "Projects/${name}.zip" -o Draft from the kit folder. Adjust the path to start.py if needed. Use a fresh folder and leave the original alone.
+
+${titles.selectedOptions[0].dataset.idea}
+
+Build the edited game and play it through in the emulator. Fix anything that gets in the way. Give me the .gbc, the editable project and a playable HTML replay.`;
+ statusLine.textContent='';
+}
+titles.onchange=()=>{promptForGame();keepDrafts()};
+request.oninput=()=>{drafts.set(titles.value,request.value);keepDrafts();statusLine.textContent=''};
+document.getElementById('reset').onclick=()=>{drafts.delete(titles.value);keepDrafts();promptForGame()};
+document.getElementById('copy').onclick=async()=>{
+ try{await navigator.clipboard.writeText(request.value);statusLine.textContent='Copied. Paste it into chat.'}
+ catch{request.focus();request.select();statusLine.textContent='Text selected. Use Copy on your device.'}
+};
+promptForGame();
+const button=document.querySelector('#motion');
+let all=false;
+for (const scene of document.querySelectorAll('.scene')){
+ const image=scene.querySelector('img'),still=image.src,loop=still.replace(/\.png$/,'.gif');
+ function show(){image.src=all||(!matchMedia('(prefers-reduced-motion:reduce)').matches&&scene.matches(':hover,:focus-visible'))?loop:still}
+ for(const ev of ['mouseenter','mouseleave','focus','blur'])scene.addEventListener(ev,show);
+ button.addEventListener('preview',show)
+}
+button.onclick=()=>{all=!all;button.setAttribute('aria-pressed',String(all));button.textContent=all?'Stop previews':'Play previews';button.dispatchEvent(new Event('preview'))};
+</script>
+</html>

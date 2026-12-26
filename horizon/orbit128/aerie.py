@@ -7,8 +7,8 @@ import numpy as np
 from .render import _DEEP, _INK, _LIGHT, _PATH, _ROCK, _SURF, _WATER
 
 # Each strip wraps through a complete revolution. The sun travels 256
-# pixels, the distant range 384 and the near islands 512. A space preserves
-# the more distant layer. Keep the pixel art in sync with terrain.js.
+# pixels, the distant range 512 and the near islands 768. The range moves
+# by exactly one tile every two views, reusing patterns while turning.
 _KEEP = """
                 oooo
                 oo
@@ -132,26 +132,40 @@ def _aerie_layers():
     return sky, peaks, town
 
 
-def panorama(shift, lift):
-    x = np.arange(256)
+@lru_cache(maxsize=8)
+def _swells(band):
     # Repeated swells grow longer towards the viewer.
     pixels = np.full((224, 256), _WATER, np.uint8)
     for y in range(80, 224, 8):
         phase = (y * 13 // 8) % 11
         length = 1 + (y - 80) // 36
         for u in range(0, 256, 8):
-            seed = ((u - shift) // 8 + phase * phase + phase // 2) % 8
+            seed = (u // 8 + band + phase * phase + phase // 2) % 8
             if seed == 0:
                 pixels[y, u + 1 : u + 3 + length] = _DEEP
                 pixels[y + 1, u : u + length] = _SURF
             elif seed == 3:
                 pixels[y + 5, u + 2 : u + 3 + length] = _DEEP
+    return pixels
+
+
+def panorama(shift, lift, layers=None):
+    # Shift one whole tile per ground view. Every depth now advances
+    # every angle (2, 4, 6 and 8 pixels at 128 views).
+    pixels = _swells((-shift // 4) % 8).copy()
+    x = np.arange(256)
     dest = pixels[: 76 - lift]
     # Compress the sky towards the horizon as the lens pulls back.
     y = np.arange(76 - lift)
-    row = y + lift - np.maximum(0, 64 - y) * lift // 16
-    for layer, offset in zip(_aerie_layers(), (shift // 2, 3 * shift // 4, shift)):
-        lit = layer[np.maximum(0, row)[:, None], (x - offset) % layer.shape[1]]
+    row = np.maximum(0, y + lift - np.maximum(0, 64 - y) * lift // 16)
+    horizon = _aerie_layers() if layers is None else layers
+    for layer, offset in zip(horizon, (shift // 2, shift, 3 * shift // 2)):
+        # Wrap whole scanlines, then pick the projected rows once. The
+        # far and near strips can have different repeat periods.
+        width = layer.shape[1]
+        left = -offset % width
+        strip = np.tile(layer, (1, (left + 255) // width + 1))
+        lit = strip[row, left : left + 256]
         np.copyto(dest, lit, where=lit != 255)
     # A broken taper of light follows the sun on the water.
     for k, w in (
@@ -166,6 +180,8 @@ def panorama(shift, lift):
         (24, 2),
         (31, 2),
     ):
+        if layers is not None and k < 9:
+            continue
         i = (x - shift // 2 - 117 + 128 + k * 7 % 9 - 4) % 256 - 128
         pixels[67 + k - lift, abs(i) < w] = _LIGHT if k < 12 else _SURF
     return pixels

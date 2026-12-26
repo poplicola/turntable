@@ -1,0 +1,121 @@
+{
+  "rule": "gather",
+  "theme": "meadow",
+  "hero": "scout",
+  "item": "key",
+  "views": 128,
+  "camera": "perspective",
+  "auto_walk": false,
+  "colors": {
+    "water": "#2978d8",
+    "path": "#ffcc72"
+  },
+  "bridges": [
+    {
+      "x": 7,
+      "z": 7,
+      "bearing": 1
+    }
+  ],
+  "story": {
+    "intro": [
+      "FIND THREE KEYS",
+      "B RIGHT FOR A BRIDGE"
+    ],
+    "ending": [
+      [
+        "THE WATER RECEDES",
+        "CLIMB TO THE TOWER"
+      ]
+    ]
+  },
+  "frequency": "",
+  "heights": [
+    "000000000000000",
+    "000000000000000",
+    "000011111000000",
+    "000112120010000",
+    "000122110011000",
+    "000121100012100",
+    "000111000011100",
+    "000000000000000",
+    "000010000001000",
+    "000010000112100",
+    "000000111221100",
+    "000000012110000",
+    "000000001010000",
+    "000000000000000",
+    "000000000000000"
+  ],
+  "title": "MOSSWATER",
+  "map": [
+    "~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~",
+    "~~~~.^...~~~~~~",
+    "~~~...T>~.^.~~~",
+    "~~~..^.=~..*.~~",
+    "~~~..===~^=..~~",
+    "~~~.*=.~~.=..~~",
+    "~~~..==+===.~~~",
+    "~~~^..~.=@^.~~~",
+    "~~~..~~.=...H~~",
+    "~~~~.~..=....~~",
+    "~~~~~~..*...~~~",
+    "~~~~~~~~.^^~~~~",
+    "~~~~~~~~~~~~~~~",
+    "~~~~~~~~~~~~~~~"
+  ],
+  "cinema": {
+    "zoom": true,
+    "flight": null,
+    "shots": [],
+    "smooth": true,
+    "pocket": true
+  },
+  "scenery": "garden",
+  "reflections": true,
+  "framing": "sweep",
+  "music": {
+    "theme": "harbor",
+    "frames": 17,
+    "notes": "D4 - A4 B4 - F#4 E4 - G4 B4 - A4 - D4 - - B4 - D5 - A4 F#4 E4 - G4 - F#4 E4 D4 - A3 - C#4 E4 - A4 B4 - C#5 - D5 - A4 B4 F#4 - E4 - G4 B4 A4 - D5 - B4 A4 F#4 - E4 F#4 D4 - - -",
+    "cues": {
+      "pickup": "D5 A5 B5",
+      "clear": "D4 A4 B4 D5",
+      "hurt": "A3 F3 D3"
+    }
+  },
+  "medal": "shortest",
+  "cutaway": true,
+  "terrain": "highlands",
+  "art": {
+    "hero": [
+      "....oo.....oo...",
+      "...oxxo...oxxo..",
+      "...oxxxoooxxxo..",
+      "...oxxxxxxxxxo..",
+      "...oxxxx+xxxxxoo",
+      "...oxx++o++o+++o",
+      "...o+++oo++oo+oo",
+      ".oo.o+++++oo+o..",
+      "o++ooox++++oo...",
+      "o++oxxooooooo...",
+      "oxxoxoxx++xxo...",
+      ".oxxoo+x++x+o...",
+      "..oxxoxxxxxxo...",
+      "...oooxxxxooo...",
+      "..ooo+xo.ox+oo..",
+      "...oooooooooo..."
+    ],
+    "item": [
+      "..oooo..",
+      ".o++++o.",
+      "o++oo+xo",
+      "o+xoo+xo",
+      ".ox++xo.",
+      "..o+xo..",
+      "..o+xxo.",
+      "..ooooo."
+    ]
+  }
+}

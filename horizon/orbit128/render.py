@@ -28,6 +28,64 @@ from PIL import Image, ImageDraw
     _WOOD,
     _ROOF,
 ) = range(13)
+_ABYSS, _MIST = 13, 14
+_WATER_BANDS = {
+    "aerie": ("204578", "609bb8"),
+    "garden": ("125068", "3eb8b2"),
+    "glacier": ("1e2a68", "6478c8"),
+    "tempest": ("201c50", "486898"),
+    "caldera": ("802538", "f05430"),
+}
+# Palette 0 is common to the moving surface. Fit the other six to each
+# landscape separately, keeping a single palette set across the orbit.
+_COAST = {
+    "aerie": [
+        # Keep the pennant red when it crosses the distant waterline.
+        [_DEEP, _MIST, _SURF, _ROOF],
+        [_INK, _SURF, _DEEP, _ROCK],
+        [_INK, _ROCK, _SHADE, _GRASS],
+        [_TREE, _SHADE, _GRASS, _PATH],
+        [_INK, _ROCK, _PATH, _LIGHT],
+        [_INK, _ROCK, _LIGHT, _ROOF],
+    ],
+    "garden": [
+        [_INK, _SURF, _ROCK, _LIGHT],
+        [_INK, _DEEP, _SURF, _ROCK],
+        [_INK, _SHADE, _GRASS, _PATH],
+        # A whole pine can share a tile with open water.
+        [_INK, _WATER, _SHADE, _GRASS],
+        [_INK, _ROCK, _GRASS, _PATH],
+        [_INK, _LIGHT, _ROOF, _MIST],
+    ],
+    "glacier": [
+        [_INK, _ROCK, _TREE, _PATH],
+        [_INK, _SHADE, _GRASS, _PATH],
+        [_INK, _LIGHT, _ROOF, _MIST],
+        # Keep dark water in the gaps between ice shelves. Open water
+        # still has the bright cyan foam in palette 0.
+        [_INK, _ABYSS, _ROCK, _SHADE],
+        [_INK, _DEEP, _ROCK, _LIGHT],
+        # Keep the shaded roof face red when the spire crosses the snow.
+        [_INK, _WOOD, _LIGHT, _ROOF],
+    ],
+    "tempest": [
+        [_INK, _ROCK, _GRASS, _PATH],
+        [_INK, _DEEP, _SURF, _ROCK],
+        [_TREE, _SHADE, _GRASS, _PATH],
+        [_INK, _MIST, _WOOD, _ROOF],
+        [_INK, _DEEP, _LIGHT, _ROOF],
+        # A strip of grass and the foam below it often share one tile.
+        [_INK, _GRASS, _SURF, _MIST],
+    ],
+    "caldera": [
+        [_INK, _SHADE, _GRASS, _PATH],
+        [_INK, _DEEP, _ROCK, _MIST],
+        [_INK, _ROCK, _PATH, _LIGHT],
+        [_INK, _DEEP, _SURF, _ABYSS],
+        [_INK, _LIGHT, _ROOF, _MIST],
+        [_INK, _ROCK, _TREE, _SHADE],
+    ],
+}
 _SWATCHES = {
     "garden": "103040 106068 188898 70e8d8 4898b0 106040 289058 88d858 f8e8a0 f8b458 fff8ca a83938 f85850",
     "glacier": "171840 383878 3848a0 48d8f8 6080c8 222860 7098e8 d8f8ff f8f0b0 f8b870 fffff8 901848 f84068",
@@ -163,7 +221,7 @@ _GROUPS = {
 def _is_rolling(world):
     return (
         world.get("camera") == "perspective"
-        and world.get("terrain") == "rolling"
+        and world.get("terrain") in ("rolling", "highlands")
         and world["theme"] != "orbit"
     )
 
@@ -172,11 +230,29 @@ def _is_city(world):
     return world.get("scenery") == "city"
 
 
+def coastal_palette(world):
+    """An explicit seven-palette override always owns its original 13 inks."""
+    return world.get("scenery") in _WATER_BANDS and "inkSets" not in world
+
+
+def _green_hills(world):
+    return world.get("terrain") == "highlands" and world.get("scenery") in (
+        "garden",
+        "aerie",
+    )
+
+
 def _colors(world):
     colors = _SWATCHES[world.get("scenery", world["theme"])].split()
+    if _green_hills(world):
+        colors[_TREE : _SUN + 1] = ("105048", "309850", "78d040", "c0f870")
     for name, value in world.get("colors", {}).items():
         colors[_OVERRIDE[name]] = value.lstrip("#")
-    table = np.array([list(bytes.fromhex(s)) for s in colors], dtype=np.uint8)
+    if coastal_palette(world):
+        colors.extend(_WATER_BANDS[world["scenery"]])
+    table = (
+        np.frombuffer(bytes.fromhex("".join(colors)), np.uint8).reshape(-1, 3).copy()
+    )
     # A custom meadow or ice field needs its own shadow color.
     if (
         not _is_city(world)
@@ -186,6 +262,28 @@ def _colors(world):
         table[_SHADE] = (
             table[_GRASS].astype(int) * 5 + table[_TREE].astype(int) * 2
         ) // 7
+    if coastal_palette(world) and "water" in world.get("colors", {}):
+        table[_ABYSS] = (
+            table[_WATER].astype(int) * 5 + table[_INK].astype(int) * 2
+        ) // 7
+        table[_MIST] = (
+            table[_WATER].astype(int) * 5 + table[_SURF].astype(int) * 2
+        ) // 7
+    if (
+        coastal_palette(world)
+        and world["scenery"] == "tempest"
+        and world["theme"] == "meadow"
+    ):
+        # Under storm clouds, keep the tufts close to the local grass
+        # color so a few bright pixels can't look like a section of trail.
+        table[_SUN] = (3 * table[_GRASS].astype(int) + table[_SUN]) // 4
+    if world.get("shading") == "fields":
+        # An unused sun swatch can jump between white and ochre as the
+        # tile fit changes. Use an available highlight without changing
+        # any entry in the author's seven palettes.
+        inks = world.get("inkSets") or groups(world)
+        if not any(_SUN in row for row in inks) and any(_PATH in row for row in inks):
+            table[_SUN] = table[_PATH]
     return table
 
 
@@ -199,12 +297,30 @@ def groups(world):
             profile = "rolling"
         else:
             profile += "3d"
-    return _GROUPS.get(world.get("scenery", profile), _GROUPS["aerie"])
+    sets = _GROUPS.get(world.get("scenery", profile), _GROUPS["aerie"])
+    if coastal_palette(world):
+        sets = [[_ABYSS, _WATER, _SURF, _MIST], *_COAST[world["scenery"]]]
+        if _green_hills(world):
+            sets = [
+                sets[0],
+                [_INK, _SURF, _ROCK, _LIGHT]
+                if world["scenery"] == "garden"
+                else [_DEEP, _ROCK, _PATH, _LIGHT],
+                [_INK, _DEEP, _SURF, _ROCK],
+                # One tile can cover the riverbank and the water beneath it.
+                [_TREE, _SHADE, _GRASS, _ABYSS],
+                [_INK, _SHADE, _GRASS, _PATH],
+                [_TREE, _SHADE, _GRASS, _SUN],
+                [_INK, _LIGHT, _ROOF, _GRASS],
+            ]
+    return sets
 
 
-def palettes(world):
+def palettes(world, colors=None):
     """Seven fixed palettes for all views of this world."""
-    return _colors(world)[world.get("inkSets", groups(world))]
+    if colors is None:
+        colors = _colors(world)
+    return colors[world.get("inkSets", groups(world))]
 
 
 # Rounded corners on exposed land, square corners where adjoining cells meet.
@@ -290,6 +406,20 @@ def _texture(grid, heights, theme, rolling=False):
         mask = terrain.copy()
         if shade is not None:
             terrain.paste(_SHADE, (0, 0, _SIZE, _SIZE), shade)
+        # Cast shadows underneath trails so long silhouettes never cut a route.
+        for z, row in enumerate(grid):
+            for x, c in enumerate(row):
+                if c not in "^#TH" or (not rolling and upper[z][x] != level):
+                    continue
+                u, v = x * _UNIT + 12, z * _UNIT + 12
+                extent = {"^": 19, "#": 13, "H": 22, "T": 26}[c]
+                if rolling:
+                    paint.ellipse((u - 7, v - 5, u + extent * 2 // 3, v + 9), _TREE)
+                else:
+                    paint.ellipse(
+                        (u - 9, v - 7, u + extent, v + 13),
+                        _TREE if theme == "city" else _SHADE,
+                    )
         # Map-anchored tufts and daisies, fixed in map space across views.
         for z, row in enumerate(grid):
             for x, c in enumerate(row):
@@ -363,19 +493,6 @@ def _texture(grid, heights, theme, rolling=False):
                     elif (3 * x + z) % 5 < 2:
                         paint.line((u - 5, v - 2, u - 2, v - 2), _LIGHT, 2)
                         paint.point((u + 4, v + 2), _LIGHT)
-        for z, row in enumerate(grid):
-            for x, c in enumerate(row):
-                if c not in "^#TH" or (not rolling and upper[z][x] != level):
-                    continue
-                u, v = x * _UNIT + 12, z * _UNIT + 12
-                extent = {"^": 19, "#": 13, "H": 22, "T": 26}[c]
-                if rolling:
-                    paint.ellipse((u - 7, v - 5, u + extent * 2 // 3, v + 9), _TREE)
-                else:
-                    paint.ellipse(
-                        (u - 9, v - 7, u + extent, v + 13),
-                        _TREE if theme == "city" else _SHADE,
-                    )
         surfaces.append(
             (np.where(np.asarray(mask) != 255, np.asarray(terrain), 255), radius2)
         )
@@ -434,10 +551,32 @@ _SWEEP = (
 )
 
 
-def _lens(level, sweep=False):
+@lru_cache(maxsize=32)
+def _coastal(grid):
+    # Follow the player more closely on compact islands. At the corners
+    # of a full 13x13 map, cap the projected radius at 108px out of 128.
+    radius = sqrt(
+        max(
+            (x - 7) ** 2 + (z - 7) ** 2
+            for z, row in enumerate(grid)
+            for x, tile in enumerate(row)
+            if tile != "~"
+        )
+    )
+    cells = sum(tile != "~" for row in grid for tile in row)
+    close = min(1, max(0, (60 - cells) / 20))
+    width = min(14 + close, 108 * sqrt(1 - (radius / 17) ** 2) / max(1, radius))
+    return (
+        _Lens(17, width, 5.5 + 0.75 * close, 7 + close, 99, 0),
+        _Lens(24, 10, 6, 5, 96, 2),
+        _SWEEP[2],
+    )
+
+
+def _lens(level, sweep=False, grid=None):
     if not 0 <= level <= 2:
         raise ValueError("Lens must be between 0 and 2")
-    lenses = _SWEEP if sweep else _LENSES
+    lenses = _coastal(grid) if sweep and grid else _SWEEP if sweep else _LENSES
     i = int(level)
     if i == level:
         return lenses[i]
@@ -492,9 +631,9 @@ def _water(theme, c, s, view):
 
 
 def _sample(texture, c, s, across, along):
-    u = np.rint(180 + c * across + s * along).astype(int)
-    v = np.rint(180 - s * across + c * along).astype(int)
-    sample = texture[v.clip(0, _SIZE - 1), u.clip(0, _SIZE - 1)]
+    u = np.rint(180 + c * across + s * along).astype(np.int32)
+    v = np.rint(180 - s * across + c * along).astype(np.int32)
+    sample = texture.ravel()[(v * _SIZE + u).clip(0, texture.size - 1)]
     sample[(u < 0) | (v < 0) | (u >= _SIZE) | (v >= _SIZE)] = 255
     return sample
 
@@ -554,8 +693,9 @@ def _ground(
     rolling=False,
     dawn=False,
     aerie=False,
+    highlands=False,
+    relief=False,
 ):
-    yy, xx = np.ogrid[:224, :256]
     if theme == "city":
         pixels = _harbor()[:, (np.arange(256) - shift) % 512].copy()
     elif theme == "orbit":
@@ -576,8 +716,9 @@ def _ground(
         if not aerie and theme not in ("orbit", "city"):
             _horizon(pixels, shift, round(view.sky), dawn)
         if rolling:
-            return _rolling(grid, heights, c, s, theme, pixels, view)
-        return _relief(grid, heights, c, s, theme, pixels, xx, yy, view)
+            return _rolling(grid, heights, c, s, theme, pixels, view, highlands, relief)
+        return _relief(grid, heights, c, s, theme, pixels, view)
+    yy, xx = np.ogrid[:224, :256]
     for h, (texture, radius2) in enumerate(_texture(grid, heights, theme)):
         # Same bounding disk as the perspective camera, at fixed magnification.
         radius = radius2**0.5
@@ -613,22 +754,36 @@ def _ground(
 
 
 def _starfield(pixels, shift):
-    # A distant sky repeats twice, two planets pass behind it, and near stars
-    # complete two wraps per orbit. All three layers close at the seam.
+    # Far stars move at a quarter of the planet layer's speed. Near stars
+    # have a 256-pixel period, so two copies fill the whole planet strip.
+    far, near = _space_layers()
+    start = -(shift // 4) % 128
+    sky = far[:, start : start + 256]
+    np.copyto(pixels, sky, where=sky != 255)
+    start = -shift % 512
+    sky = near[:, start : start + 256]
+    np.copyto(pixels, sky, where=sky != 255)
+
+
+@lru_cache(maxsize=1)
+def _space_layers():
+    far = np.full((224, 128), 255, np.uint8)
+    pixels = np.full((224, 512), 255, np.uint8)
     for j in range(14):
         for i in range(8):
             n = (i * 19 + j * 29 + i * j * 5) % 41
-            x = (i * 16 + (n * 5) % 16 + shift // 4) % 128
+            x = (i * 16 + (n * 5) % 16) % 128
             y = j * 16 + (n * 11) % 16
-            pixels[y, x::128] = _SURF if n < 15 else _DEEP
+            far[y, x] = _SURF if n < 15 else _DEEP
     for j in range(30):
-        x = (j * 99 + 53 + shift) % 256
+        x = (j * 99 + 53) % 256
         y = (j * 73 + 32) % 218 + 3
         if j % 5 == 0:
             pixels[y - 2 : y + 3, x] = _SURF
             pixels[y, [(x - 1) % 256, (x + 1) % 256]] = _SURF
         pixels[y, x] = _LIGHT
 
+    pixels[:, 256:] = pixels[:, :256]
     # A ring passes behind the far hemisphere and over the near one.
     yy, xx = np.indices((53, 83))
     u, v = xx - 41, yy - 26
@@ -644,12 +799,8 @@ def _starfield(pixels, shift):
     tilt = 4 * v - u
     ring = u * u + tilt * tilt
     track = (ring >= 30**2) & (ring <= 39**2) & ((radius > 21**2) | (tilt >= 0))
-    x = (xx + 86 + shift) % 512
+    x = xx + 86
     y = yy + 20
-    valid = x < 256
-    x, y, track, ring, radius, body = (
-        a[valid] for a in (x, y, track, ring, radius, body)
-    )
     pixels[y, x] = np.where(
         track,
         np.where((ring >= 35**2) & (ring < 37**2), _WOOD, _SUN),
@@ -657,10 +808,10 @@ def _starfield(pixels, shift):
     )
     # The opposite hemisphere frames a second, cold moon.
     yy, xx = np.indices((35, 35))
-    x = (xx + 360 + shift) % 512
+    x = xx + 360
     y = yy + 26
     u, v = xx - 17, yy - 17
-    mask = (x < 256) & (u * u + v * v <= 16**2)
+    mask = u * u + v * v <= 16**2
     crater = (
         ((u + 8) ** 2 + (v + 3) ** 2 <= 8)
         | ((u - 4) ** 2 + (v + 2) ** 2 <= 12)
@@ -672,22 +823,30 @@ def _starfield(pixels, shift):
     )
     color[(~shadow) & (u * u + v * v > 13**2)] = _LIGHT
     pixels[y[mask], x[mask]] = color[mask]
+    return np.tile(far, (1, 3)), np.concatenate((pixels, pixels[:, :256]), axis=1)
+
+
+@lru_cache(maxsize=1)
+def _facets():
+    x = np.arange(256)
+    k = np.arange(1, 18)[:, None]
+    facet = ((x + k) // 12) % 2 == 0
+    return np.where(
+        (k >= 6) & facet,
+        np.where(k <= 12, _DEEP, _TREE),
+        np.where(k > 7, _TREE, _ROCK),
+    ).astype(np.uint8)
 
 
 def _keels(pixels, land):
     # Erode each projected scanline as the island descends into shadow.
-    # This layer sits behind all walking surfaces and bridge spans.
-    x = np.arange(256)
+    # Shift the destination slice and paint each facet in depth order.
     hull = land.copy()
-    for k in range(1, 18):
+    for k, colors in enumerate(_facets(), 1):
         if k >= 3:
             hull[:, 1:-1] &= hull[:, :-2] & hull[:, 2:]
             hull[:, 0] = hull[:, -1] = False
-        mask = _down(hull, k)
-        facet = ((x + k) // 12) % 2 == 0
-        pixels[mask] = _TREE if k > 7 else _ROCK
-        if k >= 6:
-            pixels[mask & facet] = _DEEP if k <= 12 else _TREE
+        np.copyto(pixels[k:], colors, where=hull[:-k])
 
 
 def _horizon(pixels, shift, lift, dawn=False):
@@ -805,55 +964,65 @@ def _rays(view, radius2):
     return d, scale, across, _UNIT * d, base, 128 - half
 
 
-def _rolling(grid, heights, c, s, theme, pixels, view):
+def _rolling(grid, heights, c, s, theme, pixels, view, highlands=False, relief=False):
     """Walk through depth planes. Fill the span up to the next depth sample."""
-    field, surface, dx, dz = _hills(grid, heights, theme)
+    if highlands:
+        from .highlands import surface as lit_surface
+
+        field, surface = lit_surface(grid, heights, theme, relief)
+    else:
+        field, surface, dx, dz = _hills(grid, heights, theme)
     radius2 = _texture(grid, heights, theme, True)[0][1]
     d, scale, across, along, bottom, left = _rays(view, radius2)
-    u = np.rint(180 + c * across + s * along).astype(int)
-    v = np.rint(180 - s * across + c * along).astype(int)
+    u = np.rint(180 + c * across + s * along).astype(np.int32)
+    v = np.rint(180 - s * across + c * along).astype(np.int32)
     valid = (u >= 0) & (u < _SIZE) & (v >= 0) & (v < _SIZE)
-    u = u.clip(0, _SIZE - 1)
-    v = v.clip(0, _SIZE - 1)
-    valid &= surface[v, u] != 255
+    texel = (v * _SIZE + u).clip(0, surface.size - 1)
+    samples = surface.ravel()[texel]
+    valid &= samples != 255
+    heights_at = field.ravel()[texel]
     y = np.rint(
-        view.baseline + (view.depth * d - view.rise * field[v, u] / 256) * scale
-    ).astype(int)
+        view.baseline + (view.depth * d - view.rise * heights_at / 256) * scale
+    ).astype(np.int32)
     # A water sample after dry land marks the lip of the bank.
     shore = valid & ~np.roll(valid, -1, axis=0)
     end = np.where(shore, bottom, np.roll(y, -1, axis=0))
     row, col = np.nonzero(valid & (end > y))
-    # Camera-left light on the gradient. Pasture markings stay in map space.
-    u, v = u[row, col], v[row, col]
-    h = field[v, u]
-    xg = dx[v, u]
-    zg = dz[v, u]
-    gx = round(13 * c + 9 * s)
-    gz = round(-13 * s + 9 * c)
-    light = (gx * xg + gz * zg) // 16 - (xg * xg + zg * zg) // 210 + h // 20
-    # Meadow patches are anchored to the map. Snow and lava need clear silhouettes.
-    if theme == "meadow":
-        checks = ((u + 18) // 40 + (v + 18) // 40) % 2
-        light += 33 * checks - 16
-    tone = np.select(
-        [light < -85, light < -9, light > 40], [_TREE, _SHADE, _SUN], _GRASS
-    ).astype(np.uint8)
-    color = np.where(surface[v, u] == _GRASS, tone, surface[v, u])
+    color = samples[row, col]
+    if not highlands:
+        u, v = u[row, col], v[row, col]
+        # Camera-left light on the gradient. Pasture markings stay in map space.
+        h = field[v, u]
+        xg = dx[v, u]
+        zg = dz[v, u]
+        gx = round(13 * c + 9 * s)
+        gz = round(-13 * s + 9 * c)
+        light = (gx * xg + gz * zg) // 16 - (xg * xg + zg * zg) // 210 + h // 20
+        # Meadow patches are anchored to the map. Snow and lava need clear silhouettes.
+        if theme == "meadow":
+            checks = ((u + 18) // 40 + (v + 18) // 40) % 2
+            light += 33 * checks - 16
+        tone = np.select(
+            [light < -85, light < -9, light > 40], [_TREE, _SHADE, _SUN], _GRASS
+        ).astype(np.uint8)
+        color = np.where(color == _GRASS, tone, color)
 
-    run = end[row, col] - y[row, col]
+    start = y[row, col]
+    run = end[row, col] - start
     idx = np.repeat(np.arange(len(row)), run)
     offset = np.arange(len(idx)) - np.repeat(run.cumsum() - run, run)
     row, col = row[idx], col[idx]
-    screen = y[row, col] + offset
+    screen = start[idx] + offset
     visible = (screen >= 0) & (screen < 224)
     cap = shore[row, col] & (offset >= 1)
-    face = np.where(offset * 3 >= run[idx] * 2, _INK, _ROCK)
-    layers = np.where(cap, face, color[idx])
+    edge, bank = (_TREE, _SHADE) if highlands else (_INK, _ROCK)
+    layers = color[idx]
+    layers[cap] = np.where(offset[cap] * 3 >= run[idx[cap]] * 2, edge, bank)
     depth = np.full(pixels.shape, -100.0, float)
-    dst = (screen[visible], col[visible] + left)
+    dst = screen[visible] * pixels.shape[1] + col[visible] + left
     # Several slopes can overlap. Choose the nearest sample explicitly.
     front = np.full(pixels.shape, -1, int)
-    np.maximum.at(front, dst, np.flatnonzero(visible))
+    np.maximum.at(front.ravel(), dst, np.flatnonzero(visible))
     land = front >= 0
     nearest = front[land]
     pixels[land] = layers[nearest]
@@ -862,36 +1031,51 @@ def _rolling(grid, heights, c, s, theme, pixels, view):
     return pixels, depth
 
 
-def _relief(grid, heights, c, s, theme, pixels, xx, yy, view):
+@lru_cache(maxsize=24)
+def _slice_rays(view, h, radius2):
+    """Inverse perspective for a terrace is independent of its bearing."""
+    # Invert row = (depth*d - rise*h) * distance/(distance-d).
+    row = np.arange(224) - view.baseline
+    distance = view.distance
+    d = (distance * (row + view.rise * h) / (view.depth * distance + row))[:, None]
+    scale = distance / (distance - d)
+    valid = d[:, 0] ** 2 <= radius2
+    half = int(view.width * np.max(np.sqrt(radius2 - d[valid] ** 2) * scale[valid])) + 1
+    cols = slice(max(0, 128 - half), 129 + half)
+    across = (np.arange(256)[None, cols] - 128) * (_UNIT / view.width) / scale[valid]
+    return d, scale, valid, cols, across, _UNIT * d[valid]
+
+
+def _relief(grid, heights, c, s, theme, pixels, view):
     """Invert the camera on each horizontal slice. Depth is positive toward the viewer."""
     depth = np.full(pixels.shape, -100.0, float)
-    row = yy[:, 0] - view.baseline
-    distance = view.distance
     slices = _texture(grid, heights, theme)
     for h, (texture, radius2) in enumerate(slices):
-        # Invert row = (depth*d - rise*h) * distance/(distance-d).
-        d = (distance * (row + view.rise * h) / (view.depth * distance + row))[:, None]
-        scale = distance / (distance - d)
-        # Cull empty rows and columns before the expensive rotated lookup.
-        valid = d[:, 0] ** 2 <= radius2
-        half = (
-            int(view.width * np.max(np.sqrt(radius2 - d[valid] ** 2) * scale[valid]))
-            + 1
-        )
-        window = valid, slice(max(0, 128 - half), 129 + half)
-        across = (xx[:, window[1]] - 128) * (_UNIT / view.width) / scale[valid]
-        along = _UNIT * d[valid]
+        d, scale, valid, cols, across, along = _slice_rays(view, h, radius2)
         top = np.full_like(pixels, 255)
-        top[window] = _sample(texture, c, s, across, along)
+        top[valid, cols] = _sample(texture, c, s, across, along)
         land = top != 255
         if not h and theme == "orbit":
             _keels(pixels, land)
         # Extend each exposed edge to the layer below at its actual depth.
         # Only projected rows and columns can contain a cliff edge.
         edges = land[:-1] & ~land[1:]
-        iy, ix = np.nonzero(edges[valid[:-1], window[1]])
+        iy, ix = np.nonzero(edges[valid[:-1], cols])
         iy = np.flatnonzero(valid)[iy]
-        ix += window[1].start
+        ix += cols.start
+        if theme not in ("orbit", "city"):
+            # Surface normals from the unrotated terrain. West-facing
+            # cliffs catch the last light, eastern walls sit in shadow.
+            across = (ix - 128) * (_UNIT / view.width) / scale[iy, 0]
+            along = _UNIT * d[iy, 0]
+            tx = np.rint(180 + c * across + s * along).astype(int)
+            tz = np.rint(180 - s * across + c * along).astype(int)
+            west = texture[tz, tx - 5] != 255
+            east = texture[tz, tx + 5] != 255
+            bright = ~west & east
+            ledge = west & ~east
+            # A single vertical seam at each cell boundary.
+            seam = np.where(west == east, tx, tz) % _UNIT < 2
         if h and theme not in ("orbit", "city"):
             # One scanline beyond the lip, is there ground on the next
             # lower terrace? Use the local grass shade for those embankments.
@@ -909,27 +1093,39 @@ def _relief(grid, heights, c, s, theme, pixels, xx, yy, view):
         lengths = np.rint(scale[iy, 0] * (view.rise if h else view.rise / 2)).astype(
             int
         )
-        for offset in range(1, min(15 if h else 6, lengths.max(initial=0)) + 1):
-            mask = (lengths >= offset) & (iy + offset < 224)
-            y, x = iy[mask], ix[mask]
-            end = y + lengths[mask]
-            path = (top[y, x] == _PATH) & (pixels[end.clip(0, 223), x] == _PATH)
-            shadow = offset * 3 > lengths[mask] * 2
-            if not h and theme == "city":
-                pixels[y + offset, x] = np.where(shadow, _INK, _ROCK)
-                if offset == 1:
-                    pixels[y + offset, x] = _SHADE
-            elif h and theme not in ("orbit", "city"):
-                ramp = slopes[mask]
-                face = np.where(ramp, _SHADE, _ROCK)
-                face = np.where(
-                    shadow & (lengths[mask] >= 6), np.where(ramp, _TREE, _INK), face
-                )
-                pixels[y + offset, x] = np.where(path & trails[mask], _PATH, face)
+        # Form each column of the cliff once. Preserve row order because
+        # a path may meet a previously drawn lower ledge.
+        trail = None
+        stop = min(15 if h else 6, lengths.max(initial=0))
+        offsets = np.arange(1, stop + 1)[:, None]
+        shadow = offsets * 3 > lengths * 2
+        if theme not in ("orbit", "city"):
+            face = np.where(ledge, _DEEP, _ROCK)
+            ambient = (shadow | seam) & (lengths >= 4)
+            colors = np.where(ambient, _INK, face)
+            if stop:
+                colors[0, bright] = _PATH
+            if h:
+                moss = np.where(ledge | ambient, _TREE, _SHADE)
+                colors = np.where(slopes, moss, colors)
+                trail = trails & (top[iy, ix] == _PATH)
+        else:
+            colors = np.where(shadow, _INK, _ROCK)
+            if stop and theme == "city" and not h:
+                colors[0] = _SHADE
             else:
-                pixels[y + offset, x] = np.where(
-                    path & (offset % 3 == 1), _PATH, np.where(shadow, _INK, _ROCK)
-                )
+                trail = top[iy, ix] == _PATH
+        # Clipping and destinations do not depend on the underlying color.
+        end = (iy + lengths).clip(0, 223)
+        span = np.minimum(lengths, 223 - iy)
+        for offset, face in enumerate(colors, 1):
+            mask = span >= offset
+            y, x = iy[mask], ix[mask]
+            if trail is not None and (
+                theme not in ("orbit", "city") or offset % 3 == 1
+            ):
+                face[trail & (pixels[end, ix] == _PATH)] = _PATH
+            pixels[y + offset, x] = face[mask]
             depth[y + offset, x] = d[y, 0]
         np.copyto(pixels, top, where=land)
         np.copyto(depth, d, where=land)
@@ -1264,13 +1460,14 @@ class _Scene:
         # above a level-three block at the far corner of the map.
         x, y = self.point(0, 0, 26)
         tip = y - max(3, round(6 * self.scale * self.relief))
-        span = max(3, round(7 * self.scale * self.relief))
+        span = min(8, max(3, round(7 * self.scale * self.relief)))
         self.base.line((x, y, x, tip), _INK)
         self.base.polygon(
             [(x + 1, tip), (x + span, tip + span // 3), (x + 1, tip + 2 * span // 3)],
             _ROOF,
         )
         self.base.point((x, tip), _LIGHT)
+        return x, tip, span
 
     def peak(self):
         rim = [(-8, -2), (-4, -7), (4, -7), (8, 0), (4, 6), (-3, 7)]
@@ -1426,10 +1623,82 @@ def _reflect(pixels, water, overlay, left, top, line, city):
     pixels[yy[wet], xx[wet]] = color[wet]
 
 
-def indexed_render(world, angle, actors=None, lens=0):
+@lru_cache(maxsize=64)
+def _shelf(dawn, night):
+    # Long horizontal streaks of reflected sky at the horizon. Nearer
+    # ripples are larger; darkness grows towards the viewer.
+    light = np.full((224, 256), _WATER, np.uint8)
+    light[:dawn] = _MIST
+    light[night:] = _ABYSS
+    for y, x, stroke in (
+        (dawn - 2, 0, _WATER),
+        (dawn + 1, 6, _MIST),
+        (dawn + 3, 21, _MIST),
+        (night - 4, 2, _ABYSS),
+        (night - 1, 7, _ABYSS),
+        (night + 2, 0, _WATER),
+        (night + 5, 16, _WATER),
+    ):
+        for i in range(x, 256, 32):
+            light[y, i : i + 18] = stroke
+    return light
+
+
+def _shimmer(pixels, foreground, view):
+    surf = pixels.copy()
+    ocean = foreground < -90
+    shelf = _shelf(round(84 - view.sky), round(131 - view.sky))
+    clear = ocean & (pixels == _WATER)
+    np.copyto(surf, shelf, where=clear)
+    # Only darken open water. Preserve foam, trails and reflections.
+    land = ~ocean
+    pool = _down(land, 3) | _down(land, 6)
+    surf[clear & pool] = _ABYSS
+    # Keep ripples inside the surface palette.
+    below = round(78 - view.sky)
+    surf[below:][ocean[below:] & (pixels[below:] == _DEEP)] = _ABYSS
+    return surf
+
+
+@lru_cache(maxsize=8)
+def _coordinates(grid, heights, terrain, highlands=False, relief=False):
+    """Cache world positions and non-water cells for the entire camera path."""
+    z, x = np.indices((15, 15), dtype=float)
+    cells = [
+        (u, v, mark)
+        for v, row in enumerate(grid)
+        for u, mark in enumerate(row)
+        if mark != "~"
+    ]
+    height = np.zeros((15, 15), float)
+    if highlands:
+        from .highlands import surface
+
+        hill = surface(grid, heights, terrain, relief)[0]
+    else:
+        hill = _hills(grid, heights, terrain)[0] if terrain else None
+    for u, v, mark in cells:
+        if mark != "+":
+            height[v, u] = (
+                int(hill[v * 24 + 12, u * 24 + 12]) / 256
+                if terrain
+                else int(heights[v][u])
+            )
+    return x.ravel() - 7, z.ravel() - 7, height.ravel(), cells
+
+
+def indexed_render(world, angle, actors=None, lens=0, *, flags=None):
     """Swatch-indexed panorama and [225,2] foot positions at the selected perspective lens."""
-    view = _lens(lens, world.get("framing") == "sweep")
     grid = tuple(world["map"])
+    coastal = coastal_palette(world)
+    highlands = world.get("terrain") == "highlands"
+    relief = world.get("shading") == "fields"
+    if highlands:
+        from . import highlands as hills
+
+        view = hills.lens(grid, lens)
+    else:
+        view = _lens(lens, world.get("framing") == "sweep", grid if coastal else None)
     from .world import cable
 
     tram = cable(world)
@@ -1451,8 +1720,6 @@ def indexed_render(world, angle, actors=None, lens=0):
     c, s = round(cos(t), 14), round(sin(t), 14)
     perspective = world.get("camera") == "perspective"
     rolling = _is_rolling(world)
-    if rolling:
-        field = _hills(grid, heights, world["theme"])[0]
     city = _is_city(world)
     pixels = _ground(
         grid,
@@ -1466,6 +1733,8 @@ def indexed_render(world, angle, actors=None, lens=0):
         rolling,
         world.get("cinema", {}).get("light") == "dawn",
         world.get("scenery") if not city else None,
+        highlands,
+        relief,
     )
     if perspective:
         pixels, depth = pixels
@@ -1477,40 +1746,44 @@ def indexed_render(world, angle, actors=None, lens=0):
         foreground = depth.copy()
         if world.get("reflections") and lens < 1.75:
             water = (depth < -90) & (pixels == _WATER)
-    canvas = Image.fromarray(pixels)
-    draw = ImageDraw.Draw(canvas)
-    feet = []
-    distances = []
+    else:
+        canvas = Image.fromarray(pixels)
+        draw = ImageDraw.Draw(canvas)
+    east, south, levels, cells = _coordinates(
+        grid, heights, world["theme"] if rolling else None, highlands, relief
+    )
+    distances = east * s + south * c
+    side = east * c - south * s
+    if perspective:
+        scales = view.distance / (view.distance - distances)
+        columns = np.rint(128 + view.width * side * scales).clip(0, 255)
+        rows = np.rint(
+            view.baseline + (view.depth * distances - view.rise * levels) * scales
+        ).clip(0, 223)
+    else:
+        columns = np.rint(128 + 12 * side)
+        rows = np.rint(112 + 8 * distances - 4 * levels)
+    xy = np.column_stack((columns, rows)).astype(np.uint8)
+    feet = xy.tolist()
     objects = []
     lanes = []
     cutaway = perspective and world.get("cutaway")
-    for z, row in enumerate(grid):
-        for x, tile in enumerate(row):
-            h = 0 if tile in "~+" else int(heights[z][x])
-            if rolling and tile not in "~+":
-                h = int(field[z * 24 + 12, x * 24 + 12]) / 256
-            along = (x - 7) * s + (z - 7) * c
-            if perspective:
-                scale = view.distance / (view.distance - along)
-                u = round(128 + view.width * ((x - 7) * c - (z - 7) * s) * scale)
-                v = round(view.baseline + (view.depth * along - view.rise * h) * scale)
-                u, v = max(0, min(u, 255)), max(0, min(v, 223))
-                distances.append(along)
-            else:
-                u = round(128 + 12 * ((x - 7) * c - (z - 7) * s))
-                v = round(112 + 8 * along - 4 * h)
-            feet.append((u, v))
-            if tile == "+" and any(
-                a["x"] == x
-                and a["z"] == z
-                and angle != a["bearing"] * (world["views"] // 4)
-                for a in world.get("bridges", [])
-            ):
-                continue
-            if cutaway and tile in ".=+@*>":
-                lanes.append((x, z, tile))
-            if tile in "+^#HT":
-                objects.append((tile != "+", along, x, z, tile, u, v))
+    locks = {(b["x"], b["z"]): b["bearing"] for b in world.get("bridges", [])}
+    quarter = world.get("views", 32) // 4
+    for x, z, tile in cells:
+        if (
+            tile == "+"
+            and not highlands
+            and (x, z) in locks
+            and angle != quarter * locks[x, z]
+        ):
+            continue
+        if cutaway and tile in ".=+@*>":
+            lanes.append((x, z, tile))
+        if tile in "+^#HT":
+            k = 15 * z + x
+            u, v = feet[k]
+            objects.append((tile != "+", float(distances[k]), x, z, tile, u, v))
     for _, along, x, z, tile, u, v in sorted(objects):
         if perspective:
             # Rasterize architecture at its final size so a one-pixel edge
@@ -1522,13 +1795,42 @@ def indexed_render(world, angle, actors=None, lens=0):
                 or (tile in "TH" and (city or world["theme"] != "orbit"))
                 or (tile == "#" and heights[z][x] == "3")
             )
-            stamp = Image.new("L", (48, 88), 255)
-            scene = _Scene(ImageDraw.Draw(stamp), 24, 68, c, s, scale if vector else 1)
+            crown = highlands and tile == "^" and world["theme"] != "frost"
+            if not crown:
+                stamp = Image.new("L", (48, 88), 255)
+            pen = None if crown else ImageDraw.Draw(stamp)
+            scene = _Scene(pen, 24, 68, c, s, scale if vector else 1)
         else:
             scene = _Scene(draw, u, v, c, s)
         amount = 1
+        if coastal and lanes and tile == "^":
+            # Preserve the pine on the skyline. Shorten only where a
+            # marked lane is behind it at the same projected elevation.
+            amount = 1.0
+            for a, b, mark in lanes:
+                if mark == "." or (x - a) * s + (z - b) * c <= 0:
+                    continue
+                fx, fy = feet[15 * b + a]
+                amount = min(
+                    amount,
+                    max(0, (abs(u - fx) - 2) / 8, (v - fy - 8) / 14, (fy - v) / 6),
+                )
+            scale *= 0.76 + 0.24 * amount
+            if vector:
+                scene.scale = scale
         if lanes and tile in "HT":
             amount = _cutaway(lanes, x, z, tile, c, s, lens)
+            if coastal and tile == "H":
+                # Elevation can hide the player even when two map cells
+                # look far apart. Check actual projected clearance too.
+                for a, b, marker in lanes:
+                    if marker != "@" or (x - a) * s + (z - b) * c < 0:
+                        continue
+                    fx, fy = feet[15 * b + a]
+                    clearance = max(
+                        0, (abs(u - fx) - 7) / 12, (v - fy - 9) / 13, (fy - v - 11) / 10
+                    )
+                    amount = min(amount, clearance)
             if city:
                 scene.scale *= 0.80 + 0.20 * amount
             elif tile == "T":
@@ -1536,17 +1838,31 @@ def indexed_render(world, angle, actors=None, lens=0):
                 scene.relief = 0.32 + 0.68 * amount
             else:
                 scene.scale *= 0.49 + 0.51 * amount
+                if coastal:
+                    scene.relief = 0.55 + 0.45 * amount
+        if highlands and tile == "T":
+            scene.scale = min(scene.scale, 1.4)
+            scene.relief = min(scene.relief, 1.07 / scene.scale)
         if tile == "+":
-            scene.bridge(
-                [
-                    _value(grid, a, b) in ".=+@*>" and int(heights[b][a]) <= 1
-                    for a, b in _adjacent(x, z)
-                ]
-            )
+            links = [
+                _value(grid, a, b) in ".=+@*>" and int(heights[b][a]) <= 1
+                for a, b in _adjacent(x, z)
+            ]
+            if highlands:
+                turns = (
+                    abs((angle / quarter - locks[x, z] + 2) % 4 - 2)
+                    if (x, z) in locks
+                    else 0
+                )
+                hills.bridge(scene, links, view, side[z * 15 + x], along, turns)
+            else:
+                scene.bridge(links)
         elif city and tile in "TH":
             scene.skyscraper(tile, (x + 2 * z) % 3, amount)
         elif world["theme"] == "orbit" and tile in "TH^":
             scene.orbital(tile)
+        elif highlands and tile == "^" and world["theme"] != "frost":
+            plane = hills.crown(scene, (x + z) % 3)
         elif rolling and tile == "^" and world["theme"] != "frost":
             scene.broadleaf((x + z) % 3)
         elif tile == "^":
@@ -1557,19 +1873,32 @@ def indexed_render(world, angle, actors=None, lens=0):
             else:
                 scene.rock()
         elif tile == "T":
-            scene.tower()
+            scene.relief = min(scene.relief, 2 / scene.scale)
+            pole, top, span = scene.tower()
+            if flags is not None:
+                flags.append((u + pole - 24, v + top - 68, span))
         elif tile == "H":
-            scene.home()
+            if highlands:
+                hills.hut(scene)
+            else:
+                scene.home()
         if perspective:
-            scale = 1 if vector else scale
-            plane = np.asarray(stamp)
+            if not crown:
+                plane = np.asarray(stamp)
             left = max(0, u - 22)
             right = min(256, u + 23)
             top = max(0, v - 64)
             bottom = min(224, v + 18)
-            sx = np.rint((np.arange(left, right) - u) / scale).astype(int) + 24
-            sy = np.rint((np.arange(top, bottom) - v) / scale).astype(int) + 68
-            overlay = plane[sy.clip(0, 87)[:, None], sx.clip(0, 47)]
+            if vector:
+                # These objects were rasterized at their projected size.
+                # Even the unclipped overlay fits inside the stamp.
+                overlay = plane[
+                    top - v + 68 : bottom - v + 68, left - u + 24 : right - u + 24
+                ]
+            else:
+                sx = np.rint((np.arange(left, right) - u) / scale).astype(int) + 24
+                sy = np.rint((np.arange(top, bottom) - v) / scale).astype(int) + 68
+                overlay = plane[sy.clip(0, 87)[:, None], sx.clip(0, 47)]
             visible = (overlay != 255) & (depth[top:bottom, left:right] <= along + 0.65)
             if world.get("reflections") and lens < 1.75:
                 water[top:bottom, left:right][visible] = False
@@ -1579,13 +1908,14 @@ def indexed_render(world, angle, actors=None, lens=0):
                 )
                 if tile in "HT^" and line < 224:
                     _reflect(pixels, water, overlay, left, top, line, city)
-            pixels[top:bottom, left:right][visible] = overlay[visible]
+            np.copyto(pixels[top:bottom, left:right], overlay, where=visible)
             if tile != "+":
                 foreground[top:bottom, left:right][visible] = along
     if tram:
         # Perspective towers and two strands strung above the chasm.
         a, b = feet[tram[0]], feet[tram[-1]]
-        height = round(24 * view.width / 12)
+        # Match the fixed 24-pixel ground tether and 18-pixel survey cab.
+        height = round(24 * _lens(lens, world.get("framing") == "sweep").width / 12)
         marks = Image.fromarray(pixels)
         wire = ImageDraw.Draw(marks)
         for k, ink in ((1, _INK), (0, _LIGHT)):
@@ -1599,11 +1929,12 @@ def indexed_render(world, angle, actors=None, lens=0):
             wire.rectangle((x - 2, top - 4, x, top - 2), _SUN)
             wire.line((x - 5, y + 1, x + 5, y + 1), _INK)
         pixels = np.asarray(marks)
-    xy = np.asarray(feet, dtype=np.uint8)
+    if perspective and coastal:
+        pixels = _shimmer(pixels, foreground, view)
     if actors is not None and perspective:
         # One tile base per square. Three scales and three clipping heights
         # leave two tiles free for the direction marker, without extra DMA.
-        along = np.asarray(distances)
+        along = distances
         scale = (view.width / 12) * view.distance / (view.distance - along)
         tier = np.where(scale < 18 / 20.5, 2, np.where(scale < 18 / 16.5, 1, 0))
         u, v = xy.astype(int).T
@@ -1616,6 +1947,9 @@ def indexed_render(world, angle, actors=None, lens=0):
         nearer = foreground[rows, cols[:, None, :]] > along[valid, None, None] + 0.65
         coverage = nearer.reshape(-1, 2, 15).sum(axis=2)
         clip[valid] = np.where(coverage[:, 1] >= 8, 2, coverage[:, 0] >= 8)
+        if highlands:
+            # Let only a solid foreground obstruction cover the boots.
+            clip[valid] = coverage[:, 1] >= 11
         if city:
             # Preserve the rider and parcel above a four-row wheel shadow.
             # The deck override below still masks an actual underpass.

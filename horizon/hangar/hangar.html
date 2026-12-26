@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Flight School · Turntable</title>
+<style>
+*{box-sizing:border-box}
+:root{background:#e8eee8;color:#0f3035;font:16px/1.45 system-ui,sans-serif;--ink:#123239;--green:#006650;--paper:#fbfcf4;--orange:#af371f;--soft:#436064}
+body{max-width:1250px;padding:20px 4%;margin:auto}
+.bar,header,.buttons{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.bar,header{justify-content:space-between}
+header{border-bottom:2px solid var(--ink);padding-bottom:13px}
+header b{color:var(--green);font:900 18px ui-monospace,monospace;letter-spacing:.04em}
+h1{font-size:clamp(38px,7vw,64px);letter-spacing:-.065em;line-height:1.05;margin:22px 0 6px}
+h2{font-size:20px;line-height:1.15;letter-spacing:-.025em;margin:0}
+p{color:var(--soft);margin:.5em 0 .9em;font-size:15px}
+button,input,select{border:1px solid #9cadaa;background:var(--paper);border-radius:7px;padding:10px;color:var(--ink);font:650 15px/1.35 system-ui,sans-serif;min-width:0}
+button,select{cursor:pointer}
+button:hover{border-color:#01262b;background:#d7e3db}
+button:disabled{opacity:.38;cursor:default}
+button:focus-visible,canvas:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #199875;outline-offset:1px}
+#launchROM,#verify{background:var(--green);color:white;border-color:transparent}
+#export{background:var(--ink);color:white}
+main{display:grid;grid-template-columns:1.1fr 1fr;gap:16px;margin:14px 0}
+section{border:1px solid #cad5ca;border-radius:13px;padding:16px;background:var(--paper);min-width:0}
+label,small,output{font:700 13px/1.4 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.025em}
+label{display:block;min-width:0}
+input,select{background:white;width:100%;margin-top:4px;display:block;font-size:16px}
+input[type=text]{text-transform:uppercase}
+input[type=range]{accent-color:var(--green);padding:0;margin:8px 0 10px;height:18px;cursor:pointer}
+.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin:12px 0}
+#plan{display:block;width:100%;aspect-ratio:2.2;border-radius:9px;cursor:crosshair;touch-action:none}
+#rings{display:flex;gap:5px;flex-wrap:wrap;margin:10px 0}
+#rings button{flex:1;padding:6px;min-width:32px}
+#rings button[aria-pressed=true]{background:var(--orange);color:white}
+.monitor{background:#14373b;color:white;border-color:#14373b}
+.monitor p,.monitor small{color:#cbe0d3}
+.monitor h2{color:#ffdc84}
+#native{display:block;background:#0a191d;width:min(100%,435px);height:auto;image-rendering:pixelated;border-radius:4px;margin:15px auto}
+#log{margin:10px 0}
+#log button{text-align:left;margin-bottom:5px;color:inherit;background:#1e4c4e;width:100%;font:650 14px/1.35 ui-monospace,monospace;overflow-wrap:anywhere}
+#log button.warn{color:#ffda96}
+#message{color:var(--orange);font-weight:650;min-height:22px}
+#shift{margin-top:8px}
+#stats{color:#ffda96}
+#trail{font-weight:600}
+#course{grid-template-columns:1.2fr 1fr 1fr;margin-top:18px}
+@media(max-width:800px){main{grid-template-columns:1fr}#course{grid-template-columns:1fr 1fr}#course label:first-child{grid-column:1/-1}#course button{padding:7px}body{padding:16px 3%}section{padding:12px}button{font-size:14px;padding:9px 8px}.fields{gap:7px}label,small,output{font-size:12px}input,select{padding:8px 4px}#shift{gap:5px}}
+[hidden]{display:none!important}
+.tabBar{display:flex;background:#e1eae3;border-radius:9px;padding:4px;margin:0 0 16px}
+.tabBar button{flex:1;background:transparent;border:0}
+.tabBar [aria-pressed=true]{color:white;background:var(--green)}
+#landTools h3{font-size:16px;margin:0}
+#landTools .bar button{font-size:14px;padding:7px 10px}
+#landGallery{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#landGallery button{min-width:0;padding:3px 3px 6px;font-size:14px;overflow:hidden}
+#landGallery button[aria-pressed=true]{border-color:var(--green);box-shadow:inset 0 0 0 2px var(--green)}
+#landGallery canvas,#smallFlight{display:block;width:100%;image-rendering:pixelated;border-radius:4px;margin-bottom:4px}
+#landTools.editing #landGallery{grid-template-columns:repeat(4,minmax(0,1fr))}
+#landTools.editing #landGallery button{font-size:12px}
+.worldShape{grid-template-columns:1.15fr 1fr auto;align-items:end}
+#worldSliders{display:grid;grid-template-columns:1fr 1fr;gap:2px 18px}
+#worldColors{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:6px 0 19px}
+#worldColors input{padding:3px;height:38px;cursor:pointer}
+#worldColors label::after{content:"";display:block;height:6px;border-radius:2px;margin-top:4px;background:var(--ramp)}
+#pathWorld{display:block;width:100%;height:135px;margin:8px 0;border-radius:6px;cursor:crosshair;touch-action:none}
+.riverBar{margin:4px 0 20px}
+.riverBar span{font-size:14px;color:var(--soft);flex:1 1 150px}
+#landTools .riverBar button{border-color:var(--green);color:var(--green)}
+select{min-height:39px}
+#ridgeWorld,#stampWorld{display:block;width:100%;border-radius:6px;touch-action:none;cursor:crosshair;image-rendering:pixelated}
+#ridgeWorld{margin:8px 0 16px;height:84px}
+.stampEditor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);gap:16px;margin:8px 0}
+.stampEditor>div:last-child{display:flex;flex-direction:column;justify-content:space-between;gap:6px}
+#sharedFields{border-top:1px solid #cad5ca;padding-top:14px}
+#anotherView{display:block;padding:6px 10px}
+.mobileFlight{margin:8px 0 12px;background:var(--ink);padding:9px;border-radius:8px;justify-content:space-around}
+#peekGate{display:block;color:#ffdc84;margin-bottom:8px}
+#smallFlight{width:min(160px,55%);margin:0}
+@media(max-width:800px){#anotherView{display:none}}
+@media(max-width:530px){header .buttons{display:grid;width:100%;grid-template-columns:1fr 1fr}header .buttons button{width:100%}}
+@media(min-width:801px){
+  .mobileFlight{display:none}
+  .monitor{position:sticky;top:12px;align-self:start}
+}
+@media(max-width:430px){
+  #landTools.editing #landGallery{gap:4px}
+  #landTools.editing #landGallery button{font-size:11px;padding:3px}
+  #worldColors{gap:5px}
+  #worldColors label{font-size:11px}
+  .worldShape{gap:5px}
+  .worldShape button{font-size:13px;padding:10px 5px}
+}
+</style>
+<header><b>✈ TURNTABLE</b><div class="buttons"><button id="loadProject">Open JSON</button><input hidden type="file" id="import" accept=".json" style="display:none"><button id="saveProject">Save JSON</button><button id="export">Download .gbc</button></div></header>
+<h1>Flight School</h1>
+<p>Place the rings, draw a landscape and try your route. Use the D-pad to fly. Hold A to boost or B to slow down.</p>
+<div id="course" class="fields">
+<label>Cartridge title<input type="text" id="name" maxlength="15"></label>
+<label>Edit route<select id="route"></select></label>
+<label>Route name<input type="text" id="label" maxlength="14"></label>
+</div>
+<div class="bar"><div class="buttons"><button id="addRoute">Copy route</button><button id="cutRoute">Remove route</button></div><button id="undo">Undo edit</button></div>
+<main>
+<section id="bench">
+<div class="tabBar" role="group" aria-label="Edit this route">
+<button id="ringTab" aria-pressed="true" aria-controls="ringTools">Rings</button>
+<button id="worldTab" aria-pressed="false" aria-controls="landTools">Landscape</button>
+</div>
+<div id="ringTools">
+<div class="bar"><h2 id="heading">Ring 1</h2><small>View from behind</small></div>
+<p>Tap a ring to select it. Drag it or tap an empty spot to move it. The dotted line shows neighboring rings.</p>
+<canvas id="plan" width="792" height="360" tabindex="0" aria-label="Ring position. Use arrows to move it and brackets to select its neighbors."></canvas>
+<div id="rings"></div>
+<div class="buttons" id="shift"><button id="insert">Add ring</button><button id="erase">Remove ring</button><button id="shuffle">New path</button></div>
+<div id="axes"></div>
+<p>Bank changes how the valley curves. Ring width sets the margin for a hit.</p>
+</div>
+<div id="landTools" hidden>
+<div class="bar"><h2 id="worldHeading">Start a landscape</h2><button id="resetWorld">Use original</button></div>
+<p id="worldTip">Pick a starting point for this route. The rings stay put.</p>
+<div id="landGallery" role="group" aria-label="Choose a starting landscape"></div>
+<div id="worldEditors" hidden>
+<div class="fields worldShape">
+<label>Terrain<select id="shapeWorld"></select></label>
+<label>Seed<input id="seedWorld" type="number" min="0" max="65535" step="1" inputmode="numeric"></label>
+<button id="shuffleWorld">New seed</button>
+</div>
+<div id="worldSliders"></div>
+<div id="worldColors"></div>
+<div class="bar mobileFlight"><canvas id="smallFlight" width="160" height="144" aria-label="Game preview"></canvas><div><small id="peekGate">Ring 1</small><button id="nextSample">Next ring</button></div></div>
+<div class="bar"><h3>Draw the river</h3><button id="autoPath">Auto bends</button></div>
+<canvas id="pathWorld" width="512" height="152" tabindex="0" aria-label="River from above. Drag across it or move along it with Left and Right. Use Up and Down to change a bend."></canvas>
+<p>Draw from left to right. The river repeats. Gold circles mark the rings.</p>
+<div class="bar riverBar"><button id="fitRiver">Fit rings to river</button><span>Moves every ring and aims the camera into each turn. Heights stay put.</span></div>
+<div class="bar"><h3>Draw the horizon</h3><button id="resetRidge">New peaks</button></div>
+<canvas id="ridgeWorld" width="512" height="96" tabindex="0" aria-label="Horizon. Drag to draw, or move along the ridge with Left and Right. Use Up and Down to change a peak."></canvas>
+<div class="bar"><h3>Landmark stamp</h3><div class="buttons"><button id="flipStamp">Flip</button><button id="wipeStamp">Clear</button></div></div>
+<div class="stampEditor">
+<div>
+<canvas id="stampWorld" width="192" height="192" tabindex="0" aria-label="Landmark stamp. Draw or erase by dragging. Use the arrow keys to move and Space to paint a square."></canvas>
+<select id="stampBrush" aria-label="Choose a stamp"></select>
+</div>
+<div>
+<label>Fly past<select id="landmarksWorld"><option value="towers">Towers</option><option value="stamp">Stamps</option><option value="both">Both</option></select></label>
+<label>Distance<select id="towersWorld"><option value="0">None</option><option value="1">Far</option><option value="2">Near</option><option value="3">Close</option></select></label>
+<label>On the ridge<select id="copiesWorld"><option value="0">No stamps</option><option value="1">4 stamps</option><option value="2">8 stamps</option><option value="3">12 stamps</option><option value="4">16 stamps</option></select></label>
+</div>
+</div>
+<p>Drag across the grid to draw. Start on a painted square to erase. Choose Stamps or Both to see it fly past.</p>
+</div>
+</div>
+<div class="fields" id="sharedFields">
+<label>Light<select id="sky"><option value="sun">Day</option><option value="ember">Sunset</option><option value="moon">Night</option></select></label>
+<label>Speed<select id="speed"><option value="3">Easy</option><option value="4">Brisk</option><option value="5">Fast</option></select></label>
+<label>Score<select id="tune"></select></label>
+</div>
+<p>Save JSON to edit your flights again.</p>
+</section>
+<section class="monitor">
+<div class="bar"><h2>Test flight</h2><small>Cartridge · 160 × 144</small><button id="anotherView" hidden>Next ring</button></div>
+<canvas id="native" width="160" height="144" aria-label="Flightway game on autopilot"></canvas>
+<div class="bar"><button id="fly">Watch route</button><label>Pace<select id="pace"><option value="cruise">Cruise</option><option value="fast">Boost</option><option value="slow">Brake</option></select></label><button id="verify">Test all routes</button></div>
+<p id="stats" role="status">Preparing the first approach…</p>
+<div id="log"></div>
+<p>The test pilot presses the buttons in the game. A miss can mean the next ring is too far away at that speed. Try bringing it closer or flying slower.</p>
+<p>Choose <strong>Play cartridge</strong> to take control. Press Left or Right at the title to choose a route, then A to launch.</p>
+</section>
+</main>
+<p id="message" role="status"></p>
+<script>
+'use strict';
+const config=/*configuration*/;
+const $=id=>document.getElementById(id);
+const mix=((kit)=>{
+/*../channel/score.js*/
+return r=>{
+ const key=config.themes[r.light];
+ return compile(r,{fallback:key,preset:kit.music[key],variant:0});
+};
+})(config.voices);
+/*flight.js*/
+/*world.js*/
+/*paint.js*/
+/*editor.js*/
+</script></html>
