@@ -16,6 +16,20 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class ExactRendering(TestCase):
+    def test_turn_cost_is_exact_even_at_maximum_contrast(self):
+        # Force opposite RGB555 endpoints, including the weighted roof
+        # being mistaken for the path, with agreement in both spaces.
+        colors = np.zeros((256, 3), np.uint8)
+        colors[render._PATH] = 248
+        pal = np.full((7, 4, 3), 248, np.uint8)
+        _, _, prices = refit.moving_colors(colors.tobytes(), pal.tobytes())
+        ink = np.zeros((224, 256), np.uint8)
+        scroll = np.zeros((3, 2), np.int32)
+        support = refit._support([ink] * 3, scroll)
+        bound = int(prices.max()) * int(support.max()) * 64
+        self.assertLess(bound, 2**24)
+        self.assertGreater(support.min(), refit._support([ink + 1, ink, ink + 1], scroll).max())
+
     def test_all_cgb_scanlines(self):
         # Exercise every pair of low/high bytes in explicit cartridge order.
         words = np.arange(65536, dtype="<u2").tobytes()

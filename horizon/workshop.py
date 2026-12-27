@@ -203,6 +203,9 @@ def main(args=None):
     remix.add_argument("source",type=Path)
     remix.add_argument("--score",type=Path,help="Apply edits from Save music only to a fresh copy")
     remix.add_argument("-o","--out",type=Path,required=True)
+    release = subs.add_parser("release-check", help="Check copied release files and offline HTML links")
+    release.add_argument("folder", type=Path)
+    release.add_argument("-o", "--out", type=Path, help="Write a fresh receipt outside the release folder")
     audit = subs.add_parser("verify-kit",help="Check all Field Kit links, rebuild projects and match their replays")
     audit.add_argument("folder",type=Path)
     audit.add_argument("--quick",action="store_true",help="Skip fresh builds and replay comparisons")
@@ -213,19 +216,24 @@ def main(args=None):
     school.add_argument("-o","--out",type=Path,default=Path("Flight School.html"))
     school.add_argument("--seed",default="142")
     school.add_argument("--project",type=Path)
+    school.add_argument("--mission",choices=("rings", "rescue"),default="rings")
     player = subs.add_parser("play", help="Make one offline playable HTML file from a ROM")
     player.add_argument("--run", help="Bundle a Run.json, opening for the fly-in, auto for the tested route or alternate for the other guide")
     player.add_argument("rom", type=Path)
     player.add_argument("-o", "--out", type=Path)
     lantern=subs.add_parser("lantern",help="Make a first-person dungeon editor that runs offline")
     lantern.add_argument("--seed",default="moon",help="A word or number that chooses the floor plan")
+    lantern.add_argument("--project",type=Path,help="Open a depths.json file or project folder")
     lantern.add_argument("-o","--out",type=Path,default=Path("Lantern.html"))
     playtest.install(subs)
     studio.add_arguments(subs)
     args = p.parse_args(args)
     try:
-        if args.cmd in ("flightway", "flightway-build"):
+        if args.cmd in ("flightway", "flightway-build", "flightway-check"):
             return firmament.run(args)
+        if args.cmd == "release-check":
+            import releasecheck
+            return releasecheck.run(args)
         if args.cmd == "port":
             from importer import write
             return write(args.maps,args.out,args.terrain,args.maps_only)
@@ -271,14 +279,17 @@ def main(args=None):
             import json as data
             src = args.project
             if src and src.is_dir():
-                src = src / "flightway.json"
-            return hangar.write(args.out, args.seed, data.loads(src.read_text(encoding="utf-8")) if src else None)
+                candidates = [src / name for name in ("flightway.json", "rescue.json") if (src / name).is_file()]
+                if len(candidates) != 1:
+                    raise ValueError("Choose flightway.json or rescue.json explicitly")
+                src = candidates[0]
+            return hangar.write(args.out, args.seed, data.loads(src.read_text(encoding="utf-8")) if src else None, mission=args.mission)
         if args.cmd == "play":
             from consolekit import standalone
             return standalone(args.rom, args.out, run=args.run)
         if args.cmd=="lantern":
             from lantern import write
-            return write(args.out,args.seed)
+            return write(args.out,args.seed,project=args.project)
         if args.cmd in ("depths","depths-build","depths-check"):
             return depths.run(args)
         if playtest.run(args, compile_game, HERE / "island-runtime.json"):

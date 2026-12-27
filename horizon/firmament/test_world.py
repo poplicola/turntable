@@ -8,7 +8,7 @@ from io import BytesIO
 import numpy as np
 from pyboy import PyBoy
 
-from firmament import build, routes, world
+from firmament import build, land, routes, world
 from firmament.display import Display
 from firmament.replay import play
 
@@ -94,6 +94,32 @@ class Drawing(unittest.TestCase):
                 scene = world.Terrain(speed, 65535, shape, 24, course, 48, 3)
                 np.testing.assert_array_equal(scene.view(0), scene.view(160))
                 np.testing.assert_array_equal(scene.view(159), scene.view(319))
+
+    def test_precise_tiles_favor_the_visible_camera(self):
+        # 16 moderately wrong offscreen tiles compete with a slightly
+        # better match beneath the plane. Give it the last custom cell.
+        patterns = np.zeros((320, 8, 8), np.uint8)
+        patterns[[row * 32 + col for row in range(8) for col in (0, 31)], :2] = 1
+        middle = 5 * 32 + 16
+        patterns[middle, 0] = 1
+        ids = np.zeros(320, np.int32)
+        book = np.zeros((240, 8, 8), np.uint8)
+        page, = land.compress(patterns, ids, book, ids.copy(), ids.copy())
+        self.assertEqual(len(page), 896)
+        self.assertEqual(page[middle] ^ 128, 240)
+        self.assertEqual(page[640:656], land.encode(patterns[middle]))
+
+    def test_river_reflections_stay_out_of_the_distant_approach(self):
+        for shape in world.SHAPES:
+            scene = world.Terrain(4, 65535, shape, 68, [-32, 32] * 8, 32, 3)
+            water = np.empty((80, 256), np.uint8)
+            for frame in range(0, 160, 5):
+                scene.sea(water, frame * 4)
+                self.assertTrue((water[:35] < 3).all())
+                self.assertTrue((water[35:] == 3).any())
+            scene.glints = 0
+            scene.sea(water, 0)
+            self.assertFalse((water == 3).any())
 
     def test_stock_slots_remain_available(self):
         original = routes.generate()["routes"]

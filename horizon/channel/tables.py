@@ -21,7 +21,7 @@ def projections():
         for h in range(72):
             d = round(302 - 5000 / (h + 1 + 5000 / 302))
             q = (d - distance) & 31
-            swells.append(128 if q < 3 and h >= 16 else 72 if 3 <= q < 16 else 0)
+            swells.append(128 if q < 1 and h >= 24 else 72 if 1 <= q < 7 and h >= 8 else 0)
     return dict(
         projection=projection, banking=banking, swells=swells, crossing=crossing
     )

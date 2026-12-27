@@ -24,9 +24,9 @@ STRIP = WIDTH * HEIGHT // 64
 # Three sky bands, four surfaces and the instrument panel.
 LIGHTS = {
     "sun": """
-        265ac5 4ea7ef 9de7f9 fff4b5
-        70b3ea 9ee6f8 ffc984 fff9ce
-        286098 4b99b4 8ad0dc ffebae
+        1246a2 1b86eb 88e9fb fff4b5
+        429de0 88e9fb ffd497 fffff1
+        2b5ba4 507bbf 8dbff2 ffe8bd
         155798 208ecc 33c7dc fcf5bc
         086264 269b72 70d468 cce863
         184077 2a7a8b 38b48b ffed85
@@ -34,9 +34,9 @@ LIGHTS = {
         2d5e98 111934 f9be58 fff9d6
     """,
     "ember": """
-        553d9d ac5ca2 fea275 fff096
-        c1669f fea275 ffcc7b fff8a9
-        523367 99598d fd936d ffd488
+        483790 99408e ff8567 fff096
+        ac4183 ff8567 ffbe74 fff8bd
+        512456 99467d d8698d ffd488
         703268 db5553 ff943a fff59a
         42356e 935376 d77b7a fbc371
         361e56 713360 e77458 ffdf79
@@ -44,9 +44,9 @@ LIGHTS = {
         794678 21102e f69a49 fff9d6
     """,
     "moon": """
-        101146 2a3381 496db4 c7ffff
-        39458f 496db4 508cbd a5ebed
-        191c53 313576 4567ad 72bbd7
+        100f4a 202477 3b46b4 d9ffff
+        22286c 3b46b4 5366d4 7fa3ef
+        15123e 2c2374 4051a9 46bdcd
         131945 184986 247da6 7bcde5
         112450 1a4770 157f95 55d7b4
         12193c 303472 4586a4 87eabb
@@ -86,16 +86,15 @@ def _sun(d, center):
 
 
 def _cloud(d, x, y, span):
-    # Layer the shaded edge behind the sunlit rim.
-    for dx, dy, col in [(0, 1, 0), (0, 0, 3), (-2, 2, 2)]:
-        for sign, k, h in [(-1, 7, 3), (-1, 3, 6), (1, 2, 4), (1, 6, 2)]:
-            cx = x + span * sign * k // 16 + dx
-            r = max(2, span * h // 28)
-            d.ellipse((cx - r, y - r + dy, cx + r, y + r + dy), col)
-    d.rectangle((x - span, y, x + span, y + 14), 1)
-    d.line((x - span // 2, y, x + span // 3, y), 3)
-    d.line((x + 1, y + 1, x + span // 2, y + 1), 0)
-
+    # A rounded updraft catches warm light, with a blue shelf underneath.
+    for dx, dy, col in [(0, 0, 3), (-3, 2, 2), (-5, 5, 0)]:
+        for k, h in [(-12, 2), (-8, 5), (-2, 8), (4, 6), (9, 3), (13, 2)]:
+            cx = x + span * k // 16 + dx
+            r = max(1, span * h // 22)
+            d.ellipse((cx - r - 1, y - r + dy, cx + r + 1, y + r + dy), col)
+    d.rectangle((x - span - 3, y, x + span + 2, y + 14), 1)
+    d.line((x - span // 2, y, x + span // 2, y), 3)
+    d.line((x - span // 3, y + 1, x + 1, y + 1), 0)
 
 def sky(light):
     art = Image.new("L", (256, 64))
@@ -112,7 +111,7 @@ def sky(light):
     ]:
         d.line((x, y, x + length, y), 2)
     if light == "moon":
-        for i in range(60):
+        for i in range(43):
             x, y = rng.randrange(256), rng.randrange(6, 28)
             d.point((x, y), 3)
             if i % 12 == 0:
@@ -121,7 +120,7 @@ def sky(light):
         d.ellipse((171, 12, 188, 29), 3)
         d.ellipse((167, 10, 184, 26), 1)
     else:
-        _sun(d, (171, 22))
+        _sun(d, (171, 24))
     rng = random.Random(799)
     # Cloud tops in the upper sky stay fixed to the sun.
     for x, y, width in [(66, 26, 20), (42, 26, 15), (118, 28, 25), (202, 26, 20)]:
@@ -130,8 +129,8 @@ def sky(light):
         d.line((x + 2, y - 2, x + width // 3, y - 2), 2)
     # A middle layer of clouds can move without tearing the long horizon.
     d.rectangle((0, 32, 255, 47), 1)
-    for x, y, span in [(17, 40, 31), (52, 41, 28), (84, 45, 23), (146, 44, 33),
-                       (195, 40, 29), (230, 42, 23), (255, 44, 18)]:
+    for x, y, span in [(11, 41, 15), (48, 45, 28), (84, 43, 24), (110, 44, 14),
+                       (164, 43, 27), (192, 45, 18), (226, 45, 29)]:
         _cloud(d, x, y, span)
     for x, y, w in [(6, 45, 21), (110, 40, 16), (98, 43, 11), (176, 46, 13)]:
         d.line((x, y, x + w, y), 3)
@@ -440,14 +439,19 @@ def codebook(patterns, n):
     return seeds.astype(np.uint8).reshape(-1, 8, 8), index % n, index // n
 
 
-def pack_strips(tile_data, patterns, attrs, extra=16):
+def pack_strips(tile_data, patterns, attrs, extra=16, *, optimize=False):
     planes = np.unpackbits(np.frombuffer(tile_data, np.uint8)).reshape(-1, 8, 2, 8)
     dictionary = planes[:, :, 0] + 2 * planes[:, :, 1]
     n = 256 - extra
     if len(dictionary) != n:
         raise ValueError("Wrong number of landscape tiles")
-    result = _classify(patterns.reshape(-1, 64).astype(np.float32), dictionary.astype(np.float32))
-    return compress(patterns, attrs, dictionary, result % n, result // n, extra)
+    # Repeated cells share their nearest-pattern lookup, including tie order.
+    cells = np.ascontiguousarray(patterns, dtype=np.uint8).reshape(-1, 64)
+    unique, inverse = np.unique(cells.view("V64").ravel(), return_inverse=True)
+    result = _classify(unique.view(np.uint8).reshape(-1, 64).astype(np.float32),
+                       dictionary.astype(np.float32))[inverse]
+    compressor = _shared_compress if optimize else compress
+    return compressor(patterns, attrs, dictionary, result % n, result // n, extra)
 
 
 def atlas(extra=16):
@@ -470,6 +474,11 @@ def compress(patterns, attrs, dictionary, ids, flips, extra=16):
     n = len(dictionary)
     approx = _mirrors(dictionary)[ids + n * flips].reshape(-1, 8, 8)
     diff = ((approx.astype(np.int16) - patterns) ** 2).sum(axis=(1, 2))
+    # The middle 120 pixels remain visible even at large bank angles.
+    # Spend the per-view escape budget where most eyes actually see it.
+    diff = diff.reshape(-1, 10, 32)
+    diff[:, :, 4:28] *= 3
+    diff[:, 1:9, 8:24] *= 2
     rank = np.argsort(-diff.reshape(-1, STRIP), axis=1, kind="stable")[:, :extra]
     indices = rank + (np.arange(len(rank)) * STRIP)[:, None]
     ids[indices] = np.arange(n, 256)
@@ -480,6 +489,52 @@ def compress(patterns, attrs, dictionary, ids, flips, extra=16):
     for i, idx in enumerate(indices):
         s = slice(i * STRIP, (i + 1) * STRIP)
         pages.append(tiles[s].tobytes() + attr[s].tobytes() + encode(patterns[idx]))
+    return pages
+
+
+
+
+def _shared_compress(patterns, attrs, dictionary, ids, flips, extra=16):
+    n = len(dictionary)
+    approx = _mirrors(dictionary)[ids + n * flips].reshape(-1, 8, 8)
+    diff = ((approx.astype(np.int16) - patterns) ** 2).sum(axis=(1, 2))
+    # The middle 120 pixels remain visible even at large bank angles.
+    # Spend the per-view escape budget where most eyes actually see it.
+    diff = diff.reshape(-1, 10, 32)
+    diff[:, :, 4:28] *= 3
+    diff[:, :, 8:24] *= 2
+    diff *= ((np.arange(10) + 2) // 2)[None, :, None]
+    rank = np.argsort(-diff.reshape(-1, STRIP), axis=1, kind="stable")
+    # An escape pattern can serve every identical reflected cell in a view.
+    # Walk foreground-weighted priority order. Duplicate shapes free escape
+    # slots for the next most expensive shapes under that same weighting.
+    pages = []
+    for i, order in enumerate(rank):
+        start = i * STRIP
+        local = patterns[start:start + STRIP]
+        variants = _mirrors(local).reshape(4, STRIP, 64).transpose(1, 0, 2)
+        keys = [[row.tobytes() for row in tile] for tile in variants]
+        modes = [min(range(4), key=lambda f: tile[f]) for tile in keys]
+        canonical = [tile[f] for tile, f in zip(keys, modes)]
+        selected = {}
+        exact = []
+        for k in order:
+            if len(exact) == extra:
+                break
+            key = canonical[k]
+            if key not in selected:
+                selected[key] = len(exact)
+                exact.append(np.frombuffer(key, np.uint8).reshape(8, 8))
+                if len(exact) == extra:
+                    break
+        for k, key in enumerate(canonical):
+            if key in selected:
+                ids[start + k] = n + selected[key]
+                flips[start + k] = modes[k]
+        sl = slice(start, start + STRIP)
+        attr = (attrs[sl] | (flips[sl] << 5) | 8).astype(np.uint8)
+        tilemap = ((ids[sl] + 128) & 255).astype(np.uint8)
+        pages.append(tilemap.tobytes() + attr.tobytes() + encode(exact).ljust(extra * 16, b"\0"))
     return pages
 
 

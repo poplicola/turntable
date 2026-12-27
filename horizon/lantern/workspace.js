@@ -138,7 +138,7 @@ async function init(){
  signs=await Promise.all(kit.signs.map(unzip));
  for(const k of Object.keys(kit.end))ends[k]=await unzip(kit.end[k]);
  await loadLens();setupBrushes();
- game=copy(kit.game);game.nights.length=3;
+ game=copy(kit.game);game.nights.length=kit.initialCount??3;
  for(let i=1;i<=5;i++)$('count').add(new Option(i,i));
  for(const k of Object.keys(lights))$('light').add(new Option(k.toUpperCase(),k));
  $('tune').add(new Option('Authored theme',''));
@@ -149,7 +149,7 @@ async function init(){
    if(n<game.nights.length&&!confirm('Trim to '+n+' nights? Undo restores them.')){$('count').value=game.nights.length;return}
    preserve();
    while(n>game.nights.length){
-     const source=kit.game.nights[game.nights.length],w=copy(source);
+     const source=kit.game.nights[game.nights.length]??game.nights.at(-1),w=copy(source);
      if(scenery(w.rows).join('')!==kit.background.join('')){
        const generated=hunt(w,kit.background,game.nights.length,randomizer(JSON.stringify(game)));
        w.rows=generated?generated.level.rows:stage().rows.slice();
@@ -168,7 +168,7 @@ async function init(){
  $('again').onclick=()=>refresh();
  $('listen').onclick=listen;document.addEventListener('visibilitychange',()=>{if(document.hidden)stopSound()});
  $('light').onchange=()=>writeNight({...stage(),light:$('light').value});
- $('tune').onchange=()=>writeNight({...stage(),music:$('tune').value||copy(kit.game.nights[index].music)});
+ $('tune').onchange=()=>writeNight({...stage(),music:$('tune').value||copy(kit.game.nights[index]?.music??stage().music??"auto")});
  $('cover').onclick=()=>{if(!animation){cover=!cover;show()}};
  $('map').onclick=e=>{
    if(draft)return;

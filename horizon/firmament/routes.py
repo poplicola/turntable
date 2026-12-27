@@ -80,7 +80,7 @@ def check(spec):
         raise ValueError("Give the game one to six routes")
     for i, route in enumerate(routes, 1):
         label = f"Route {i}"
-        _keys(route, ("name", "light", "need", "speed", "radius", "gates"), label, ("music", "world"))
+        _keys(route, ("name", "light", "need", "speed", "radius", "gates"), label, ("music", "world", "hover"))
         _name(route["name"], label, 14)
         if route["light"] not in tuple(LIGHTS):
             raise ValueError(f"{label} light needs sun, ember or moon")
@@ -96,6 +96,14 @@ def check(spec):
             _number(gate["x"], at + " x", -44, 44)
             _number(gate["height"], at + " height", 10, 46)
             _number(gate["bend"], at + " bend", -16, 16)
+        if "hover" in route:
+            n = route["hover"]
+            # JSON has one number type. Match the browser's whole-number
+            # check even when a Python JSON parser returns 48.0 as a float.
+            if type(n) not in (int, float) or not 0 <= n <= 90 or n != int(n):
+                raise ValueError(f"{label} hover needs a whole number from 0 to 90")
+            if 0 < n < 24:
+                raise ValueError(f"{label} hover needs 0 or 24–90 frames")
         if "world" in route:
             world.check(route["world"], label + " landscape")
         soundtrack.validate(route.get("music", "auto"))
@@ -109,6 +117,7 @@ def encode(route):
         len(route["gates"]), route["need"], route["speed"],
         list(LIGHTS).index(route["light"]), route["radius"],
     ))
+    page[25] = int(route.get("hover", 0))
     for i, gate in enumerate(route["gates"]):
         off = 32 + 3 * i
         page[off : off + 3] = bytes((gate["x"] & 255, gate["height"], gate["bend"] & 255))

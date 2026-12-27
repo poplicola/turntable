@@ -20,6 +20,8 @@ Use left and right to pick a course and press A to race. The arrow beside your b
 
 You score when the center of the boat passes between the red and yellow posts. If the center lines up with either post, you miss the gate.
 
+Choose **Traffic** in the editor to add one or two pace boats. Boost to catch them, or brake to let them pull away. They do not collide with you, affect gate scores, or determine a finishing rank. Older course JSON without a `rivals` field opens with clear water.
+
 Hold A to boost or B to brake. The number and bar at the bottom right show your speed. Press Start to pause or resume, or B to leave a paused race.
 
 Clear the required number of gates to advance. More gates beat a faster time. Time breaks a tie. Best runs last until you turn the game off.
@@ -50,6 +52,7 @@ Look in **benchmarks** beside the ROM for the screenshots, controller inputs and
 | name | 1–15 uppercase letters, numbers or spaces |
 | light | sunset, ice or moon |
 | need | Number of gates to clear, from 1 to the course length |
+| rivals | Optional pace boat count: 0, 1 or 2. Omitted means 0. |
 | music | Optional theme or custom score. See [Sound](SOUND.md). |
 | speed | Cruising speed from 12 to 28. Start around 16. |
 | gates | 3–20 lanes. 0 is far left, 2 is center and 4 is far right. |
@@ -61,7 +64,7 @@ Keep three entries in the file. For a first course, start in lane 2 and move one
 
 Channel draws the river three times, once each for a crest, a shadow and a sunlit stretch. The Game Boy picks a row from one of those maps for each line on the screen and slides it sideways to draw the bend. While it shows one set of rows, it prepares the next.
 
-As you turn, the headlands slide past four times as fast as the sky. The palms, pines and lanterns grow in five steps as you approach them. Your wake follows the last eight positions of the boat.
+As you turn, the headlands slide past four times as fast as the sky. The palms, pines and lanterns grow in five steps as you approach them. Your wake follows the last eight positions of the boat. Moving reflections break up the light path on the water. Pace boats grow through four sizes as you catch them, and the closest shoreline landmark keeps priority when the scene is busy.
 
 The flags follow the same curve as the banks. On the line where the game scores a gate, steering one step changes the distance from the boat to the post by exactly one pixel.
 

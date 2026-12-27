@@ -15,6 +15,7 @@ Pick one starting game. The pitch command matches a few keywords locally and run
 
 - **Connected quest** · Read QUESTS.md. Try `python3 start.py quest Kitefall --terrain highlands`. Use four or five islands for a fork in the route. Change the guides’ dialogue so it explains their abilities. Use `python3 start.py story Kitefall` for the browser editor. Check both routes and the Logbook.
 - **First-person dungeon** · Read DEPTHS.md. Use `python3 start.py depths LanternGame` or pitch with `--game depths`. Leave a line of sight to a moth at the start. Show what happens if the player calls it early. Use `python3 start.py lantern` for a maze editor.
+- **Rescue flight** · Run `python3 start.py flightway Airlift --mission rescue`. Open it in Hangar with `python3 start.py hangar --project Airlift -o Rescue.html`. Read firmament/README.md for winch rescues, Alpine terrain and native frame inspection. Edit paired rafts and pads, save JSON, and rebuild with `python3 start.py flightway-build Airlift`. Test a low pickup, a delivery and a miss.
 - **Low flight** · Read firmament/README.md. Use `python3 start.py flightway Bend --world-seed 317`. For a custom course run `python3 start.py hangar --project Bend -o School.html`. Judge a banking turn, a missed ring and a recovery in motion. For a rotating board with ring targets choose `--game flight`.
 - **Island adventure** · Read MAKING.md. Try `python3 start.py pitch "A lighthouse keeper discovers a city underwater. Ten missions." -o Beacon`. Use `--arc` for one of the seven stories. Edit the numbered maps in Beacon/maps. Match the opening text to the pickup count and check the route map and ending in the replay.
 - **Pocket Worlds** · Read ARCADE.md. Try `python3 start.py pitch "Seven holes of mini golf" --title "Stellar Putt" --seed spring -o Spring`. Open Spring/Boards.html. For a single game, choose golf, vault, flight, tactics or slide with `--game`. Each takes 1–15 stages with `--count`. Titles take up to 16 letters, digits and spaces.
@@ -25,6 +26,16 @@ Give the player an early success and a visible reason to keep going. Teach one c
 An Island Studio save works directly with `sound` and `remix`. Use its JSON file in place of the editable project folder.
 
 If the player gives you a Turntable Score file, apply it to the current editable project with `python3 start.py remix Draft/Project --score Tune.score.json -o NewTake`. Check that the stage order still matches. The score updates whole tracks by position. Keep the old project, compare both recordings and verify the edited game. Never replace the player's map with a sound editor's example map.
+
+## Build depth you can judge on the cartridge
+
+For a flight, open **Landscape** in Hangar. Start from Alpine lake for snow slopes or Rose gorge for a river canyon. Compose a clear foreground bank, a middle-distance landmark and a readable horizon before adding detail. Use Distance haze to separate them. Landmark occlusion lets a nearer passing landmark hide a farther target marker; it does not change target collision. Preserve the route's original score while testing visual edits.
+
+Select the same target and **Inspect moment** on both versions. Save native PNGs for Landscape, Approach and Close target. For winch routes, also inspect Mid-transfer at a pickup and a drop-off. Check the passenger against the target, nearby scenery and the delivery foundation. Then watch equivalent native motion, including a bank, a slow approach and a lift. Smooth ground motion is optional; test raised faces and waterlines for distortion before keeping it.
+
+Use one isolated copy per experiment. Keep the original JSON, exact ROM hash, native PNGs and a short matching recording. Give anonymized stills and motion to a fresh reviewer before revealing the change. Compare local reference footage for composition and motion cues without copying its art or audio. Reject a prettier still if the targets become hard to find, motion breaks or the native budget regresses.
+
+Before handing over, save JSON, reopen it and compare the browser's Download .gbc with a fresh Python build of that exact JSON. Use `python3 start.py flightway-check rescue.json Download.gbc -o Export-check.json` to save exact source/cartridge evidence. Add `--player Play.html` to check the embedded ROM and tape, or `--play` for a fresh native controller replay. The replay is separate from a supplied recording and from manual play. Run Test all routes and a separate player-controlled session. Record missed approaches as usability evidence even when the automatic pilot clears the same route. Report emulator results separately from hardware tests.
 
 ## Give each game its own sound
 

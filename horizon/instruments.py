@@ -40,6 +40,11 @@ def flights(data):
                 gates=gates,
             )
         )
+    if data[0x4028:0x4030] == b"RESCUE01":
+        for i, route in enumerate(spec["routes"]):
+            duration = data[0x4119 + i * 256]
+            if duration:
+                route["hover"] = duration
     routes.check(spec)
     return spec
 
@@ -103,12 +108,16 @@ def bench(path, folder):
         for w in rows:
             print(
                 w["name"],
-                w["rings"],
-                "rings,",
+                w["pilots"] if "pilots" in w else w["rings"],
+                "pilots saved," if "pilots" in w else "rings,",
                 w["flight_frames"],
                 "flight frames,",
                 w["peak_objects_per_line"],
-                "peak sprites per line",
+                "peak sprites per line,",
+                w["profile"]["draw_finish_ly"]["p95"],
+                "p95 draw scanline,",
+                w["profile"]["late_loops"],
+                "late loops in sampled interval",
             )
     else:
         from depths.replay import play
@@ -129,6 +138,7 @@ def take(camera, rom):
     from firmament.replay import steer
 
     routes = flights(rom)["routes"]
+    rescue = rom[0x4028:0x4030] == b"RESCUE01"
     # Show the opening, then cut between complete approaches from up to three
     # different skies. Each course starts through the real route selector.
     camera.pad(185)
@@ -148,7 +158,12 @@ def take(camera, rom):
         while len(camera.shots) < end:
             state = camera.m[0xC500:0xC520]
             if state[0] == 1:
-                camera.pad(1, steer(state, routes[i]), True)
+                controls = steer(state, routes[i])
+                if rescue:
+                    motion = [k for k in controls.split() if k not in ("a", "b")]
+                    motion.append("a" if state[4] & 1 and state[3] >= 210 else "b")
+                    controls = " ".join(motion)
+                camera.pad(1, controls, True)
             elif state[0] in (3, 4):
                 # On a very short course the next Start action advances.
                 if i + 1 < n:

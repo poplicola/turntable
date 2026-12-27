@@ -7,7 +7,7 @@ from functools import lru_cache
 import numpy as np
 
 from .layout import TURN, VECTORS, WALLS
-from .stone import arch, colors, materials
+from .stone import arch, colors, distant_walls, materials, skyline
 
 FOCUS = 70.0
 EYE, ROOF = 0.317, 0.661
@@ -34,8 +34,37 @@ def lookup():
     return error.min(axis=2), error.argmin(axis=2).astype(np.uint8)
 
 
-def quantize(surface):
-    cost, entries = lookup()
+@lru_cache(maxsize=1)
+def lighting_table():
+    # Keep direct and bounced light separate. A wax lamp can warm a blue
+    # tile without changing the gold leaf or blooming an entire black joint.
+    palette = colors("dusk").astype(np.float32)
+    luminous = np.zeros(32, np.float32)
+    luminous[[14, 15, 22, 23, 26, 27]] = (0.62, 0.87, 0.67, 0.82, 0.53, 0.74)
+    exposure = np.arange(16, dtype=np.float32)[:, None] / 10.0
+    factor = exposure + (1 - exposure) * luminous
+    target = palette[0] + (palette - palette[0]) * factor[:, :, None]
+    casts = np.array(
+        [(0, 0, 0), (0, 0.45, 0.41), (0.79, 0.19, -0.19), (0.7, 0.01, 0.2)], np.float32
+    )
+    tint = np.array(
+        [(1, 1, 1), (0.4, 0.95, 0.87), (1, 0.69, 0.48), (1, 0.7, 0.89)], np.float32
+    )
+    shade = np.maximum(0, target.mean(axis=2) - 14) * (1 - luminous)
+    adjusted = (
+        target[None] * tint[:, None, None]
+        + shade[None, :, :, None] * casts[:, None, None]
+    )
+    adjusted[1:, :, luminous > 0] = target[None, :, luminous > 0]
+    raw = adjusted.reshape(-1, 3).clip(0, 255)
+    diff = raw[:, None, None, :] - palette.reshape(1, 8, 4, 3)
+    error = np.sum(diff**2, axis=3)
+    error *= (1 + raw.max(axis=1) / 260)[:, None, None]
+    return error.min(axis=2), error.argmin(axis=2).astype(np.uint8)
+
+
+def quantize(surface, table=None):
+    cost, entries = table if table is not None else lookup()
     tiles = surface.reshape(12, 8, 20, 8).transpose(0, 2, 1, 3).reshape(240, 64)
     attr = cost[tiles].sum(axis=1).argmin(axis=1).astype(np.uint8)
     ink = entries[tiles, attr[:, None]].reshape(240, 8, 8)
@@ -48,12 +77,72 @@ def decode(frame, light="dusk"):
     raw = np.frombuffer(frame, dtype=np.uint8)
     planes = np.unpackbits(raw[:3840]).reshape(240, 8, 2, 8)
     indices = planes[:, :, 0] + 2 * planes[:, :, 1] + 4 * raw[3840:4080, None, None]
-    return colors(light)[indices.reshape(12, 20, 8, 8).transpose(0, 2, 1, 3).reshape(96, 160)]
+    return colors(light)[
+        indices.reshape(12, 20, 8, 8).transpose(0, 2, 1, 3).reshape(96, 160)
+    ]
 
 
 def _corner(x, y, dx, dy, local, relief):
     horizontal = local / 144 - 0.5
-    return x + (0.5 - relief) * dx - horizontal * dy, y + (0.5 - relief) * dy + horizontal * dx
+    return x + (0.5 - relief) * dx - horizontal * dy, y + (
+        0.5 - relief
+    ) * dy + horizontal * dx
+
+
+class Lightmap:
+    """World-space bounce light from lanterns and colored window projections."""
+
+    SCALE = 96
+
+    def __init__(self, sources):
+        n = 9 * self.SCALE
+        self.strength = np.zeros((n, n), np.float32)
+        self.cast = np.zeros((n, n), np.uint16)
+        self.sun = np.zeros((n, n), np.float32)
+        radius = self.SCALE
+        yy, xx = (
+            np.mgrid[-radius:radius, -radius:radius].astype(np.float32) / self.SCALE
+        )
+        xx += 0.5 / self.SCALE
+        yy += 0.5 / self.SCALE
+        for x, y, dx, dy, item in sources:
+            # Positive range runs into the room. Project the tracery down
+            # the floor using the local frame of the wall it came from.
+            along = 0.5 - (xx * dx + yy * dy)
+            cross = xx * dy - yy * dx
+            near = (along >= -0.012) & (along < 0.98) & (abs(cross) < 0.67)
+            falloff = np.maximum(0, 1 - along * along - 3.2 * cross * cross) ** 2 * near
+            slit = np.zeros_like(falloff)
+            if item == "W":
+                hue, power = 1, 0.72
+                side = abs(cross - 0.21 * along)
+                silhouette = (
+                    (side < 0.21) & (along > 0.21) & (along + side**2 * 5 < 0.89)
+                )
+                panes = (abs(side - 0.071) > 0.015) & (abs(along - 0.52) > 0.022)
+                slit = silhouette * panes * (0.98 - along * 0.52)
+            elif item == "L":
+                hue, power = 2, 0.84
+            elif item == "R":
+                hue, power = 3, 0.71
+                rad = (cross * 4) ** 2 + ((along - 0.54) * 3.5) ** 2
+                slit = 0.69 * ((rad < 0.62) | ((rad > 0.8) & (rad < 1.0)))
+            elif item == "V":
+                hue, power = 1, 0.27
+            else:
+                continue
+            weight = power * falloff + 0.75 * slit
+            y0, x0 = int((y - 0.5) * self.SCALE), int((x - 0.5) * self.SCALE)
+            region = np.s_[y0 : y0 + 2 * radius, x0 : x0 + 2 * radius]
+            mask = self.strength[region] < weight
+            self.strength[region][mask] = weight[mask]
+            self.cast[region][mask] = hue
+            self.sun[region][mask] = slit[mask]
+
+    def sample(self, x, y):
+        ix = ((x + 0.5) * self.SCALE).astype(np.int32)
+        iy = ((y + 0.5) * self.SCALE).astype(np.int32)
+        return self.strength[iy, ix], self.cast[iy, ix], self.sun[iy, ix]
 
 
 class Lens:
@@ -61,7 +150,11 @@ class Lens:
         self.maze = maze
         self.zones = np.array(maze.cells, dtype=np.float32)
         self.walls, self.floor, self.ceiling = materials()
+        # Distance textures keep large clean silhouettes as tiny joints
+        # and enamel details go below the size of an LCD pixel.
+        self.distant = distant_walls()
         lines = []
+        sources = []
         # Keep the end of a moth's sight line quieter. Only automatic walls
         # change. An explicit glass, lamp or carving always wins.
         perches = {p for n in nights for p in n.objects[: n.count]}
@@ -71,7 +164,9 @@ class Lens:
                 if wall not in WALLS:
                     continue
                 if wall == "#":
-                    wall = "WVLWR#LVL#W"[(x * 13 + y * 5 + direction * 7 + x * y * 3) % 11]
+                    wall = "WVLWR#LVL#W"[
+                        (x * 13 + y * 5 + direction * 7 + x * y * 3) % 11
+                    ]
                     if cell in perches and maze.edges[cell][direction ^ 2] != 255:
                         wall = "#"
                     elif wall == "L" and (x + 2 * y + direction) % 3 == 0:
@@ -80,14 +175,15 @@ class Lens:
                 # to the windows behind them on a turn, including at an inside corner.
                 # Both endpoints must be exactly on the grid vertex. Even
                 # a small relief offset there opens a crack at a convex corner.
+                sources.append((x, y, dx, dy, wall))
                 profile = [
                     (0, 0),
-                    (6, 0.048),
-                    (17, 0.048),
+                    (6, 0.062),
+                    (17, 0.062),
                     (24, 0),
                     (120, 0),
-                    (127, 0.048),
-                    (138, 0.048),
+                    (127, 0.062),
+                    (138, 0.062),
                     (144, 0),
                 ]
                 for (u, a), (v, b) in itertools.pairwise(profile):
@@ -105,6 +201,7 @@ class Lens:
                             (0.84 if dx else 1) * (0.78 if a > b else 1),
                         )
                     )
+        self.lighting = Lightmap(sources)
         self.segments = np.array(lines, dtype=np.float32).T.copy()
         spans = []
         for p, d in maze.strides:
@@ -130,7 +227,9 @@ class Lens:
             if np.min(t[slots, COLS]) >= 100:
                 continue
             distance = t[slots, COLS]
-            curve = ((ROOF - eye - distance * ELEVATION[:48]) * (96 / ROOF)).astype(np.int32)
+            curve = ((ROOF - eye - distance * ELEVATION[:48]) * (96 / ROOF)).astype(
+                np.int32
+            )
             u = ((where[slots, COLS] + 0.5) * 144).astype(np.int32).clip(0, 143)
             ink = arch()[curve.clip(0, 95), u]
             live = (ink != 255) & (curve >= 0) & (distance < z)
@@ -160,6 +259,29 @@ class Lens:
         uv = (u[i] + du[i] * local).astype(np.int32).clip(0, 143)
         return z, uv, material[i].astype(np.int32), lighting[i]
 
+    def windows(self, pigment, height, stone, sx, sy, eye):
+        # View-dependent parallax through the tracery. The frame and lead
+        # joints remain in wall space. The horizon tracks ray direction
+        # rather than the orientation of the intersected face.
+        cols = np.flatnonzero(stone == WALLS.index("W"))
+        if not cols.size:
+            return
+        pane = pigment[:, cols]
+        mask = (
+            (pane >= 13)
+            & (pane <= 15)
+            & (height[:, cols] >= 13)
+            & (height[:, cols] < 76)
+        )
+        if not mask.any():
+            return
+        azimuth = np.arctan2(sx[cols], -sy[cols])
+        y = 64 - ELEVATION * (77 / np.hypot(sx[cols], sy[cols])) + (eye - EYE) * 55
+        x = np.rint(azimuth * (256 / math.pi) + 56).astype(np.int32) & 511
+        scene = skyline()[y.astype(np.int32).clip(0, 127), x]
+        pane[mask] = scene[mask]
+        pigment[:, cols] = pane
+
     def actors(self, x, y, fx, fy, z):
         """Always reserve the straight beam, then choose the nearest side paths.
 
@@ -176,13 +298,23 @@ class Lens:
             screen = int(80.5 + cross[i] * FOCUS / depth[i])
             if not -15 <= screen < 176 or z[max(0, min(159, screen))] + 0.01 < depth[i]:
                 continue
-            size = 3 if depth[i] < 1.25 else 2 if depth[i] < 1.9 else 1 if depth[i] < 3.3 else 0
+            size = (
+                3
+                if depth[i] < 1.25
+                else 2
+                if depth[i] < 1.9
+                else 1
+                if depth[i] < 3.3
+                else 0
+            )
             candidates.append((depth[i], screen + 16, int(i) + size * 64))
             if len(candidates) == 8:
                 break
         # Recover painter order after reserving the central column.
         candidates.sort(key=lambda entry: entry[0])
-        return bytes(v for _, x, word in candidates for v in (x, word)).ljust(16, b"\x00")
+        return bytes(v for _, x, word in candidates for v in (x, word)).ljust(
+            16, b"\x00"
+        )
 
     def frame(self, x, y, direction, rise=0):
         angle = direction * math.pi / 2
@@ -195,6 +327,15 @@ class Lens:
         floor = distance < z
         height = ((ROOF - eye - z * ELEVATION) * (96 / ROOF)).astype(np.int32)
         pigment = self.walls[stone, height.clip(0, 95), u]
+        # Use radial range for the detail level. Turning in place must
+        # not switch the texture of an object near the edge of the view.
+        radius = z * np.hypot(sx, sy)
+        lod = np.searchsorted((1.64, 2.30, 3.1), radius)
+        far = lod > 0
+        pigment[:, far] = self.distant[
+            lod[far] - 1, stone[far], height[:, far].clip(0, 95), u[far]
+        ]
+        self.windows(pigment, height, np.where(far, 0, stone), sx, sy, eye)
         distance_wall = (1.03 - np.maximum(0, z - 0.4) * 0.204).clip(0.21, 1.04)
         amount = light * distance_wall
         glow = np.broadcast_to(amount, pigment.shape).copy()
@@ -220,9 +361,48 @@ class Lens:
         glint = floor[48:] & lit & (mirror >= 0) & (mirror < 96) & (pigment[48:] > 1)
         pigment[48:][glint] = reflected[glint] - 1
         glow[48:][glint] = 0.60
+        world = np.minimum(z - 0.001, distance)
+        bounce, cast, sunlight = self.lighting.sample(x + world * sx, y + world * sy)
+        vertical = np.minimum(1, np.abs(ELEVATION * world) * 3)
+        ceiling = floor & (ELEVATION > 0)
+        fade = (1.03 - world * 0.20).clip(0.19, 1)
+        pool = np.where(floor, 1, 0.76 - vertical * 0.61)
+        pool[ceiling] = 0.4
+        local = pool * bounce
+        # Narrow joints between stones should stay dark under colored light.
+        local[(pigment == 0) | (pigment == 1)] *= 0.41
+        # Walls meet the paving in shade even directly under a window.
+        occlusion = np.minimum(1, abs(z - distance) * 6)
+        glow *= 0.58 + 0.42 * occlusion
+        beam = np.where(floor & ~ceiling, sunlight, 0)
+        # Warm radial spill from the carried light just below the eye.
+        lamp = np.maximum(
+            0, 1 - ((world - 0.42) * 1.8) ** 2 - ((LATERAL - 0.69) * 1.1) ** 2
+        )
+        lamp *= np.maximum(0, 0.5 - ELEVATION) * 0.48
+        lamp *= 1 - np.minimum(1, local)
+        glow = (
+            glow * (0.98 - 0.21 * vertical)
+            + fade * (local * 0.87 + beam * 0.48)
+            + lamp * 0.75
+        )
+        # Keep true shadows inside the split ring of the lantern surround.
+        glow[(pigment == 17) | (pigment == 18)] *= 0.82
+        glow[48:] += floor[48:] * (0.162 + 0.055 * occlusion[48:])
+        # A low, blue haze catches the silhouettes at the far end of a hall.
+        haze = (world > 3.55) & (pigment < 13)
+        glow[haze] = 0.60
+        pigment[haze] = 2
         self.vault(x, y, eye, sx, sy, z, pigment, glow)
-        shades = ((glow - 0.05) * 7).clip(0, 7).astype(np.uint8)
-        return quantize(pigment + 32 * shades) + self.actors(x, y, fx, fy, z)
+        # Adapt the eye for the torch. Lower exposure on flank walls
+        # and hold detail around the central playable sight line.
+        glow *= np.where(floor, 1.0, 0.91 - 0.16 * np.abs(LATERAL))
+        exposure = (glow * 10 + 0.5).clip(0, 15).astype(np.uint16)
+        hue = np.where(local + beam > 0.18, cast, np.uint16(0))
+        hue[lamp > 0.365] = 2
+        return quantize(
+            pigment + 32 * exposure + 512 * hue, lighting_table()
+        ) + self.actors(x, y, fx, fy, z)
 
     def still(self, pose):
         return self.frame(*self.maze.cells[pose.cell], pose.direction)

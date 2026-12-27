@@ -8,6 +8,7 @@ from PIL import Image
 
 from .display import Display
 from .routes import THEMES
+from .profile import FlightProfile
 
 
 def signed(n):
@@ -41,6 +42,7 @@ def play(rom, spec, folder=None):
     from soundcheck import Monitor, waveform
     from soundtrack import describe
 
+    rescue = rom[0x4028:0x4030] == b"RESCUE01"
     game = PyBoy(BytesIO(rom), window="null", sound_emulated=True, sound_sample_rate=48000)
     game.set_emulation_speed(0)
     ear = Monitor(game) if folder else None
@@ -109,7 +111,8 @@ def play(rom, spec, folder=None):
             fast = brake = False
             min_h, max_h = 48, 8
             last_elapsed = 0
-            while frame - start < 4096:
+            profile = FlightProfile()
+            while frame - start < 4096 + total * route.get("hover", 0):
                 state = bytearray(memory[0xC500:0xC520])
                 # One video sample can land inside check_gate(). Distance
                 # wraps before the ring is credited and the index advances.
@@ -134,7 +137,7 @@ def play(rom, spec, folder=None):
                     require(state[5] == target, f"Missed a gate on {name}")
                     if count != target:
                         count = target
-                        mark("ring")
+                        mark(("on board" if target & 1 else "safe") if rescue else "ring")
                 if target == 0 and phase >= 228 and near is None:
                     near = shot()
                     if i == 0:
@@ -146,9 +149,17 @@ def play(rom, spec, folder=None):
                     dive = shot()
                 max_h = max(max_h, state[2])
                 peak = max(peak, lcd.load)
+                profile.observe(state, lcd.load)
                 fast |= state[6] == 6
                 brake |= state[6] == 2
-                pad(1, steer(state, route))
+                controls = steer(state, route)
+                if rescue:
+                    # Brake until close, then hold the winch or release
+                    # button. Use the same D-pad steering as a speed trial.
+                    motion = [k for k in controls.split() if k not in ("a", "b")]
+                    motion.append("a" if target & 1 and phase >= 210 else "b")
+                    controls = " ".join(motion)
+                pad(1, controls)
             # The last award also changes the screen and route mask. Spend
             # the first frame of the result hold letting those writes finish.
             require(target == total, f"Could not reach the finish on {name}")
@@ -169,15 +180,19 @@ def play(rom, spec, folder=None):
                     start=start,
                     frames=frame - start,
                     flight_frames=duration,
-                    rings=memory[0xC505],
                     points=points,
                     peak_objects_per_line=peak,
                     lowest=min_h,
                     highest=max_h,
                     boost=fast,
                     brake=brake,
+                    profile=profile.report(),
                 )
             )
+            if rescue:
+                results[-1]["pilots"] = memory[0xC505] // 2
+            else:
+                results[-1]["rings"] = memory[0xC505]
         if folder:
             ear.save(folder)
             waveform(b"".join(ear.clips), folder / "audio.wav")

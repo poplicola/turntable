@@ -372,6 +372,9 @@ def check_pair(w, alt):
         "reflections",
         "terrain",
         "shading",
+        "waterfalls",
+        "water_motion",
+        "landmarks",
     ):
         if w.get(field) != alt.get(field):
             raise ValueError(f"Night terrain must retain {field}")

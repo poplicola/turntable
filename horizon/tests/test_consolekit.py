@@ -59,6 +59,32 @@ class Console(unittest.TestCase):
                 if token.endswith(".c"):
                     self.assertIn(token, z.namelist())
 
+    def test_rescue_help_only_appears_for_rescue_cartridges(self):
+        from html.parser import HTMLParser
+        from firmament import rescue
+
+        class Help(HTMLParser):
+            shown = None
+            def handle_starttag(self, tag, attrs):
+                attrs = dict(attrs)
+                if attrs.get("id") == "rescueHelp":
+                    self.shown = "hidden" not in attrs
+
+        spec = rescue.generate()
+        spec["routes"] = spec["routes"][:1]
+        for label, image, expected in (
+            ("rescue", rescue.cartridge(spec), True),
+            ("race", bytes(cartridge(defaults())), False),
+        ):
+            with self.subTest(label=label), TemporaryDirectory() as td:
+                rom, page = Path(td) / "Game.gbc", Path(td) / "Play.html"
+                rom.write_bytes(image)
+                consolekit.standalone(rom, page)
+                parser = Help()
+                parser.feed(page.read_text())
+                self.assertIs(parser.shown, expected)
+                self.assertEqual(rom.read_bytes(), image)
+
     @unittest.skipUnless(shutil.which("node"), "Optional local WebAssembly check")
     def test_embedded_race_picture_and_sound(self):
         with TemporaryDirectory() as td:

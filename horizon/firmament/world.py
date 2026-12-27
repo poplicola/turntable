@@ -11,7 +11,7 @@ from . import land
 # Reuse unselected scenery before growing a 32-bank ROM to 64 banks.
 SLOTS = (3, 14, 23, 32, 41, 50)
 BANK = 16384
-SHAPES = ("hills", "canyon", "isles", "harbor")
+SHAPES = ("hills", "canyon", "isles", "harbor", "alpine")
 TOWERS = (0, 96, 70, 54)
 LANDMARKS = ("towers", "stamp", "both")
 SIZES = (6, 8, 12, 16, 24)
@@ -24,6 +24,12 @@ BOUNDS = {
     "glints": (0, 3),
     "towers": (0, 3),
     "copies": (0, 4),
+    "arcades": (0, 3),
+    "falls": (0, 3),
+    "mist": (0, 3),
+    "occlusion": (0, 1),
+    "smooth": (0, 1),
+    "tree_light": (0, 1),
 }
 COLORS = ("sky", "water", "land", "rock", "tower")
 DRAWINGS = {"ridge": (32, 16), "stamp": (8, 255), "path": (16, 32)}
@@ -57,6 +63,11 @@ PRESETS = {
         sky="#3587ce", water="#16a9b0", land="#6db64e", rock="#396574", tower="#b45056",
         landmarks="stamp", stamp=STAMPS["Palm"],
     ),
+    "Alpine lake": dict(
+        shape="alpine", seed=241, width=44, turn=18, relief=36, glints=1, towers=0, copies=2,
+        sky="#55a8cf", water="#267b9c", land="#a9d4d8", rock="#486d87", tower="#d46039",
+        landmarks="stamp", stamp=STAMPS["Pines"], mist=1,
+    ),
 }
 DEFAULTS = dict(sun="Orchard", ember="Rose gorge", moon="Moon harbor")
 
@@ -66,11 +77,11 @@ def check(source, label):
     if not isinstance(source, dict) or "seed" not in source or not source.keys() <= keys:
         raise ValueError(f"{label} needs a landscape seed and known fields")
     if "shape" in source and source["shape"] not in SHAPES:
-        raise ValueError(f"{label} shape needs hills, canyon, isles or harbor")
+        raise ValueError(f"{label} shape needs hills, canyon, isles, harbor or alpine")
     if "landmarks" in source and source["landmarks"] not in LANDMARKS:
         raise ValueError(f"{label} landmarks needs towers, stamp or both")
     for k, (low, high) in BOUNDS.items():
-        if k in source and (type(source[k]) is not int or not low <= source[k] <= high):
+        if k in source and ((type(source[k]) is not int and not (k in ("smooth", "tree_light") and type(source[k]) is float and source[k].is_integer())) or not low <= source[k] <= high):
             raise ValueError(f"{label} {k} needs a whole number from {low} to {high}")
     for k in COLORS:
         if k in source and (not isinstance(source[k], str) or not re.fullmatch(r"#[0-9a-fA-F]{6}", source[k])):
@@ -134,7 +145,7 @@ def fit_rings(route):
 
 
 def profile(source, light):
-    style = {**PRESETS[DEFAULTS[light]], **source}
+    style = {"tree_light": 0, "smooth": 0, "occlusion": 0, "mist": 0, "arcades": 0, "falls": 0, **PRESETS[DEFAULTS[light]], **source}
     style["stamp"] = list(style["stamp"])
     style["ridge"] = list(source.get("ridge", skyline(style["seed"])))
     style["path"] = list(source.get("path", bends(style["seed"], style["turn"])))
@@ -142,7 +153,7 @@ def profile(source, light):
 
 
 def variation(seed, n):
-    style = dict(list(PRESETS.values())[n % len(PRESETS)])
+    style = dict([PRESETS[name] for name in ("Orchard", "Rose gorge", "Moon harbor", "Palm coast")][n % 4])
     style["stamp"] = list(style["stamp"])
     style["seed"] = (seed + 2191 * n) & 65535
     return style
@@ -156,13 +167,18 @@ def ridge(style):
         i, f = divmod(x, 8)
         a, b = heights[i], heights[(i + 1) & 31]
         h = (a * (8 - f) + b * f + 4) // 8
-        far = 6 + ((WAVE[((x >> 1) + seed) & 15] + 32) >> 3)
-        far += noise(seed, 112 + i) % 3
+        # Uneven saddles and long triangular faces catch the eastern light.
+        # Wrap the samples so circling never shows a seam at the map edge.
+        u = (x + seed) & 255
+        a0 = 5 + (noise(seed, 180 + (u >> 4)) % 11)
+        b0 = 5 + (noise(seed, 180 + (((u >> 4) + 1) & 15)) % 11)
+        far = (a0 * (16 - (u & 15)) + b0 * (u & 15) + 8) >> 4
         art[16 - far :, x] = 2
         art[16 - h :, x] = 1
         if a > b:
-            art[16 - h : 16 - h + h // 3, x] = 2
-        front = max(1, h // 2)
+            edge = (a - b) * (8 - f) // 8 + 1
+            art[16 - h : 16 - h + min(h, edge), x] = 2
+        front = max(1, (h + ((WAVE[(x // 4 + seed) & 15] + 32) >> 4)) // 3)
         art[16 - front :, x] = 0
     count = style["copies"] * 4
     for i in range(count):
@@ -220,8 +236,14 @@ def inks(style, light):
     warm = (250, 246, 126)
     night = light == "moon"
     swatches = [mix(c, sky, (6, 7, 4, 0, 5, 4, 2, 0, 1, 2, 2, 0)[j]) for j, c in enumerate(base[:12])]
+    swatches[5] = swatches[2]
     swatches[8] = mix(swatches[8], rock, 5)
-    swatches[9] = mix(swatches[9], grass, 5)
+    swatches[9] = mix(swatches[9], grass, 3)
+    swatches[11] = mix(swatches[5], swatches[11], 3)
+    if style["mist"]:
+        # The ridge palette also serves the distant valley. Lift its shadows
+        # toward sky blue so the near material palettes keep the strongest contrast.
+        swatches[8:12] = [mix(c, swatches[2], 5) for c in swatches[8:12]]
 
     def ramp(c, tint):
         v = mix(c, dark, 3 if night else 0)
@@ -229,17 +251,35 @@ def inks(style, light):
         return [safe(mix(v, dark, 9)), safe(mix(v, dark, 2)), safe(bright), safe(mix(bright, tint, 11))]
 
     sea, earth, wall = ramp(water, white), ramp(grass, white if night else warm), ramp(rock, white)
-    if style["shape"] == "hills":
-        sea[3] = mix(sea[2], (246, 250, 222), 13)
+    sea[0] = mix(water, dark, 10)
+    sea[1] = mix(water, dark, 2)
+    sea[2] = mix(water, (55, 234, 240) if not night else (46, 141, 199), 5)
+    sea[3] = mix(sea[2], white, 11) if not night else (105, 216, 244)
+    earth[0] = mix(rock, dark, 4) if not night else mix(grass, dark, 12)
+    earth[1] = mix(grass, rock, 6) if not night else mix(grass, dark, 6)
+    earth[2] = mix(grass, warm, 4) if not night else mix(grass, (92, 68, 204), 6)
+    earth[3] = mix(grass, warm, 9) if not night else (99, 224, 223)
+    # Authored night colors keep opt-in forest faces attached to their trees.
+    # Preserve the shared object highlight for target readability.
+    object_highlight = earth[3]
+    forest_moon = night and style["shape"] == "hills" and style.get("tree_light", 0)
+    if forest_moon:
+        earth[3] = safe(mix(mix(grass, sky, 5), white, 4))
+    wall[2] = mix(rock, grass, 6) if not night else mix(rock, grass, 3)
+    if style["shape"] == "alpine":
+        # Snow shares four terrain inks with the dark evergreen silhouettes.
+        earth = [mix(rock, dark, 9), mix(rock, grass, 4), mix(grass, white, 6), mix(grass, white, 13)]
+        if night:
+            earth[2:] = [mix(c, sky, 8) for c in earth[2:]]
     swatches.extend(sea + earth + [wall[0], wall[1], wall[2], earth[3]])
     swatches.extend([wall[0], sea[2], earth[2], sea[3]])
     swatches.extend(base[28:])
     beacon = ramp(tower, white)
-    shadow = mix(dark, rock, 1)
+    shadow = (5, 10, 36)
     objects = [
         dark, dark, beacon[2], mix(beacon[3], white, 5),
-        dark, dark, wall[1], earth[3],
-        dark, shadow, mix(shadow, water, 5), (181, 255, 234),
+        dark, dark, wall[1], object_highlight if forest_moon else earth[3],
+        dark, shadow, mix(shadow, water, 3), (181, 255, 234),
     ]
     return land.rgb555(swatches + objects)
 
@@ -252,16 +292,34 @@ def materials():
 
 
 COST, INDEX = materials()
-HAZE = (0, 1, 1, 2, 0, 0, 1, 2, 0, 0, 1, 2)
+HAZE = (0, 1, 1, 1, 0, 0, 1, 1, 0, 0, 0, 1)
 
 
-def cells(art):
+FOG_DISTANCE = (0, 350, 260, 210)
+FOG_MAP = np.asarray((0, 1, 2, 3, 0, 1, 2, 3, 0, 0, 1, 2), np.uint8)
+
+def fog_materials():
+    base = land.colors("sun").astype(np.int32)
+    choices = np.concatenate((base[12:28], base[8:12])).reshape(5, 4, 3)
+    wanted = np.concatenate((base[12:24], base[8:12]))
+    diff = ((choices[:, None] - wanted[None, :, None]) ** 2).sum(axis=-1)
+    return diff.min(axis=2), diff.argmin(axis=2).astype(np.uint8)
+
+FOG_COST, FOG_INDEX = fog_materials()
+
+def cells(art, mist=0):
     t = land.tiles(art)
-    choice = COST[:, t].sum(axis=(2, 3)).argmin(axis=0)
-    out = INDEX[choice[:, None, None], t]
-    attr = choice.astype(np.uint8) + 3
-    attr[:32] = 2
-    out[:32] = np.asarray(HAZE, np.uint8)[t[:32]]
+    if mist:
+        choice = FOG_COST[:, t].sum(axis=(2, 3)).argmin(axis=0)
+        choice[(t >= 12).all(axis=(1, 2))] = 4
+        out = FOG_INDEX[choice[:, None, None], t]
+        attr = np.asarray((3, 4, 5, 6, 2), np.uint8)[choice]
+    else:
+        choice = COST[:, t].sum(axis=(2, 3)).argmin(axis=0)
+        out = INDEX[choice[:, None, None], t]
+        attr = choice.astype(np.uint8) + 3
+        attr[:32] = 2
+        out[:32] = np.asarray(HAZE, np.uint8)[t[:32]]
     return out, attr
 
 
@@ -270,6 +328,7 @@ def settings():
         slots=SLOTS, shapes=SHAPES, towers=TOWERS, landmarks=LANDMARKS, sizes=SIZES, wave=WAVE, bounds=BOUNDS, colors=COLORS,
         drawings=DRAWINGS, stamps=STAMPS, presets=PRESETS, defaults=DEFAULTS,
         cost=COST.tolist(), index=INDEX.tolist(), haze=HAZE,
+        fog_cost=FOG_COST.tolist(), fog_index=FOG_INDEX.tolist(), fog_map=FOG_MAP.tolist(), fog_distance=FOG_DISTANCE,
         paints={k: land.colors(k).tolist() for k in land.LIGHTS},
     )
 
@@ -356,7 +415,13 @@ def line(m, a, b, ink):
 class Terrain:
     """Build a closed loop. One strip advances the world by one cruising tick."""
 
-    def __init__(self, speed, seed, shape, width, path, relief, glints):
+    def __init__(self, speed, seed, shape, width, path, relief, glints, arcades=0, mist=0, falls=0, tree_light=0):
+        self.tree_light = tree_light
+        self.snowline = min(78, relief * 3)
+        self.falls = falls
+        self.flow = 0
+        self.mist = mist
+        self.arcades = arcades
         self.step = speed * 10
         self.seed, self.shape, self.glints = seed, shape, glints
         self.cuts = {}
@@ -370,8 +435,11 @@ class Terrain:
                 for j in range(10):
                     wiggle = noise(seed, 40 + k * 10 + j)
                     wave = WAVE[(3 * i + j * 2 + (seed >> 5) + side) & 15]
-                    if shape == "hills":
-                        peak = 16 + (wave >> 2) + wiggle % 13 + min(4, j) * 3
+                    if shape == "alpine":
+                        peak = (10, 27, 39, 29, 43, 35, 45, 36, 44, 40)[j]
+                        h = relief * (peak + (wave >> 3) + wiggle % 5) // 36
+                    elif shape == "hills":
+                        peak = 10 + (wave >> 2) + wiggle % 13 + min(4, j) * 10
                         h = relief * peak // 36
                     else:
                         peak = 23 + (wave >> 2) + (wiggle % 7 if j else 0)
@@ -392,21 +460,33 @@ class Terrain:
             z = 10752 // (2 * y + 1)
             t = z + distance
             i = (t // self.step) & 15
-            shade = 1 + (i & 1)
-            m[y] = shade
-            if y < 9 or not self.glints:
+            # A directional reflection runs along the channel. Break its
+            # silhouette into glints fixed in the same world as the banks.
+            m[y] = 2 if y < 23 else 1
+            f = t % self.step
+            n = self.center[i] + (self.center[(i + 1) & 15] - self.center[i]) * f // self.step
+            x = 128 + (n + 11) * 84 // z
+            width = 2 + y // 9
+            if y >= 23:
+                v = noise(self.seed, 800 + i)
+                start = x - width - (v & 7)
+                m[y, start : x + width + (v >> 4)] = 2
+                if self.shape == "harbor" and self.glints and y >= 38:
+                    for side in (-1, 1):
+                        sx = 128 + side * (7 + noise(self.seed, 1040 + i) % 21) * 84 // z
+                        if f > self.step // 3:
+                            m[y, sx : sx + 1 + y // 28] = 3
+                        m[y, sx - 5 : sx - 3] = 2
+                if f < self.step // 4:
+                    m[y, x - 2 * width - 12 : x - width - 7] = 2
+                if f > self.step * 3 // 4:
+                    m[y, x + width + 9 : x + 2 * width + 17] = 2
+            if y < 35 or not self.glints:
                 continue
-            n = self.center[i] + (self.center[(i + 1) & 15] - self.center[i]) * (t % self.step) // self.step
-            x = 128 + (n + noise(self.seed, 800 + i) % 23 - 11) * 84 // z
-            w = 1 + y // (9 if self.shape == "hills" else 14)
-            if t % self.step < self.glints * 3:
-                m[y, x - w : x + w + 1] = 3
-            if self.glints >= 2 and t % self.step // 3 == 5:
-                x += 14 if i & 2 else -14
-                m[y, x - w : x + w + 1] = shade ^ 3
-            if self.glints == 3 and t % self.step // 3 == 8:
-                x -= 22 if i & 1 else -22
-                m[y, x - w : x + w + 1] = 3
+            if f < self.glints * 2 or (self.glints > 1 and f > self.step - 4):
+                k = noise(self.seed, 950 + i) % 17 - 8 if i & 1 else -24
+                w = 2 + y // 18
+                m[y, x + k - w : x + k + w + 1] = 3
 
     def quay(self, m, distance):
         """Place the harbor on a continuous quay following the edited shoreline."""
@@ -426,6 +506,56 @@ class Terrain:
                     m[y, x:] = 4
                     m[y, x:x + width] = 8
 
+    def grove(self, m, i, side, z):
+        # Project the same rooted silhouettes from every position. Both
+        # base vertices sit on the actual slope, including authored routes.
+        near = self.cuts[i, side]
+        far = self.cuts[(i + 1) & 15, side]
+        for j in range(4, -1, -1):
+            key = noise(self.seed, 1120 + 10 * i + j * 2 + (side == 1))
+            if key < 86:
+                continue
+            d = self.step * (2 + (key & 3)) // 7
+            depth = z + d
+            if depth < 16 or depth > 425:
+                continue
+            k = j % 3
+            u = 3 + (key >> 4) % 5
+            a = along(near[k], near[k + 1], u, 8)
+            b = along(far[k], far[k + 1], u, 8)
+            x, h = along(a, b, d, self.step)
+            height = min(49 - h, 10 + key % 16)
+            if height < 7 or abs(x) * 84 > 136 * depth:
+                continue
+            cx, ground = project(x, h, depth)
+            top = project(x, h + height, depth)[1]
+            size = ground - top
+            r = max(1, size // 3)
+            if top >= 80 or cx < -r or cx > 255 + r:
+                continue
+            peak = (cx, top)
+            base = (cx, ground)
+            left = (cx - r, ground - max(1, size // 5))
+            right = (cx + r, left[1])
+            if self.shape in ("hills", "alpine"):
+                if r > 1:
+                    triangle(m, left, (cx - 2 * r, ground), base, 4)
+                triangle(m, peak, left, base, 4)
+                triangle(m, peak, base, right, 7 if self.tree_light and self.shape == "hills" else 5)
+                if size > 6:
+                    tier = (cx, top + (size * 3) // 5)
+                    triangle(m, peak, tier, (cx - r, top + size // 2), 4)
+                    triangle(m, peak, tier, (cx + r, top + size // 2), 6)
+                    line(m, peak, (cx, ground - 2), 4)
+            else:
+                tl, tr = (cx - r, top), (cx + r, top + 1)
+                quad(m, left, tl, peak, base, 8)
+                quad(m, base, peak, tr, right, 9)
+                triangle(m, tl, tr, (cx, top + 2), 7)
+                if r > 2:
+                    line(m, along(tl,left,1,3), along(tr,right,1,3), 9)
+                    line(m, along(tl,left,2,3), along(tr,right,2,3), 8)
+
     def bank(self, m, i, side, z):
         near = self.cuts[i, side]
         far = self.cuts[(i + 1) & 15, side]
@@ -434,26 +564,40 @@ class Terrain:
         b = project(far[0][0], 0, end)
         p = front(near[0], far[0], z, end)
         q = project(*far[0], end)
-        if self.shape == "hills" and side < 0:
+        if side > 0:
             # Shift the shadow onto the water plane. It stretches as the
             # river approaches the camera and follows each change in slope.
-            back_x = far[0][0] + 4 + far[0][1] // 2
-            c = front((near[0][0] + 4 + near[0][1] // 2, 0), (back_x, 0), z, end)
+            back_x = far[0][0] - 4 - far[0][1] // 2
+            c = front((near[0][0] - 4 - near[0][1] // 2, 0), (back_x, 0), z, end)
             d = project(back_x, 0, end)
             quad(m, a, b, d, c, 0)
-        quad(m, a, p, q, b, 8 + (i & 1))
+        face = 8 + (1 if side < 0 else 0) + int(far[0][0] > near[0][0] + 10)
+        quad(m, a, p, q, b, face)
+        if z < 260:
+            line(m, along(a, p, 3, 4), along(b, q, 3, 4), 8)
+
         if self.shape == "canyon" and z < 235:
             for n, ink in ((2, 8), (5, 9), (6, 8)):
                 line(m, along(a, p, n, 8), along(b, q, n, 8), ink)
             line(m, a, p, 8)
         if z < 210:
-            line(m, a, b, 3)
+            line(m, a, b, 2)
+            if z < 135:
+                line(m, along(a, b, 1, 8), along(a, b, 5, 8), 3)
         for j in range(1, 10):
             r = front(near[j], far[j], z, end)
             s = project(*far[j], end)
-            ink = 5 + ((i + j) & 1)
-            slope = far[j][1] - near[j][1]
-            shade = ink + (1 if slope > 13 else -1 if slope < -8 else 0)
+            # Signed face slopes along each triangle's two orthogonal
+            # edges. A single fixed light replaces alternating patch colors.
+            h0, h1 = near[j - 1][1], near[j][1]
+            h2, h3 = far[j - 1][1], far[j][1]
+            p1 = (h1 - h0) * side + (h3 - h1)
+            p2 = (h3 - h2) * side + (h2 - h0)
+            ink = 7 if p1 < -13 else 6 if p1 < 5 else 5 if p1 < 18 else 4
+            shade = 7 if p2 < -13 else 6 if p2 < 5 else 5 if p2 < 18 else 4
+            if self.shape == "alpine":
+                ink = (7 if p1 < 5 else 6) if h0 + h1 + h3 >= self.snowline else (5 if p1 < 5 else 4)
+                shade = (7 if p2 < 5 else 6) if h0 + h2 + h3 >= self.snowline else (5 if p2 < 5 else 4)
             # Preserve the diagonal of each roof triangle at the near plane.
             if z < NEAR:
                 cross = front(near[j - 1], far[j], z, end)
@@ -463,10 +607,12 @@ class Terrain:
                 triangle(m, p, r, s, ink)
                 triangle(m, p, q, s, shade)
             if j == 1:
-                line(m, p, q, 7)
+                line(m, p, q, 7 if side < 0 else 6)
             p, q = r, s
             if side * (p[0] - 128) >= 128 and side * (q[0] - 128) >= 128:
                 break
+
+        self.grove(m, i, side, z)
 
     def island(self, m, x, r, h, kind, z):
         if kind == 0:
@@ -496,32 +642,135 @@ class Terrain:
         quad(m, a, b, q, p, 8 + (kind & 1))
         quad(m, c, a, p, r, 4 + (kind >> 1))
         quad(m, p, q, s, r, 6)
+        if kind == 2:
+            cap = project(x, min(49, h + 8), max(1, z))
+            triangle(m, p, q, cap, 5)
+            triangle(m, p, cap, r, 6)
+            line(m, p, cap, 7)
         if z < 230:
             line(m, q, p, 7)
             line(m, p, r, 7)
             line(m, a, c, 3)
             if h > 20:
+                for n in (2, 5):
+                    u, v = along(a, c, n, 7), along(p, r, n, 7)
+                    line(m, u, v, 4)
                 for n in range(2, 8, 2):
                     u, v = along(a, p, n, 8), along(c, r, n, 8)
-                    line(m, u, v, 5 if (n + kind) & 2 else 4)
+                    line(m, u, v, 4)
                     for w in range(1, 6, 2):
                         if (w + n + kind) % 4:
                             line(m, along(u, v, w, 7), along(u, v, w + 1, 7), 7)
                 line(m, p, a, 8)
+                line(m, r, c, 4)
+
+    def arcade(self, m, i, z):
+        """A riverbank gallery with a curved opening and extruded stone roof."""
+        if not self.arcades or i % (16 >> (self.arcades - 1)) != (self.seed & 3):
+            return
+        if z + self.step <= 8 or z > 650:
+            return
+        # Alternate banks across repeated landmarks. Keep the facade beside
+        # the river so it never suggests a barrier in the flight corridor.
+        side = 1 if ((i + self.seed) >> 2) & 1 else -1
+        near = self.cuts[i, side][0][0] - side * 6
+        far = self.cuts[(i + 1) & 15, side][0][0] - side * 6
+        def archfront(a, b, z0, z1):
+            if z0 >= 8:
+                return project(*a, z0)
+            span = z1 - z0
+            x = a[0] * (z1 - 8) + b[0] * (8 - z0)
+            h = a[1] * (z1 - 8) + b[1] * (8 - z0)
+            scale = span * 8
+            return 128 + (84*x + scale//2)//scale, (84*(64*span-h) + scale//2)//scale
+        top = 56
+        hs = (0, 38, 46, 49, 50, 49, 46, 38, 0)
+        for n in range(7, -1, -1):
+            z0 = z + self.step * n // 8
+            z1 = z + self.step * (n + 1) // 8
+            if z1 <= 8:
+                continue
+            x0 = near + (far - near) * n // 8
+            x1 = near + (far - near) * (n + 1) // 8
+            a = archfront((x0, hs[n]), (x1, hs[n + 1]), z0, z1)
+            b = project(x1, hs[n + 1], z1)
+            p = archfront((x0, top), (x1, top), z0, z1)
+            q = project(x1, top, z1)
+            outer0, outer1 = x0 + side * 9, x1 + side * 9
+            # Recessed arch soffit behind the lit face.
+            c = archfront((outer0, hs[n]), (outer1, hs[n + 1]), z0, z1)
+            d = project(outer1, hs[n + 1], z1)
+            quad(m, a, b, d, c, 8)
+            quad(m, a, p, q, b, 9 if side < 0 else 8)
+            r = archfront((outer0, top), (outer1, top), z0, z1)
+            t = project(outer1, top, z1)
+            quad(m, p, r, t, q, 10)
+            if z0 < 280:
+                line(m, a, b, 10)
+                line(m, a, p, 8)
+                line(m, p, q, 11)
+        # Near end pier gives a broad, shaded face in the foreground.
+        if z >= 8:
+            quad(m, project(near, 0, z), project(near + side * 9, 0, z),
+                 project(near + side * 9, top, z), project(near, top, z), 8)
+
+    def waterfall(self, m, i, z):
+        """A projected curtain follows the river wall and lands on its water plane."""
+        if not self.falls or i % (16 >> (self.falls - 1)) != ((self.seed + 2) & 3):
+            return
+        z0, z1 = z + self.step * 2 // 5, z + self.step * 3 // 5
+        if z1 <= NEAR or z0 > 480:
+            return
+        side = 1 if ((i + self.seed) >> 2) & 1 else -1
+        near = self.cuts[i, side][0]
+        far = self.cuts[(i + 1) & 15, side][0]
+        x0, h0 = along(near, far, 2, 5)
+        x1, h1 = along(near, far, 3, 5)
+        x0 -= side * 2
+        x1 -= side * 2
+        h0, h1 = max(16, h0), max(16, h1)
+        a = front((x0, 0), (x1, 0), z0, z1)
+        b = project(x1, 0, z1)
+        p = front((x0, h0), (x1, h1), z0, z1)
+        q = project(x1, h1, z1)
+        # Foam spreads onto the channel, giving the fall a visible depth anchor.
+        c = front((x0-side*7, 0), (x1-side*7, 0), z0, z1)
+        d = project(x1-side*7, 0, z1)
+        quad(m, a, b, d, c, 2)
+        line(m, c, d, 3)
+        quad(m, a, p, q, b, 2)
+        # Falling streaks use the same perspective as the cliff. The phase
+        # loops over the 160 stored views, including the final-to-first seam.
+        for n in (1, 3, 5, 7):
+            u, v = along(a, b, n, 8), along(p, q, n, 8)
+            line(m, u, v, 3 if n != 5 else 1)
+        for n in range(3):
+            f = (self.flow + n * 5) & 15
+            u, v = along(a, p, f, 16), along(b, q, f, 16)
+            line(m, u, v, 3 if n == 1 else 2)
+        line(m, p, q, 3)
+        line(m, a, b, 3)
 
     def view(self, frame):
         m = np.empty((80, 256), np.uint8)
         distance = frame * (self.step // 10)
+        self.flow = frame & 15
         self.sea(m, distance)
+        fog_depth = FOG_DISTANCE[self.mist]
+        fog_rows = (5376 + fog_depth - 1) // fog_depth if self.mist else 0
+        if self.mist:
+            m[:fog_rows] = 12 + FOG_MAP[m[:fog_rows]]
         if self.shape == "harbor":
             self.quay(m, distance)
         props = self.shape in ("harbor", "isles")
-        reach = 900 // self.step if self.shape == "hills" else 17
+        reach = 900 // self.step if self.shape in ("hills", "alpine") else 17
         for k in range(distance // self.step + reach, distance // self.step - 1, -1):
             z = self.step * k - distance
-            if z + self.step <= NEAR or (props and z < 0):
+            if z + self.step <= (8 if self.arcades else NEAR):
                 break
             for side in (-1, 1):
+                if z + self.step <= NEAR or (props and z < 0):
+                    continue
                 if not props:
                     self.bank(m, k & 15, side, z)
                     continue
@@ -538,15 +787,21 @@ class Terrain:
                             self.island(m, *item, z)
                     else:
                         self.harbor(m, *item, z)
+            self.arcade(m, k & 15, z)
+            self.waterfall(m, k & 15, z)
+            if self.mist and z >= fog_depth:
+                band = m[:fog_rows]
+                bare = band < 12
+                band[bare] = 12 + FOG_MAP[band[bare]]
         return m
 
 
 @lru_cache(maxsize=12)
-def strips(atlas, speed, seed, shape, width, path, relief, glints):
-    geometry = Terrain(speed, seed, shape, width, path, relief, glints)
-    views = [cells(geometry.view(i)) for i in range(160)]
+def strips(atlas, speed, seed, shape, width, path, relief, glints, arcades=0, mist=0, falls=0, tree_light=0):
+    geometry = Terrain(speed, seed, shape, width, path, relief, glints, arcades, mist, falls, tree_light)
+    views = [cells(geometry.view(i), mist) for i in range(160)]
     patterns, attrs = map(np.concatenate, zip(*views))
-    return land.pack_strips(atlas, patterns, attrs)
+    return land.pack_strips(atlas, patterns, attrs, optimize=True)
 
 
 def assignment(routes):
@@ -557,7 +812,7 @@ def assignment(routes):
         if "world" not in route:
             continue
         style = profile(route["world"], route["light"])
-        key = (route["speed"], route["light"], style)
+        key = (route["speed"], route["light"], {k: (0 if k == "tree_light" and style["shape"] != "hills" else v) for k, v in style.items() if k not in ("occlusion", "smooth")})
         for original, bank in used:
             if original == key:
                 break
@@ -582,13 +837,14 @@ def pack(rom, routes):
             if kind == 1:
                 distance = 0
             kind = 0
-        rom[at : at + 3] = bytes((bank, distance, kind))
+        rom[at : at + 4] = bytes((bank, distance, kind, style["occlusion"]))
+        rom[at + 5] = int(style["smooth"])
         if bank in filled:
             continue
         filled.add(bank)
         route = routes[i]
         content = strips(atlas, route["speed"], style["seed"], style["shape"], style["width"],
-                         tuple(style["path"]), style["relief"], style["glints"])
+                         tuple(style["path"]), style["relief"], style["glints"], style["arcades"], style["mist"], style["falls"], style["tree_light"] if style["shape"] == "hills" else 0)
         for j, strip in enumerate(content):
             pos = BANK * (bank + j // 18) + 896 * (j % 18)
             rom[pos : pos + 896] = strip

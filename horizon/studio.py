@@ -84,7 +84,7 @@ def collect(source):
         if (source / "maps").is_dir():
             source = source / "maps"
         else:
-            for name in ("courses.json", "project.json", "flightway.json", "depths.json"):
+            for name in ("courses.json", "project.json", "flightway.json", "rescue.json", "depths.json"):
                 if (source / name).is_file():
                     source = source / name
                     break

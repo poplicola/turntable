@@ -19,7 +19,7 @@ NAME = re.compile(r'\b(?:called|named)\s+["“]([^"”]*)["”]', re.IGNORECASE)
 PHRASES = {
     "quest": r"kitefall|(?:island )?quest (?:with|about) (?:two guides|a crew|companions)|(?:connected|branching) (?:island )?quest|island adventure with (?:two guides|a crew|companions)|(?:choose|pick) (?:between )?(?:your |two )?(?:guides|crew)",
     "flightway": (
-        r"flightway|(?:fly|dive|race|soar|flying|diving) (?:through|between) (?:the )?(?:hoops|rings|towers)(?=.{0,80}\b(?:pilot|biplane|plane|airplane|glider|in 3d|3d flight)\b)"
+        r"flightway|airlift|rescue (?:flight|flying|plane) (?:game|mission|simulator)|(?:fly|dive|race|soar|flying|diving) (?:through|between) (?:the )?(?:hoops|rings|towers)(?=.{0,80}\b(?:pilot|biplane|plane|airplane|glider|in 3d|3d flight)\b)"
         r"|(?:low altitude|3d|arcade|real time) (?:flight|flying|airplane|plane) (?:game|simulator|sim|race)"
         r"|(?:fly|flying|pilot|piloting) (?:a |an |the )?(?:plane|airplane|biplane|glider) (?:through|over|between)"
         r"|(?:plane|airplane|biplane) (?:game|race) (?:with|through) (?:the )?(?:hoops|rings)"

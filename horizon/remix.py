@@ -11,6 +11,7 @@ HERE = Path(__file__).resolve().parent
 FILES = {
     "courses.json": "race-build",
     "flightway.json": "flightway-build",
+    "rescue.json": "flightway-build",
     "depths.json": "depths-build",
     "project.json": "arcade",
     "maps/1.json": "build",

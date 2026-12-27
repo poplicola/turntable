@@ -1,0 +1,345 @@
+{
+  "title": "ALPINE RESCUE",
+  "routes": [
+    {
+      "name": "FROST REACH",
+      "light": "sun",
+      "speed": 3,
+      "radius": 14,
+      "music": {
+        "theme": "thermals",
+        "frames": 12,
+        "notes": "A#4 D5 - D#5 G4 - A#4 F4 G4 G#4 - A#4 - C5 D5 - A#4 - G4 C5 - A#4 F4 - G4 F4 - G#4 - G4 G4 - A#4 D5 - D#5 A#4 - A#4 G#4 G4 C5 - A#4 - C5 D5 - A#4 D5 G4 D#5 - A#4 A#4 - G4 G#4 - G#4 G4 F4 D#4 -",
+        "cues": {
+          "pickup": "A#5 D6 D#6",
+          "clear": "A#4 D5 D#5 D#4",
+          "hurt": "C#4 C4 F3"
+        }
+      },
+      "world": {
+        "shape": "alpine",
+        "seed": 241,
+        "width": 58,
+        "turn": 12,
+        "relief": 28,
+        "glints": 2,
+        "towers": 0,
+        "copies": 3,
+        "sky": "#55a8cf",
+        "water": "#267b9c",
+        "land": "#a9d4d8",
+        "rock": "#486d87",
+        "tower": "#d46039",
+        "landmarks": "stamp",
+        "stamp": [
+          16,
+          16,
+          56,
+          16,
+          124,
+          56,
+          254,
+          16
+        ],
+        "mist": 1,
+        "smooth": 1,
+        "falls": 0,
+        "arcades": 0,
+        "ridge": [
+          3,
+          4,
+          7,
+          11,
+          15,
+          10,
+          8,
+          4,
+          3,
+          5,
+          9,
+          13,
+          8,
+          6,
+          4,
+          3,
+          3,
+          4,
+          7,
+          11,
+          15,
+          10,
+          8,
+          4,
+          3,
+          5,
+          9,
+          13,
+          8,
+          6,
+          4,
+          3
+        ]
+      },
+      "rescues": [
+        {
+          "raft": [
+            0,
+            12
+          ],
+          "pad": [
+            9,
+            30
+          ]
+        },
+        {
+          "raft": [
+            -15,
+            13
+          ],
+          "pad": [
+            19,
+            33
+          ]
+        }
+      ],
+      "hover": 48
+    },
+    {
+      "name": "SUNSET RIDGE",
+      "light": "ember",
+      "speed": 4,
+      "radius": 12,
+      "music": {
+        "theme": "regatta",
+        "frames": 12,
+        "notes": "A4 - C#5 D5 - - A4 D5 E5 C#5 - A4 - E4 C#5 - D5 - C#5 - A4 - F#4 A4 B4 D5 - B4 F#4 - F#4 - G4 - B4 D5 - - B4 G4 A4 - F#4 E4 - D4 A4 - E4 - G4 E5 - B4 - G4 A4 C#5 - - E5 - C#5 A4",
+        "cues": {
+          "pickup": "A5 C#6 D6",
+          "clear": "A4 C#5 D5 D4",
+          "hurt": "A3 D3"
+        }
+      },
+      "world": {
+        "shape": "alpine",
+        "seed": 278,
+        "width": 40,
+        "turn": 26,
+        "relief": 36,
+        "glints": 1,
+        "towers": 0,
+        "copies": 1,
+        "sky": "#55a8cf",
+        "water": "#308c9f",
+        "land": "#a9d4d8",
+        "rock": "#536f91",
+        "tower": "#d46039",
+        "landmarks": "stamp",
+        "stamp": [
+          16,
+          16,
+          56,
+          16,
+          124,
+          56,
+          254,
+          16
+        ],
+        "mist": 2,
+        "smooth": 1,
+        "falls": 1,
+        "arcades": 1,
+        "ridge": [
+          4,
+          7,
+          12,
+          16,
+          9,
+          6,
+          4,
+          5,
+          8,
+          14,
+          11,
+          7,
+          5,
+          3,
+          4,
+          6,
+          4,
+          7,
+          12,
+          16,
+          9,
+          6,
+          4,
+          5,
+          8,
+          14,
+          11,
+          7,
+          5,
+          3,
+          4,
+          6
+        ]
+      },
+      "rescues": [
+        {
+          "raft": [
+            -14,
+            14
+          ],
+          "pad": [
+            18,
+            36
+          ]
+        },
+        {
+          "raft": [
+            26,
+            10
+          ],
+          "pad": [
+            -18,
+            35
+          ]
+        },
+        {
+          "raft": [
+            -24,
+            13
+          ],
+          "pad": [
+            26,
+            38
+          ]
+        }
+      ],
+      "hover": 60
+    },
+    {
+      "name": "GLACIER NIGHT",
+      "light": "moon",
+      "speed": 5,
+      "radius": 10,
+      "music": {
+        "theme": "undertow",
+        "frames": 9,
+        "notes": "G#4 B4 C#5 - - C#4 G#4 C#4 E4 - C#4 G#4 - E4 C#4 - A4 - E4 C#4 - E4 A4 E4 F#4 B4 - D#4 - F#4 D#4 F#4 G#4 E4 - G#4 E4 - C#4 E4 A4 - F#4 C#4 - A4 F#4 - D#4 F#4 G#4 - G#4 D#4 - G#4 E4 C#4 - G#4 C#4 - - -",
+        "cues": {
+          "pickup": "G#5 B5 C#6",
+          "clear": "G#4 B4 C#5 C#4",
+          "hurt": "G3 C#3"
+        }
+      },
+      "world": {
+        "shape": "alpine",
+        "seed": 315,
+        "width": 30,
+        "turn": 12,
+        "relief": 44,
+        "glints": 0,
+        "towers": 0,
+        "copies": 2,
+        "sky": "#415eaa",
+        "water": "#26647f",
+        "land": "#8abdcf",
+        "rock": "#3a536e",
+        "tower": "#d46039",
+        "landmarks": "stamp",
+        "stamp": [
+          16,
+          16,
+          56,
+          16,
+          124,
+          56,
+          254,
+          16
+        ],
+        "mist": 2,
+        "smooth": 1,
+        "falls": 0,
+        "arcades": 0,
+        "ridge": [
+          8,
+          11,
+          15,
+          13,
+          8,
+          7,
+          10,
+          16,
+          14,
+          8,
+          6,
+          10,
+          14,
+          11,
+          8,
+          6,
+          8,
+          11,
+          15,
+          13,
+          8,
+          7,
+          10,
+          16,
+          14,
+          8,
+          6,
+          10,
+          14,
+          11,
+          8,
+          6
+        ]
+      },
+      "rescues": [
+        {
+          "raft": [
+            24,
+            12
+          ],
+          "pad": [
+            -21,
+            39
+          ]
+        },
+        {
+          "raft": [
+            -29,
+            14
+          ],
+          "pad": [
+            20,
+            32
+          ]
+        },
+        {
+          "raft": [
+            -18,
+            11
+          ],
+          "pad": [
+            35,
+            41
+          ]
+        },
+        {
+          "raft": [
+            -33,
+            13
+          ],
+          "pad": [
+            12,
+            37
+          ]
+        }
+      ],
+      "hover": 72
+    }
+  ],
+  "mission": "rescue"
+}

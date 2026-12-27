@@ -11,6 +11,8 @@ from pitch import has
 def plan(mode, text, seed, args, count, name):
     quest = mode == "quest"
     clean = text.replace(name[0], "") if name else text
+    rescue = (not quest and has(clean.casefold(), "rescue|airlift")
+              and not has(clean.casefold(), "no rescue|without rescue|no airlift|without airlift"))
     if args.pace or args.arc:
         raise ValueError("Use --game island to choose an arc or pace")
     terrain = getattr(args, "terrain", None)
@@ -23,6 +25,8 @@ def plan(mode, text, seed, args, count, name):
         if name
         else "KITEFALL"
         if quest
+        else "AIRLIFT"
+        if rescue
         else "FLIGHTWAY"
     )
     title = title.strip().upper()
@@ -64,20 +68,28 @@ def plan(mode, text, seed, args, count, name):
         terrain=terrain,
         music=sound,
     )
+    if rescue:
+        brief["mission"] = "rescue"
     return mode, args.out or Path("-".join(title.title().split())), brief
 
 
 def route_plan(brief):
     from firmament.routes import check, generate
 
+    rescue = brief.get("mission") == "rescue"
+    if rescue:
+        from firmament.rescue import flight as check, generate
     spec = generate(str(brief["seed"]), brief["title"])
     count = brief["count"]
     if count > 3:
         more = generate(str(brief["seed"]) + " return", brief["title"])
         for i, route in enumerate(more["routes"]):
             route["name"] = ("WIND LINE", "COPPER ROAD", "POLAR LIGHT")[i]
-            route["gates"].reverse()
-            route["need"] = min(len(route["gates"]), route["need"] + 2)
+            if rescue:
+                route["rescues"].reverse()
+            else:
+                route["gates"].reverse()
+                route["need"] = min(len(route["gates"]), route["need"] + 2)
             spec["routes"].append(route)
     spec["routes"] = spec["routes"][:count]
     if brief["music"]:
@@ -118,9 +130,10 @@ def create(folder, brief):
 
         spec = route_plan(brief)
         folder.mkdir(exist_ok=False, parents=True)
-        write(folder / "flightway.json", spec)
+        source = folder / ("rescue.json" if spec.get("mission") == "rescue" else "flightway.json")
+        write(source, spec)
         write(folder / "prompt.json", brief)
-        print("Flight plan", (folder / "flightway.json").resolve())
+        print("Flight plan", source.resolve())
         if brief["maps_only"]:
             return
         rom = firmament.run(

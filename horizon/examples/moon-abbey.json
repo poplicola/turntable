@@ -1,0 +1,80 @@
+{
+  "title": "MOON ABBEY",
+  "nights": [
+    {
+      "name": "CROSSING",
+      "light": "dusk",
+      "rows": [
+        "##WWRWW##",
+        "#W..O..W#",
+        "##L...L##",
+        "WM.V.V..W",
+        "R...M...R",
+        "W..V.V.MW",
+        "##L...L##",
+        "#W..^..W#",
+        "##WWRWW##"
+      ],
+      "music": {
+        "theme": "lantern",
+        "frames": 20,
+        "notes": "C#4 - - D#4 - - G#4 - C#5 - - - A4 - E4 - G#4 - - B4 - - - - F#4 - - C#4 - B3 - - A4 - C#5 - - - F#4 - E4 - - D#4 - C#4 - - D#4 - - - G#4 - B4 - G#4 - - E4 - C#4 - -",
+        "cues": {
+          "pickup": "C#5 D#5 G#5",
+          "clear": "C#4 D#4 G#4 C#5",
+          "hurt": "A3 G#3 C#3"
+        }
+      }
+    },
+    {
+      "name": "SIDE CHAPELS",
+      "light": "tide",
+      "rows": [
+        "##WWRWW##",
+        "#W>....W#",
+        "##L...L##",
+        "W..V!V.MW",
+        "R.......R",
+        "WM.V.V..W",
+        "##L...L##",
+        "#W..M.OW#",
+        "##WWRWW##"
+      ],
+      "music": {
+        "theme": "crystal",
+        "frames": 19,
+        "notes": "E4 - F#4 - - - B4 - E5 - - C#5 - G4 - - A4 - C#5 - - E5 - - B4 - - D5 G4 - - - B4 - - F#4 - E4 - - F#4 - B4 - - F#5 D5 - C#5 - - A4 - F#4 - - G4 B4 - - E4 - - -",
+        "cues": {
+          "pickup": "E5 F#5 B5",
+          "clear": "E4 F#4 B4 E5",
+          "hurt": "D4 B3 G3"
+        }
+      }
+    },
+    {
+      "name": "LAST VIGIL",
+      "light": "dawn",
+      "rows": [
+        "##WWRWW##",
+        "#WM...MW#",
+        "##L.!.L##",
+        "W..V.V..W",
+        "RO.....<R",
+        "W..V.V..W",
+        "##L...L##",
+        "#WM...MW#",
+        "##WWRWW##"
+      ],
+      "music": {
+        "theme": "harbor",
+        "frames": 18,
+        "notes": "D4 E4 - - A4 - F#4 - B4 - - A4 G4 - F#4 - B4 - D5 - E5 F#4 - - G4 - - B4 - G4 E4 - A4 - C#5 - E5 - D5 - A4 - E4 - D4 - F#4 A4 B4 - A4 G4 - E4 - F#4 F#4 - - E4 D4 - - -",
+        "cues": {
+          "pickup": "D5 E5 A5",
+          "clear": "D4 E4 A4 D5",
+          "hurt": "G3 F#3 D3"
+        }
+      }
+    }
+  ]
+}

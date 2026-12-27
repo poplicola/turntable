@@ -157,6 +157,7 @@ class VaultCartridge(unittest.TestCase):
             self.assertEqual(report["sha256"], sha256(self.data).hexdigest())
             self.assertEqual(report["turn"], 10)
             self.assertEqual(report["walk"], 10)
+            self.assertLessEqual(report["peak_objects_per_line"], 10)
             self.assertEqual(report["pixel_frames"], report["frames"] - 100)
             self.assertEqual(len(report["nights"]), 3)
             checks = json.loads((root / "checkpoints.json").read_text())

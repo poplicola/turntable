@@ -10,9 +10,9 @@ from PIL import Image, ImageDraw
 # Shared shadows keep an eight-pixel tile seam from changing the outline.
 SCHEMES = {
     "dusk": """
-        080c22 192146 303263 524883    101032 322d62 6e5b9e b19dd1
-        101731 1b4261 2d817f 64bd9c    0b1838 196a85 37d9c3 c4ffe7
-        150f28 64334e bf6343 f0b45b    21102c a43744 ff9236 fff3b3
+        070921 19234a 324374 695793    100f29 3c315b 716ab0 bba6e4
+        0a132c 144667 2c8f98 72dbbf    0b1838 196a85 37d9c3 c4ffe7
+        110a27 673452 c56448 f9bb6e    21102c a43744 ff9236 fff3b3
         130d32 542f67 c34a79 f2a497    090d22 326578 f0b24c fff4d3
     """,
     "tide": """
@@ -31,7 +31,9 @@ SCHEMES = {
 
 
 def colors(light):
-    return np.array([list(bytes.fromhex(s)) for s in SCHEMES[light].split()], dtype=np.uint8)
+    return np.array(
+        [list(bytes.fromhex(s)) for s in SCHEMES[light].split()], dtype=np.uint8
+    )
 
 
 def hardware(rgb):
@@ -149,7 +151,12 @@ def _vine(d, rng, x, y, length):
             sign = -1 if k % 2 else 1
             tone = rng.choice((9, 10, 10, 13))
             d.polygon(
-                [(x, y + 1), (x + sign * 4, y - 1), (x + sign * 3, y + 3), (x + sign, y + 4)],
+                [
+                    (x, y + 1),
+                    (x + sign * 4, y - 1),
+                    (x + sign * 3, y + 3),
+                    (x + sign, y + 4),
+                ],
                 tone,
                 outline=9,
             )
@@ -170,7 +177,9 @@ def _relief(d):
         (7, 0),
         (5, 14),
     ):
-        d.polygon([(72 - size, 46), (72, 46 - size), (72 + size, 46), (72, 46 + size)], tone)
+        d.polygon(
+            [(72 - size, 46), (72, 46 - size), (72 + size, 46), (72, 46 + size)], tone
+        )
     d.line((72, 25, 72, 67), 14)
     d.line((64, 46, 80, 46), 14)
     d.polygon([(72, 42), (75, 46), (72, 50), (69, 46)], 15)
@@ -198,7 +207,16 @@ def _wall(kind):
     d.line((0, 2, 143, 2), 6)
     d.line((0, 4, 143, 4), 3)
     d.rectangle((0, 83, 143, 95), 0)
-    for y, c in ((84, 6), (85, 3), (86, 2), (87, 1), (89, 3), (90, 2), (91, 2), (92, 1)):
+    for y, c in (
+        (84, 6),
+        (85, 3),
+        (86, 2),
+        (87, 1),
+        (89, 3),
+        (90, 2),
+        (91, 2),
+        (92, 1),
+    ):
         d.line((0, y, 143, y), c)
     for side in (0, 120):
         x = side
@@ -283,7 +301,9 @@ def _rosette(d):
         angle = i * math.pi / 4
         petal = []
         for offset, r in ((-0.3, 13), (0, 23), (0.3, 13), (0, 6)):
-            petal.append((72 + math.cos(angle + offset) * r, 45 + math.sin(angle + offset) * r))
+            petal.append(
+                (72 + math.cos(angle + offset) * r, 45 + math.sin(angle + offset) * r)
+            )
         d.polygon(petal, 26 if i % 2 else 27, outline=0)
     d.ellipse((63, 36, 81, 54), 0, outline=19)
     d.polygon([(72, 39), (78, 45), (72, 51), (66, 45)], 27)
@@ -297,10 +317,22 @@ def arch():
     d = ImageDraw.Draw(panel)
 
     def curve(inset):
-        return [(x, 8 + int(27 * (abs(x - 71.5) / 72) ** 3.4) - inset) for x in range(144)]
+        return [
+            (x, 8 + int(27 * (abs(x - 71.5) / 72) ** 3.4) - inset) for x in range(144)
+        ]
 
     d.polygon([(0, 0), *curve(0), (143, 0)], 1)
-    for i, tone in ((0, 0), (1, 1), (3, 3), (4, 6), (5, 3), (7, 2), (8, 0), (10, 17), (11, 18)):
+    for i, tone in (
+        (0, 0),
+        (1, 1),
+        (3, 3),
+        (4, 6),
+        (5, 3),
+        (7, 2),
+        (8, 0),
+        (10, 17),
+        (11, 18),
+    ):
         d.line(curve(i), tone)
     for x in (4, 10, 18, 29, 46, 98, 115, 126, 134, 140):
         y = curve(3)[x][1]
@@ -310,3 +342,57 @@ def arch():
     d.polygon([(68, 0), (75, 0), (72, 8)], 19)
     d.line((72, 1, 72, 5), 23)
     return np.asarray(panel)
+
+
+@lru_cache(maxsize=1)
+def skyline():
+    """Paint an outdoor strip for the windows. The bars stay on the wall plane."""
+    image = Image.new("L", (512, 128), 13)
+    d = ImageDraw.Draw(image)
+    rng = random.Random(70)
+    d.rectangle((0, 62, 511, 127), 14)
+    for _ in range(165):
+        x, y = rng.randrange(512), rng.randrange(0, 60)
+        d.point((x, y), 14)
+        if rng.randrange(6) == 0:
+            d.line((x - 1, y, x + 1, y), 15)
+            d.line((x, y - 1, x, y + 1), 15)
+    # Counterposed moons in two halves of the panorama.
+    for x in (56, 180, 308, 441):
+        d.ellipse((x - 10, 32, x + 10, 52), 15)
+        d.ellipse((x - 6, 29, x + 12, 47), 13)
+    for x in range(0, 512, 17):
+        y = rng.randrange(53, 66)
+        d.line((x, y, x + rng.randrange(5, 38), y), 14)
+    for x in range(-16, 540, 10):
+        y = rng.randrange(58, 72)
+        d.polygon([(x - 20, 78), (x, y), (x + 16, 78)], 15)
+    for x in (36, 119, 209, 257, 353, 417, 478):
+        for offset, ht, w in ((-7, 12, 6), (7, 10, 6), (0, 18, 8)):
+            mid = x + offset
+            y = 79 - ht
+            d.rectangle((mid - w // 2, y, mid + w // 2, 80), 9)
+            d.polygon([(mid - w // 2 - 1, y), (mid, y - 6), (mid + w // 2 + 1, y)], 12)
+            d.line((mid, y - 7, mid, y - 8), 12)
+            for i in (-1, 2):
+                d.line((mid + i, y + 3, mid + i, y + 4), 15)
+    d.rectangle((0, 78, 511, 127), 13)
+    for x in range(0, 512, 4):
+        y = rng.randrange(70, 82)
+        d.polygon([(x - 4, 88), (x, y), (x + 4, 88)], 12)
+    return np.asarray(image)
+
+
+@lru_cache(maxsize=1)
+def distant_walls():
+    """Small mip levels, mapped back onto the existing hardware swatches."""
+    walls, _, _ = materials()
+    rgb = colors("dusk").astype(np.float32)
+    levels = []
+    for stride in (3, 6, 12):
+        pixels = rgb[walls].reshape(5, 96 // stride, stride, 144 // stride, stride, 3)
+        means = pixels.mean(axis=(2, 4))
+        dist = np.sum((means[..., None, :] - rgb) ** 2, axis=-1)
+        layer = dist.argmin(axis=-1).astype(np.uint8)
+        levels.append(layer.repeat(stride, axis=1).repeat(stride, axis=2))
+    return np.stack(levels)

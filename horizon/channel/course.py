@@ -10,21 +10,21 @@ LIGHTS = {
     "sunset": PALETTES,
     "ice": [
         ["141e45", "1f4887", "2283bc", "559ece"],
-        ["193659", "507da8", "baf4f1", "f8ffe2"],
+        ["173660", "5f8eb8", "baf4f1", "f8ffe2"],
         ["132357", "274e80", "7ab0cf", "baf4f1"],
-        ["141e45", "315179", "81bcce", "baf4f1"],
+        ["102043", "2b5483", "8edadb", "baf4f1"],
         ["192c68", "235694", "2a9dd4", "caffeb"],
         ["141e45", "235694", "2a9dd4", "f4ffff"],
         ["0e2344", "295578", "77bce2", "baf4f1"],
         PALETTES[7],
     ],
     "moon": [
-        ["08091e", "1e2c5a", "475c96", "ed655e"],
+        ["08091e", "142c5a", "325f99", "ed655e"],
         ["0c0b29", "22204a", "524982", "ffefd1"],
         ["0d1025", "242249", "433674", "524982"],
-        ["0b0d21", "1c2445", "466578", "524982"],
-        ["100d31", "24396d", "576caa", "9fe5f0"],
-        ["08091e", "24396d", "576caa", "83ceed"],
+        ["0b0d21", "283460", "54659c", "524982"],
+        ["100d31", "1c4684", "567dc6", "9fe5f0"],
+        ["08091e", "1c4684", "567dc6", "83ceed"],
         ["0c0b29", "524982", "e24b63", "ffdb74"],
         PALETTES[7],
     ],
@@ -63,9 +63,11 @@ def encode(courses):
                 raise ValueError(f"Course {i} needs {why}")
 
         check(
-            type(c) == dict and (set(c)-{"music"}) == set(defaults()[0]),
+            type(c) == dict and (set(c)-{"music", "rivals"}) == {"name", "gates", "bends", "light", "speed", "need"},
             "name, gates, bends, light, speed and need",
         )
+        check(type(c.get("rivals", 0)) == int and 0 <= c.get("rivals", 0) <= 2,
+              "zero, one or two pace boats")
         from soundtrack import validate
         validate(c.get("music","auto"))
         name, g, b = c["name"], c["gates"], c["bends"]
@@ -100,7 +102,7 @@ def encode(courses):
         data += (
             bytes(g).ljust(20, b"\0")
             + bytes(v & 255 for v in b).ljust(21, b"\0")
-            + bytes([list(LIGHTS).index(c["light"]), 0, 0, 0])
+            + bytes([list(LIGHTS).index(c["light"]), c.get("rivals", 0), 0, 0])
         )
         data += b"".join(
             as_color(p).to_bytes(2, "little") for row in LIGHTS[c["light"]] for p in row

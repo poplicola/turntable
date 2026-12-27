@@ -27,6 +27,7 @@ def player(create, demo=None):
             "<", r"\u003c"
         ),
         "creator": create,
+        "progress": (HERE / "progress.js").read_text(encoding="utf-8"),
         "controller": (HERE / "gamepad.js").read_text(encoding="utf-8"),
         "wrapper": json.dumps(wrapper()).replace("<", r"\u003c"),
         "core": b64((HERE / "handheld.wasm").read_bytes()),
@@ -66,6 +67,8 @@ def standalone(rom, out=None, *, run=None):
         c for c in image[308:323].decode("ascii", "ignore") if c.isprintable()
     ).strip()
     page = page.replace("{{name}}", escape(name or "Turntable"))
+    if image[0x4028:0x4030] == b"RESCUE01":
+        page = page.replace('id="rescueHelp" hidden', 'id="rescueHelp"')
     payload = b64(gzip.compress(image, mtime=0, compresslevel=5))
     factory = (
         """async()=>{

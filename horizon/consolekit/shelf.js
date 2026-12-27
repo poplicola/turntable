@@ -14,6 +14,7 @@ document.ondrop=e=>{
 async function openFile(f){
  const serial=++version;
  openGame.disabled=true;image=null;
+ document.getElementById('rescueHelp').hidden=true;
  try{
    if(!/\.gbc?$/i.test(f.name)||f.size<32768||f.size>8388608)throw Error('Choose a .gbc or .gb cartridge up to 8 MiB.');
    const data=new Uint8Array(await f.arrayBuffer());
@@ -23,6 +24,7 @@ async function openFile(f){
    for(let i=0;i<data.length;i++)if(i!==334&&i!==335)sum+=data[i];
    for(let i=308;i<333;i++)header-=data[i]+1;
    if((header&255)!==data[333]||(sum&65535)!==data[334]*256+data[335])throw Error('The checksums don’t match. Export the game again.');
+   document.getElementById('rescueHelp').hidden=String.fromCharCode(...data.slice(0x4028,0x4030))!=='RESCUE01';
    image=data;openGame.disabled=false;output.textContent=f.name+' · '+(data.length>>10)+' KiB';
    openGame.focus();
  }catch(e){if(serial===version)output.textContent=e.message}

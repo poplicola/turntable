@@ -68,9 +68,11 @@ def _graphics():
     return bytes(rom)
 
 
-def cartridge(spec, runtime_path=HERE / "runtime.json"):
+def cartridge(spec, runtime_path=HERE / "runtime.json", *, rescue=False):
     routes.check(spec)
-    code = runtime(runtime_path)
+    if not rescue and any("hover" in r for r in spec["routes"]):
+        raise ValueError("Hover is only supported in rescue missions")
+    code = runtime(runtime_path, rescue=rescue)
     rom = bytearray(_graphics())
     _blit(rom, 0, code)
     name = spec["title"].encode("ascii").ljust(15, b"\0")
@@ -79,6 +81,14 @@ def cartridge(spec, runtime_path=HERE / "runtime.json"):
     _blit(rom, 0x4000, name + b"\0")
     rom[0x4010] = len(spec["routes"])
     _blit(rom, 0x4020, MAGIC)
+    if rescue:
+        _blit(rom, 0x4028, b"RESCUE01")
+        sprites, metas, inks = objects.pack(rescue=True)
+        if len(metas) > 1216 or len(sprites) > 3712:
+            raise ValueError("Rescue markers exceed the object atlas")
+        _blit(rom, 0x6000, metas)
+        _blit(rom, 0x64C0, inks)
+        _blit(rom, 0x6800, sprites)
     for i, route in enumerate(spec["routes"]):
         _blit(rom, 0x4100 + 256 * i, routes.encode(route))
     world.pack(rom, spec["routes"])
@@ -102,6 +112,8 @@ def validate(rom):
     for i in range(rom[0x4010]):
         at = 0x4100 + i * 256
         light, _, bank, spacing, kind = rom[at + 19 : at + 24]
+        if rom[at + 26] not in (0, 1):
+            raise ValueError("Invalid Flightway smooth motion flag")
         if light >= len(land.LIGHTS):
             raise ValueError("Unknown Flightway lighting")
         if not bank:
@@ -124,23 +136,34 @@ def validate(rom):
 def run(args):
     from workshop import next_build
 
+    from . import rescue
+
+    is_rescue = getattr(args, "mission", None) == "rescue"
     if args.cmd == "flightway":
         root = args.folder
-        source = root / "flightway.json"
-        spec = routes.generate(args.seed, args.title, getattr(args, "world_seed", None))
-        routes.check(spec)
+        source = root / ("rescue.json" if is_rescue else "flightway.json")
+        seed = getattr(args, "world_seed", None)
+        if is_rescue:
+            spec = rescue.generate(args.seed, args.title or "AIRLIFT", 317 if seed is None else seed)
+            rescue.flight(spec)
+        else:
+            spec = routes.generate(args.seed, args.title or "FLIGHTWAY", seed)
+            routes.check(spec)
         root.mkdir(parents=True, exist_ok=False)
         source.write_text(json.dumps(spec, indent=2) + "\n", encoding="utf-8")
     else:
         source = args.folder
         if source.is_dir():
-            source = source / "flightway.json"
+            if (source / "rescue.json").is_file() and (source / "flightway.json").is_file():
+                raise ValueError("Choose flightway.json or rescue.json")
+            source = source / ("rescue.json" if (source / "rescue.json").is_file() else "flightway.json")
         if source.suffix.lower() != ".json":
             raise ValueError("Choose a Flightway project folder or its JSON file")
         root = source.parent
         spec = json.loads(source.read_text(encoding="utf-8"))
+        is_rescue = isinstance(spec, dict) and spec.get("mission") == "rescue"
     print("Source", source.resolve(), flush=True)
-    data = cartridge(spec)
+    data = rescue.cartridge(spec) if is_rescue else cartridge(spec)
     validate(data)
     folder = next_build(root / "builds")
     digest = sha256(data).hexdigest()
@@ -154,9 +177,16 @@ def run(args):
     if not args.no_play:
         from .replay import play
 
-        results = play(data, spec, folder)
+        results = play(data, rescue.flight(spec) if is_rescue else spec, folder)
         for item in results:
-            print(item["name"], item["rings"], "rings verified in PyBoy")
+            if is_rescue:
+                print(item["name"], item["pilots"], "pilots saved in PyBoy")
+            else:
+                print(item["name"], item["rings"], "rings verified in PyBoy")
+        if is_rescue:
+            from consolekit import standalone
+
+            standalone(path, folder / "Play.html", run="auto")
         print("Screens", (folder / "play.png").resolve())
         print("Listen", (folder / "Listen.html").resolve())
     return path

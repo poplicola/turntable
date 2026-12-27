@@ -194,8 +194,8 @@ def _distance(rgb, palette):
     # A large change on just one channel can flash even when brightness
     # barely moves. Preserve local contrast, especially on paths and roofs.
     peak = delta.max(axis=3)
-    cost = (delta * (delta + 32)).sum(axis=3) + peak**2
-    cost += np.clip((peak - 6) * 100, 0, 400)
+    cost = (delta * (delta + 40)).sum(axis=3) + peak**2
+    cost += np.clip((peak - 6) * 120, 0, 540)
     return cost
 
 
@@ -267,7 +267,7 @@ def _redraw(ink, patterns, ids, modes, choices, prefix, weights, cost, votes):
 def _support(samples, scroll):
     """Protect colors steady on the panorama and under a following camera."""
     prior, source, following = samples
-    votes = 3 + (source == prior).astype(np.uint8)
+    votes = 2 + (source == prior).astype(np.uint8)
     votes += source == following
     if scroll is not None:
         for neighbor, position in zip((prior, following), (scroll[0], scroll[2])):
@@ -330,7 +330,7 @@ def ground_fit(
         query *= importance[:, :, None]
         variants = _variants(patterns)
         # Integer dot products stay exact in float32. The largest color
-        # penalty is below 7300 * 3.4, and 64 * 7300 * 3.4 * 7 < 2**24.
+        # penalty is below 8200 * 3.4, and 64 * 8200 * 3.4 * 6 < 2**24.
         scores = (query.reshape(-1, 256) @ basis(variants).T).reshape(
             2, len(local), 4, n
         )

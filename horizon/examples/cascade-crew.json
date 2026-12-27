@@ -1,0 +1,244 @@
+{
+  "title": "CASCADE CREW",
+  "routes": [
+    {
+      "name": "LOWER FALLS",
+      "light": "sun",
+      "speed": 3,
+      "radius": 14,
+      "music": {
+        "theme": "thermals",
+        "frames": 12,
+        "notes": "A#4 D5 - D#5 G4 - A#4 F4 G4 G#4 - A#4 - C5 D5 - A#4 - G4 C5 - A#4 F4 - G4 F4 - G#4 - G4 G4 - A#4 D5 - D#5 A#4 - A#4 G#4 G4 C5 - A#4 - C5 D5 - A#4 D5 G4 D#5 - A#4 A#4 - G4 G#4 - G#4 G4 F4 D#4 -",
+        "cues": {
+          "pickup": "A#5 D6 D#6",
+          "clear": "A#4 D5 D#5 D#4",
+          "hurt": "C#4 C4 F3"
+        }
+      },
+      "world": {
+        "shape": "hills",
+        "seed": 317,
+        "width": 42,
+        "turn": 17,
+        "relief": 22,
+        "glints": 3,
+        "towers": 1,
+        "copies": 3,
+        "sky": "#37acf4",
+        "water": "#1e9ccc",
+        "land": "#47b85b",
+        "rock": "#1b6881",
+        "tower": "#cf5148",
+        "landmarks": "towers",
+        "stamp": [
+          16,
+          16,
+          56,
+          16,
+          124,
+          56,
+          254,
+          16
+        ],
+        "arcades": 2,
+        "mist": 1,
+        "falls": 1,
+        "smooth": 1,
+        "tree_light": 1
+      },
+      "rescues": [
+        {
+          "raft": [
+            0,
+            12
+          ],
+          "pad": [
+            9,
+            30
+          ]
+        },
+        {
+          "raft": [
+            -15,
+            13
+          ],
+          "pad": [
+            19,
+            33
+          ]
+        }
+      ],
+      "hover": 48
+    },
+    {
+      "name": "GREAT GORGE",
+      "light": "ember",
+      "speed": 4,
+      "radius": 12,
+      "music": {
+        "theme": "regatta",
+        "frames": 12,
+        "notes": "A4 - C#5 D5 - - A4 D5 E5 C#5 - A4 - E4 C#5 - D5 - C#5 - A4 - F#4 A4 B4 D5 - B4 F#4 - F#4 - G4 - B4 D5 - - B4 G4 A4 - F#4 E4 - D4 A4 - E4 - G4 E5 - B4 - G4 A4 C#5 - - E5 - C#5 A4",
+        "cues": {
+          "pickup": "A5 C#6 D6",
+          "clear": "A4 C#5 D5 D4",
+          "hurt": "A3 D3"
+        }
+      },
+      "world": {
+        "shape": "canyon",
+        "seed": 2508,
+        "width": 48,
+        "turn": 15,
+        "relief": 34,
+        "glints": 1,
+        "towers": 2,
+        "copies": 2,
+        "sky": "#d76ead",
+        "water": "#3492ab",
+        "land": "#e86f72",
+        "rock": "#7f386d",
+        "tower": "#aa3965",
+        "landmarks": "towers",
+        "stamp": [
+          16,
+          56,
+          16,
+          84,
+          214,
+          254,
+          238,
+          238
+        ],
+        "arcades": 3,
+        "mist": 2,
+        "falls": 2,
+        "smooth": 1
+      },
+      "rescues": [
+        {
+          "raft": [
+            -14,
+            14
+          ],
+          "pad": [
+            18,
+            36
+          ]
+        },
+        {
+          "raft": [
+            26,
+            10
+          ],
+          "pad": [
+            -18,
+            35
+          ]
+        },
+        {
+          "raft": [
+            -24,
+            13
+          ],
+          "pad": [
+            26,
+            38
+          ]
+        }
+      ],
+      "hover": 60
+    },
+    {
+      "name": "MIDNIGHT LIFT",
+      "light": "moon",
+      "speed": 5,
+      "radius": 10,
+      "music": {
+        "theme": "undertow",
+        "frames": 9,
+        "notes": "G#4 B4 C#5 - - C#4 G#4 C#4 E4 - C#4 G#4 - E4 C#4 - A4 - E4 C#4 - E4 A4 E4 F#4 B4 - D#4 - F#4 D#4 F#4 G#4 E4 - G#4 E4 - C#4 E4 A4 - F#4 C#4 - A4 F#4 - D#4 F#4 G#4 - G#4 D#4 - G#4 E4 C#4 - G#4 C#4 - - -",
+        "cues": {
+          "pickup": "G#5 B5 C#6",
+          "clear": "G#4 B4 C#5 C#4",
+          "hurt": "G3 C#3"
+        }
+      },
+      "world": {
+        "shape": "harbor",
+        "seed": 4699,
+        "width": 53,
+        "turn": 12,
+        "relief": 44,
+        "glints": 1,
+        "towers": 3,
+        "copies": 3,
+        "sky": "#4c50ac",
+        "water": "#1474a4",
+        "land": "#8e6ed0",
+        "rock": "#384d9d",
+        "tower": "#29b8da",
+        "landmarks": "both",
+        "stamp": [
+          2,
+          6,
+          38,
+          118,
+          118,
+          119,
+          255,
+          255
+        ],
+        "arcades": 2,
+        "mist": 2,
+        "falls": 2,
+        "smooth": 1
+      },
+      "rescues": [
+        {
+          "raft": [
+            24,
+            12
+          ],
+          "pad": [
+            -21,
+            39
+          ]
+        },
+        {
+          "raft": [
+            -29,
+            14
+          ],
+          "pad": [
+            20,
+            32
+          ]
+        },
+        {
+          "raft": [
+            -18,
+            11
+          ],
+          "pad": [
+            35,
+            41
+          ]
+        },
+        {
+          "raft": [
+            -33,
+            13
+          ],
+          "pad": [
+            12,
+            37
+          ]
+        }
+      ],
+      "hover": 72
+    }
+  ],
+  "mission": "rescue"
+}

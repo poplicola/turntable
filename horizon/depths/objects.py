@@ -9,14 +9,14 @@ from PIL import Image, ImageDraw
 from .stone import hardware
 
 PENS = """
-000000 42102d fab335 fffdd4
+000000 3f102d ffd24e fffff1
 000000 370c2a b7264c ff8883
 000000 160f30 387f91 e3faff
 000000 152034 21c89c c2ffcf
 000000 1c0e26 e17830 fff29e
 000000 20162f 67ecdc ffffff
 000000 0b0d27 85cbff ffffff
-000000 000c15 e89a31 ffef73
+000000 47233c 8b3c4e ca784b
 """
 
 
@@ -33,7 +33,18 @@ def _moth(d, resting):
     d.line((11, 4, 14, 8), 3)
     if resting:
         d.polygon(
-            [(15, 13), (8, 10), (7, 6), (3, 3), (5, 12), (10, 18), (8, 21), (9, 27), (14, 20)], 1
+            [
+                (15, 13),
+                (8, 10),
+                (7, 6),
+                (3, 3),
+                (5, 12),
+                (10, 18),
+                (8, 21),
+                (9, 27),
+                (14, 20),
+            ],
+            1,
         )
         d.polygon([(14, 13), (8, 11), (5, 7), (8, 15), (14, 17)], 3)
         d.polygon([(12, 17), (9, 21), (10, 24), (14, 18)], 2)
@@ -112,7 +123,9 @@ def _briar(d):
 
 
 def _arch(d):
-    d.polygon([(0, 31), (1, 26), (3, 24), (3, 14), (1, 11), (5, 9), (15, 0), (16, 31)], 1)
+    d.polygon(
+        [(0, 31), (1, 26), (3, 24), (3, 14), (1, 11), (5, 9), (15, 0), (16, 31)], 1
+    )
     d.line((3, 12, 7, 7, 15, 2), 2, width=3)
     d.line((5, 12, 8, 8, 15, 3), 3, width=1)
     d.line((5, 13, 5, 26), 2, width=4)
@@ -191,29 +204,66 @@ def sprites():
         else:
             _arch(d)
         original.paste(
-            original.crop((0, 0, 16, 32)).transpose(Image.Transpose.FLIP_LEFT_RIGHT), (16, 0)
+            original.crop((0, 0, 16, 32)).transpose(Image.Transpose.FLIP_LEFT_RIGHT),
+            (16, 0),
         )
         for size in (8, 16, 24, 32):
             image = Image.new("L", (8 if size < 24 else 16, 16 if size < 24 else 32))
             # Rebuild a one-pixel keyline *after* resampling. Otherwise a
             # folded wing can lose its dark border against moonlit windows.
-            pixels = np.asarray(original.resize((size, size), Image.Resampling.NEAREST)).copy()
+            pixels = np.asarray(
+                original.resize((size, size), Image.Resampling.NEAREST)
+            ).copy()
             if kind < 2:
                 mask = np.pad(pixels != 0, 1)
-                edge = mask[1:-1, 2:] | mask[1:-1, :-2] | mask[2:, 1:-1] | mask[:-2, 1:-1]
+                edge = (
+                    mask[1:-1, 2:] | mask[1:-1, :-2] | mask[2:, 1:-1] | mask[:-2, 1:-1]
+                )
                 pixels[(pixels == 0) & edge] = 1
             image.paste(Image.fromarray(pixels), (0, (image.height - size) // 2))
             object_tiles(image)
     object_tiles(_lantern())  # 80
     for shape in (
         (".1.", ".3.", ".2."),  # 98
-        ("...1...", "..131..", "..131..", ".13331.", ".13231.", "131.131", "11...11"),  # 100
-        ("11.....", "1311...", "132311.", "1323331", "132311.", "1311...", "11....."),  # 102
-        ("1111111", ".133321", ".123331", "..12331", "...1231", "..1..11", "......1"),  # 104
+        (
+            "...1...",
+            "..131..",
+            "..131..",
+            ".13331.",
+            ".13231.",
+            "131.131",
+            "11...11",
+        ),  # 100
+        (
+            "11.....",
+            "1311...",
+            "132311.",
+            "1323331",
+            "132311.",
+            "1311...",
+            "11.....",
+        ),  # 102
+        (
+            "1111111",
+            ".133321",
+            ".123331",
+            "..12331",
+            "...1231",
+            "..1..11",
+            "......1",
+        ),  # 104
         ("1...1", "32323", ".232.", ".3.3."),  # 106
         (".1.1.", "23232", ".222.", "21.12"),  # 108
         ("..3..", ".323.", "3...3", "3.2.3", "33233"),  # 110
-        ("...2...", "...3...", "..232..", "2333332", "..232..", "...3...", "...2..."),  # 112
+        (
+            "...2...",
+            "...3...",
+            "..232..",
+            "2333332",
+            "..232..",
+            "...3...",
+            "...2...",
+        ),  # 112
         ("..2..", ".232.", "23332", ".232.", "..2.."),  # 114
         (".3.", "333", ".3."),  # 116
         ("3",),  # 118
@@ -222,12 +272,31 @@ def sprites():
         for y, line in enumerate(shape):
             for x, c in enumerate(line):
                 if c != ".":
-                    image.putpixel((x + (8 - len(line)) // 2, y + (16 - len(shape)) // 2), int(c))
+                    image.putpixel(
+                        (x + (8 - len(line)) // 2, y + (16 - len(shape)) // 2), int(c)
+                    )
         object_tiles(image)
-    if len(raw) != 120 * 16:
+    # Mirror a 24x16 half-glow vertically. The final pair holds the
+    # left half of a smaller glow for moths at the end of a long hall.
+    for width in (24, 8):
+        halo = Image.new("L", (width, 16))
+        for i in range(width):
+            for j in range(16):
+                x = (i - 11.5) / 12 if width == 24 else (i - 7.5) / 8
+                y = (j - 15.5) / 11.6 if width == 24 else (j - 7.5) / 8
+                # Let the silhouette of the wings carry the light.
+                # Leave negative space above the antennae and below the tail.
+                edge = abs(x) - 0.48
+                r = (edge**2 + (y + 0.42 * abs(x))**2)**0.5
+                tone = 3 if r < 0.22 else 2 if r < 0.44 else 1 if r < 0.58 else 0
+                if (i + j) % 2:
+                    tone = max(0, tone - 1)
+                halo.putpixel((i, j), tone)
+        object_tiles(halo)
+    if len(raw) != 128 * 16:
         raise ValueError("Mothlight sprite allocation changed")
     palette = np.array([list(bytes.fromhex(s)) for s in PENS.split()])
-    return bytes(raw).ljust(2048, b"\0"), hardware(palette)
+    return bytes(raw), hardware(palette)
 
 
 def chart(maze):

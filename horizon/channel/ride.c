@@ -44,7 +44,9 @@ uint8_t __at(0xc800) hud[96];
 uint8_t __at(0xc600) lines[512];
 
 static uint8_t changed, fading, nobj, oldobj, previous, passed, clip, key, edge;
-static uint8_t wave;
+static uint8_t wave,critical;
+static uint16_t rivals[2];
+uint8_t __at(0xc580) occupancy[128];
 static uint8_t water,level;
 volatile uint32_t __at(0xc518) heading;
 static int8_t wake[8];
@@ -143,29 +145,110 @@ static void panel(void){
     }
     changed=2;
 }
-static void object(int16_t x,uint8_t y,uint8_t tile,uint8_t ink){
-    if((uint16_t)(x+7)>166 || y>clip || nobj==40)return;
-    volatile uint8_t *o=(volatile uint8_t *)&shadow_OAM[nobj++];
-    *o++=y+16;
-    *o++=(uint8_t)x+8;
-    *o++=tile;
-    *o=8|ink;
+/* Admit only objects that fit the CGB's exact ten-per-scanline budget.
+ * Inline admission avoids saving the arguments around a second call. */
+static void object(int16_t x,uint8_t y,uint8_t tile,uint8_t ink) __naked {
+    x;y;tile;ink;
+    __asm
+        ld c,a
+        ld a,e
+        ld h,d
+        add #7
+        ld l,a
+        jr nc,99201$
+        inc h
+99201$:
+        ld a,h
+        or a
+        jp nz,99203$
+        ld a,l
+        cp #167
+        jp nc,99203$
+        ld a,(_clip)
+        sub c
+        jp c,99203$
+        ld a,(_nobj)
+        cp #40
+        jp z,99203$
+        ld a,c
+        or #0x80
+        ld l,a
+        ld h,#0xc5
+        ld a,(_critical)
+        or a
+        jr z,99204$
+        ld a,l
+        add #7
+        ld l,a
+        jr 99202$
+99204$:
+        .rept 7
+        ld a,(hl)
+        or a
+        jr z,99203$
+        inc l
+        .endm
+        ld a,(hl)
+        or a
+        jr z,99203$
+99202$:
+        .rept 8
+        dec (hl)
+        dec l
+        .endm
+        ld a,(_nobj)
+        inc a
+        ld (_nobj),a
+        dec a
+        rlca
+        rlca
+        add #<_shadow_OAM
+        ld l,a
+        ld a,#>_shadow_OAM
+        adc #0
+        ld h,a
+        ld a,c
+        add #16
+        ld (hl+),a
+        ld a,e
+        add #8
+        ld (hl+),a
+        ld c,l
+        ld b,h
+        ldhl sp,#2
+        ld a,(hl+)
+        ld (bc),a
+        inc bc
+        ld a,(hl)
+        or #8
+        ld (bc),a
+99203$:
+        pop hl
+        pop af
+        jp (hl)
+    __endasm;
 }
 static void boat(void) {
     int8_t x=68+lane/2;
     uint8_t y=84+((tick>>3)&1);
     uint8_t base=steer?BANKING:HULL;
-    for(uint8_t j=0;j<3;j++)for(uint8_t i=0;i<3;i++)
-        object(x+8*i,y+8*j,base+3*j+(steer==1?2-i:i),steer==1?32:0);
+    uint8_t left=steer==1?2:0,right=2-left,ink=steer==1?32:0;
+    object(x,y,base+left,ink);object(x+8,y,base+1,ink);object(x+16,y,base+right,ink);
+    object(x,y+8,base+3+left,ink);object(x+8,y+8,base+4,ink);object(x+16,y+8,base+3+right,ink);
+    object(x,y+16,base+6+left,ink);object(x+8,y+16,base+7,ink);object(x+16,y+16,base+6+right,ink);
     // Hold the current target on the crossing frame, then lead into the
     // next gate while the posts sweep astern.
     uint8_t cue=gate+passed-last;
     if(race_state==RUN && cue<goals){
         int8_t gap=((int8_t)GATE(cue)-2)*16-lane;
-        if(gap>15)object(x+24,y+9,ARROW,3);
-        else if(gap< -15)object(x-8,y+9,ARROW,35);
+        if(gap>15)object(x+24,y-1,ARROW,3);
+        else if(gap< -15)object(x-8,y-1,ARROW,35);
         else object(x+8,y-8,CHECK,7);
     }
+}
+static void foam(void){
+    int8_t x=68+lane/2;
+    uint8_t y=84+((tick>>3)&1);
     uint8_t froth=speed>=30?TURBO0:SPRAY0;
     wake[tick&7]=lane;
     for (uint8_t j=0;j<3;j++){
@@ -190,28 +273,62 @@ static void hoop(uint8_t *table,uint8_t u,uint8_t where) {
     uint8_t r=4+(h>>2),size=h<2?0:h<6?1:h<10?2:h<19?3:h<32?4:5;
     marker(x-r,y,size,2);
     marker(x+r,y,size,3);
-    if(!passed)object(x-4,y-6,h<10?GOLD2:h<30?GOLD1:GOLD0,5);
+    if(!passed && !(track[61] && (rivals[0]>=198u*8 || (track[61]>1 && rivals[1]>=198u*8))))
+        object(x-4,y-6,h<10?GOLD2:h<30?GOLD1:GOLD0,5);
+}
+/* Course traffic has independent forward pace. Boosting closes the gap;
+ * braking lets it pull away. It never changes gates or collision scoring. */
+static void traffic(uint8_t *table){
+    uint8_t j=track[61]>1 && rivals[1]>rivals[0];
+    for(uint8_t n=0;n<track[61];n++,j^=1){
+        uint8_t d=rivals[j]>>3;
+        uint8_t y=d<240?projection[d]:projection[240]+3*(d-240),h=y-55;
+        int16_t x=128-(int16_t)table[y<128?y:127]+(j?1:-1)*(int16_t)((h+4)>>1);
+        uint8_t ink=j?7:1;
+        if(d<152)object(x-4,y-7,RIVAL8,ink);
+        else if(d<198){
+            object(x-8,y-15,RIVAL12,ink);object(x,y-15,(uint8_t)(RIVAL12+1),ink);
+            object(x-8,y-7,(uint8_t)(RIVAL12+2),ink);object(x,y-7,(uint8_t)(RIVAL12+3),ink);
+        }else if(d<224){
+            object(x-8,y-15,RIVAL16,ink);object(x,y-15,(uint8_t)(RIVAL16+1),ink);
+            object(x-8,y-7,(uint8_t)(RIVAL16+2),ink);object(x,y-7,(uint8_t)(RIVAL16+3),ink);
+        }else{
+            object(x-12,y-23,HULL,ink);object(x-4,y-23,(uint8_t)(HULL+1),ink);object(x+4,y-23,(uint8_t)(HULL+2),ink);
+            object(x-12,y-15,(uint8_t)(HULL+3),ink);object(x-4,y-15,(uint8_t)(HULL+4),ink);object(x+4,y-15,(uint8_t)(HULL+5),ink);
+            object(x-12,y-7,(uint8_t)(HULL+6),ink);object(x-4,y-7,(uint8_t)(HULL+7),ink);object(x+4,y-7,(uint8_t)(HULL+8),ink);
+        }
+    }
 }
 static void scenery(uint8_t *table){
+    memset(occupancy,10,sizeof(occupancy));
     clip=race_state==RUN?120:112;
+    uint8_t defer_wake=track[61] && (rivals[0]>=224u*8 || (track[61]>1 && rivals[1]>=224u*8));
+    critical=1;
     boat();
+    if(!defer_wake)foam();
     if(gate<goals)hoop(table,last?PASS:phase,GATE(gate));
+    critical=0;
     uint8_t base=76+(track[60]<<4);
     uint8_t ink=track[60]==0?1:track[60]==1?7:6;
-    for(uint8_t j=0;j<6;j++){
+    // Spend remaining OAM on the closest shore landmarks first.
+    uint8_t j=water<=30 || water>245?5:water<=73?4:water<=116?3:water<=159?2:water<=202?1:0;
+    for(uint8_t n=0;n<6;n++,j=j?j-1:5){
+        if(n==1){traffic(table);if(defer_wake)foam();}
         uint8_t d=water+j*43;
         if(d<42 || d>245)continue;
         uint8_t y=projection[d],h=y-55;
         int16_t center=128-(int16_t)table[y];
-        uint8_t r=h+(h>>2)+15;
+        // Keep the trunk just outside the beach through the bend.
+        // Wider at the horizon, tighter against the hull in the foreground.
+        uint8_t r=h+21+(h>52?((h-52)>>1):0);
         int16_t x=center+(j&1?-r:r);
         if(d<150)object(x-4,y-7,base+(d>=108),ink);
         else if(d<184){
             object(x-4,y-15,base+2,ink);
             object(x-4,y-7,base+3,ink);
         }else{
-            uint8_t start=base+(d>=212?8:4);
-            uint8_t rows=d<212?2:d<222?3:4;
+            uint8_t start=base+(d>=206?8:4);
+            uint8_t rows=d<206?2:d<219?3:4;
             uint8_t v=y-(rows<<3)+1;
             while(rows--){
                 object(x-8,v,start++,ink);
@@ -228,36 +345,146 @@ static void scenery(uint8_t *table){
 /* The hull takes half the steer, rounded toward zero. At y=103 the
  * bank takes the other half, rounding ties away from zero. Even with
  * an odd lane the distance to a post now matches the collision test. */
-static void perspective(uint8_t *p){
-    uint8_t step=lane<0?-lane:lane,dir=lane<0?-1:1;
-    uint8_t frac=52,base=48,j;
-    for(j=5;j;j--){
-        frac+=step;
-        if(frac>=104){frac-=104;base+=dir;}
-    }
-    for(j=72;j;j--){
-        *p++=base;
-        frac+=step;
-        if(frac>=104){frac-=104;base+=dir;}
-    }
+static void perspective(uint8_t *p) __naked {
+    p;
+    __asm
+        push de
+        ld a,(_lane)
+        bit 7,a
+        jr nz,90110$
+        ld b,a
+        ld d,#52
+        ld e,#48
+        ld c,#5
+90101$:
+        ld a,d
+        add a,b
+        cp #104
+        jr c,90102$
+        sub #104
+        inc e
+90102$:
+        ld d,a
+        dec c
+        jr nz,90101$
+        pop hl
+        ld c,#72
+90103$:
+        ld a,e
+        ld (hl+),a
+        ld a,d
+        add a,b
+        cp #104
+        jr c,90104$
+        sub #104
+        inc e
+90104$:
+        ld d,a
+        dec c
+        jr nz,90103$
+        ret
+90110$:
+        cpl
+        inc a
+        ld b,a
+        ld d,#52
+        ld e,#48
+        ld c,#5
+90111$:
+        ld a,d
+        add a,b
+        cp #104
+        jr c,90112$
+        sub #104
+        dec e
+90112$:
+        ld d,a
+        dec c
+        jr nz,90111$
+        pop hl
+        ld c,#72
+90113$:
+        ld a,e
+        ld (hl+),a
+        ld a,d
+        add a,b
+        cp #104
+        jr c,90114$
+        sub #104
+        dec e
+90114$:
+        ld d,a
+        dec c
+        jr nz,90113$
+        ret
+    __endasm;
+}
+static void curve(uint8_t *p) __naked {
+    p;
+    __asm
+        push de
+        ld a,(_bend)
+        ld c,a
+        bit 7,a
+        jr z,90201$
+        cpl
+        inc a
+90201$:
+        ld l,a
+        ld h,#0
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        add hl,hl
+        ld d,h
+        ld e,l
+        add hl,hl
+        add hl,de
+        ld de,#_banking
+        add hl,de
+        ld d,h
+        ld e,l
+        pop hl
+        ld b,#48
+        bit 7,c
+        jr nz,90203$
+90202$:
+        ld a,(de)
+        inc de
+        ld c,a
+        ld a,(hl)
+        sub c
+        ld (hl+),a
+        dec b
+        jr nz,90202$
+        ret
+90203$:
+        ld a,(de)
+        inc de
+        ld c,a
+        ld a,(hl)
+        add a,c
+        ld (hl+),a
+        dec b
+        jr nz,90203$
+        ret
+    __endasm;
 }
 static void draw(uint8_t *out) {
-    const uint8_t *c=banking+48u*(bend>=0?bend:-bend);
     // The boat turns through the bend, so scenery keeps moving on
     // constant-radius arcs. Let nearby headlands pass four times faster.
     memset(out,48+(uint8_t)(heading>>10)-(bend>>3)+(lane>>3),24);
     memset(out+24,48+(uint8_t)(heading>>8)-(bend>>1)+(lane>>1),32);
     memcpy(out+184,swells+72u*(water&31),72);
     perspective(out+56);
-    uint8_t *p=out+56,j;
-    if (bend>=0)for(j=48;j;j--){*p-=*c;++p;++c;}
-    else for(j=48;j;j--){*p+=*c;++p;++c;}
+    curve(out+56);
     scenery(out);
 }
 static void prepare_race(void){
     track=config+8+((uint16_t)course<<7);paint=(painted!=course);elapsed=record=0;tick=water=0;level=CURVE(0)<0;
     gate=score=missed=passed=message=steer=phase=lane=pace=fading=last=0;
     speed=16;heading=0;memset(wake,0,sizeof(wake));
+    rivals[0]=176u*8;rivals[1]=80u*8;
     bend=CURVE(0);goals=track[16];must=track[17];
     target=GATE(gate);
     changed=1;
@@ -294,6 +521,16 @@ static void simulate(void){
     goal=(key&J_B)?10:(key&J_A)?34:track[18];
     if(speed!=goal){speed+=speed<goal?1:-1;changed=1;}
     last=0;
+    for(uint8_t j=0;j<2;j++){
+        int16_t next=(int16_t)rivals[j]+speed-track[18]+(j?-2:3);
+        rivals[j]=next<48*8?48*8:next>252*8?64*8:next;
+    }
+    // Keep the second boat beyond the near boat's expensive sprite range.
+    if(track[61]>1){
+        uint8_t near=rivals[1]>rivals[0],far=near^1;
+        uint16_t limit=rivals[near]>144u*8?rivals[near]-96u*8:48u*8;
+        if(rivals[far]>limit)rivals[far]=limit;
+    }
     pace+=speed;
     uint8_t amount=pace>>3;pace&=7;
     heading+=(int16_t)bend*amount;

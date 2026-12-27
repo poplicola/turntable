@@ -1,7 +1,7 @@
 <style>
 :host{--ivory:#fff3d0;--gold:#ffc16d;--mint:#82f0c7}
 *{box-sizing:border-box}
-dialog{padding:0;border:0;background:#13182a;color:var(--ivory);filter:drop-shadow(0 7px 22px #070c1e99);border-radius:16px;width:min(94vw,580px);max-width:none;max-height:97dvh;overscroll-behavior:contain;font:15px/1.4 system-ui,sans-serif;scrollbar-width:thin}
+dialog{margin:1.5dvh auto;padding:0;border:0;background:#13182a;color:var(--ivory);filter:drop-shadow(0 7px 22px #070c1e99);border-radius:16px;width:min(94vw,580px);max-width:none;max-height:97dvh;overscroll-behavior:contain;font:15px/1.4 system-ui,sans-serif;scrollbar-width:thin}
 dialog::backdrop{background:#070a17df}
 article{padding:15px 20px 20px}
 header,.row,#pad,.action,footer{display:flex;align-items:center;justify-content:space-between;gap:7px;flex-wrap:wrap}
@@ -70,9 +70,17 @@ summary{cursor:pointer}
 #scrub button{padding:4px 10px;font-size:14px}
 #scrub output{font:12px ui-monospace,monospace}
 #scrub small{font-size:12px}
+#crewBox{grid-column:1/-1;background:#1c263e;margin:0 0 9px;padding:8px 10px;border-radius:9px;color:#cde1fa;font-size:13px}
+#crewBox button{float:right;padding:4px 8px;margin-left:7px}
+#crewRoles{color:var(--mint);font-weight:bold;display:block}
+#crew{margin-left:auto}
+header b{min-width:0;overflow-wrap:anywhere;flex:1}
+@media(max-height:520px) and (orientation:landscape){#crewBox{grid-column:2}}
 </style>
 <dialog aria-labelledby="title"><article>
-<header><b id="title">Game Boy Color</b><button id="close">Close</button></header>
+<header><b id="title">Game Boy Color</b><button id="crew" aria-pressed="false">2 players</button><button id="close">Close</button></header>
+<div id="crewBox" hidden><button id="swapSeats">Swap pads</button><span id="crewRoles"></span>
+One screen. Share a keyboard or use two standard pads. Press and release a button on each to join. One steers and starts, the other uses A, B and Select.</div>
 <figure><canvas width="160" height="144" tabindex="-1" id="screen" aria-label="Cartridge display"></canvas><div id="veil" role="status">Loading…</div></figure>
 <div id="pad">
 <div id="dirs"><button data-bit="6" aria-label="Up">↑</button><button data-bit="5" aria-label="Left">←</button><button data-bit="4" aria-label="Right">→</button><button data-bit="7" aria-label="Down">↓</button></div>
@@ -96,6 +104,8 @@ summary{cursor:pointer}
 <small>Standard gamepad · Right face button for A, bottom for B. Release all buttons once to connect.</small>
 <small>Arrows to move · X or A for A · Z or B for B · Enter for Start · Shift for Select · Space to pause</small>
 <footer id="battery" hidden><button id="save">Save progress</button><button id="load">Load save</button><input id="file" type="file" accept=".sav,.ram" hidden><small>Uses cartridge saves. Download a .sav before closing to keep your progress.</small></footer>
+<footer id="localSaves" hidden><button id="storeLocal">Keep checkpoint here</button>
+<small id="localInfo" role="status"></small><div id="localList" class="row"></div></footer>
 <footer><button id="share">Save playable HTML</button><small>Includes the game and emulator. Progress and editor files stay here.</small></footer>
 <footer><details><summary>Save or play a run</summary>
 <p id="hint"></p>

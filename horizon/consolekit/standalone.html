@@ -8,10 +8,18 @@ small{color:#8aebca;font:bold 14px ui-monospace,monospace;letter-spacing:.1em}
 h1{font-size:clamp(33px,8vw,65px);letter-spacing:-.055em;line-height:1.06;overflow-wrap:anywhere;margin:24px 0}
 p{color:#c5cbe4}button{padding:14px;font:bold 16px system-ui,sans-serif;background:#303652;color:inherit;border:0;border-radius:7px;cursor:pointer;margin-bottom:6px;margin-right:8px}
 #launchROM{background:#ffc16d;color:#0e1629}
+#rescueHelp{border:1px solid #46516e;border-radius:9px;padding:14px 18px;margin:20px 0}#rescueHelp h2{font-size:20px;margin:0 0 10px;color:#fff2cc}#rescueHelp p{margin:8px 0}#rescueHelp[hidden]{display:none}
 button:hover{filter:brightness(1.16)}button:focus-visible{outline:3px solid #8aebca}
 </style>
 <main><small>TURNTABLE · GAME BOY COLOR</small><h1>{{name}}</h1>
 <button id="launchROM" type="button">Play cartridge</button><button id="watchDemo" hidden>Watch run</button><button id="downloadCartridge">Download .gbc</button>
 <p>Use the on-screen buttons or a keyboard. Press Enter for Start, X for A and Z for B. Use the arrow keys to move.</p>
+<p><strong>Playing together?</strong> Open the game and choose 2 players. Share the arrows and X/Z on one keyboard or split the controls between two gamepads.</p>
+<section id="rescueHelp" hidden aria-labelledby="rescueTitle"><h2 id="rescueTitle">Pick up and deliver</h2>
+<p>Press Start to fly. Use Left and Right at the title to choose a route.</p>
+<p>Descend toward the orange raft with B held. Follow the arrow and HUD until LINED UP, then release the D-pad and keep B held until ON BOARD.</p>
+<p>Climb toward the cyan H with A held. Release the D-pad when aligned and keep A held until SAVED. If you miss, the target circles back. Three misses end the route.</p>
+<p>Steering has momentum. Release the D-pad early and keep watching the arrow until WINCHING or LOWERING begins. Use short corrections if LINED UP changes.</p>
+<p>Use ↶ 3s to try an approach again. If this page includes Watch run, press any game button during playback to take over.</p></section>
 <p>This page plays the cartridge offline using mGBA. Find the emulator source and licenses below the controls.</p></main>
 <script>/*gamecode*/</script></html>

@@ -25,6 +25,7 @@ canvas{width:100%;display:block;image-rendering:pixelated;outline:1px solid var(
 .preview .row{margin:13px 0}#throttle{width:auto;margin:0;min-height:40px}#position{margin-left:auto}
 aside{display:grid;align-content:start;gap:22px;min-width:0}
 .settings{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(110px,1fr);gap:12px}
+.traffic,.traffic-note{grid-column:1/-1}.traffic-note{font-size:13px;margin:-5px 0 0}
 label{display:block;color:var(--mist);font-size:14px;font-weight:500;min-width:0}
 input,select{display:block;width:100%;margin-top:5px;color:var(--foam)}
 input[type=range]{accent-color:var(--aqua);min-height:25px;cursor:pointer}
@@ -103,6 +104,8 @@ summary{cursor:pointer}details{color:var(--mist);font-size:14px}details p{margin
 <label>Light<select id=light><option value=sunset>Sunset</option><option value=ice>Ice</option><option value=moon>Moon</option></select></label>
 <label>Speed <output id=pace></output><input type=range id=speed min=12 max=28></label>
 <label>Gates needed<input id=need type=number min=1 step=1></label>
+<label class=traffic>Traffic<select id=rivals><option value=0>Open water</option><option value=1>One pace boat</option><option value=2>Two pace boats</option></select></label>
+<p class=traffic-note>Boost to catch the pace boats. They don’t collide with you or change your gate score.</p>
 </div>
 <div class=row><h2>Gates</h2><div class=actions><button id=add>+ Add</button><button id=remove>Remove</button></div></div>
 <div id=course></div>
@@ -244,7 +247,8 @@ $('echo').onclick=()=>{
 function valid(all){
  if(!Array.isArray(all)||all.length!==3)return false;
  const num=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;
- return all.every(c=>c&&validMusic(c)&&Object.keys(c).filter(k=>k!=='music').sort().join(',')==='bends,gates,light,name,need,speed'&&
+ return all.every(c=>c&&validMusic(c)&&Object.keys(c).filter(k=>k!=='music'&&k!=='rivals').sort().join(',')==='bends,gates,light,name,need,speed'&&
+ (!Object.hasOwn(c,'rivals')||num(c.rivals,0,2))&&
  typeof c.name==='string'&&/^[A-Z0-9 ]{1,15}$/.test(c.name)&&c.name.trim()&&
  typeof c.light==='string'&&Object.hasOwn(kit.palette,c.light)&&num(c.speed,12,28)&&
  Array.isArray(c.gates)&&num(c.gates.length,3,20)&&c.gates.every(x=>num(x,0,4))&&num(c.need,1,c.gates.length)&&
@@ -260,6 +264,7 @@ function build(){
   data.set(new TextEncoder().encode(c.name),pos);
   data.set([c.gates.length,c.need,c.speed],pos+16);
   data[pos+60]=Object.keys(kit.palette).indexOf(c.light);
+  data[pos+61]=c.rivals??0;
   data.set(c.gates,pos+19);data.set(c.bends,pos+39);
   kit.palette[c.light].forEach((n,k)=>v.setUint16(pos+64+2*k,n,true));
  });
@@ -285,6 +290,7 @@ function drawUI(){
  $('tabs').replaceChildren(...tracks.map((v,i)=>choose((i+1)+' · '+v.name,i===level,()=>{stop();level=i;gate=0;drawUI()})));
  $('name').value=c.name;$('light').value=c.light;$('need').max=n;$('need').value=c.need;
  $('speed').value=c.speed;$('pace').textContent=c.speed;
+ $('rivals').value=c.rivals??0;
  $('add').disabled=n===20;$('remove').disabled=n===3;$('undo').disabled=!historyList.length;
  $('course').replaceChildren(...c.gates.map((v,k)=>{
   const b=choose(String(k+1).padStart(2,'0'),k===gate,()=>{stop();gate=k;drawUI()});
@@ -312,7 +318,7 @@ function pixel(x,y,c){
 // A stopped preview leaves the boat centered so moving a gate stays visible.
 function launch(c){
  return {k:0,phase:0,lane:0,steer:0,speed:16,pace:0,heading:0,bend:c.bends[0],
-         tick:0,last:false,wake:new Int8Array(8)};
+         tick:0,last:false,wake:new Int8Array(8),rivals:[176*8,80*8]};
 }
 function advance(c,p,drive,throttle){
  const goal=throttle==='boost'?34:throttle==='brake'?10:c.speed;
@@ -321,6 +327,11 @@ function advance(c,p,drive,throttle){
  p.tick=(p.tick+1)&255;
  p.wake[p.tick&7]=p.lane;
  p.speed+=Math.sign(goal-p.speed);
+ p.rivals=p.rivals.map((d,j)=>{const next=d+p.speed-c.speed+(j?-2:3);return next<48*8?48*8:next>252*8?64*8:next});
+ if((c.rivals??0)>1){
+  const near=p.rivals[1]>p.rivals[0]?1:0,far=near^1,limit=Math.max(48*8,p.rivals[near]-96*8);
+  p.rivals[far]=Math.min(p.rivals[far],limit);
+ }
  p.pace+=p.speed;
  const amount=p.pace>>3;
  p.pace&=7;
@@ -357,9 +368,12 @@ function courseFrame(c,p){
   }
  }
  // On CGB the first object in the table wins an overlap.
- const objects=[];
+ const objects=[],occupancy=new Uint8Array(128);
  function put(x,y,tile,ink){
-  if(x>-8 && x<160 && y<=120)objects.push([x,y,tile,ink]);
+  if(x<=-8 || x>=160 || y>120 || objects.length===40)return;
+  for(let row=y;row<y+8;row++)if(occupancy[row]===10)return;
+  for(let row=y;row<y+8;row++)occupancy[row]++;
+  objects.push([x,y,tile,ink]);
  }
  const x=68+Math.trunc(lane/2),y=84+((tick>>3)&1),hull=steer?S.BANKING:S.HULL;
  for(let j=0;j<3;j++)for(let i=0;i<3;i++)put(x+8*i,y+8*j,hull+3*j+(steer<0?2-i:i),steer<0?32:0);
@@ -367,8 +381,10 @@ function courseFrame(c,p){
  if(cue<c.gates.length){
   const gap=16*(c.gates[cue]-2)-lane;
   if(Math.abs(gap)<=15)put(x+8,y-8,S.CHECK,7);
-  else put(gap>0?x+24:x-8,y+9,S.ARROW,gap>0?3:35);
+  else put(gap>0?x+24:x-8,y-1,S.ARROW,gap>0?3:35);
  }
+ const nearTraffic=p.rivals.slice(0,c.rivals??0).some(d=>d>=224*8);
+ function foam(){
  for(let j=0;j<3;j++){
   const d=((phase>>1)&3)+5*j,trail=x+p.wake[(tick-1-3*j)&7]-lane;
   const spread=speed>=30?d:speed>=14?d>>1:d>>2,foam=speed>=30?S.TURBO0:S.SPRAY0;
@@ -376,6 +392,8 @@ function courseFrame(c,p){
   put(trail+15+spread,105+d,foam+((tick+j+2)&3),36);
  }
  if(speed>=30)put(x+8,y+24,S.JET0+(tick&1),4);
+ }
+ if(!nearTraffic)foam();
  const postY=rom[kit.projection+(p.last?224:phase)];
  if(postY<=126){
   const h=postY-55,offset=rom[kit.crossing+72*c.gates[k]+h];
@@ -386,18 +404,31 @@ function courseFrame(c,p){
    if(size>2)put(center+sign*r-4,postY-15,v,paint);
    put(center+sign*r-4,postY-7,v+1,paint);
   }
-  if(phase<224)put(center-4,postY-6,h<10?S.GOLD2:h<30?S.GOLD1:S.GOLD0,5);
+  if(phase<224 && !p.rivals.slice(0,c.rivals??0).some(d=>d>=198*8))put(center-4,postY-6,h<10?S.GOLD2:h<30?S.GOLD1:S.GOLD0,5);
  }
- for(let j=0;j<6;j++){
-  const d=(phase+43*j)&255;
+ let shore=phase<=30 || phase>245?5:phase<=73?4:phase<=116?3:phase<=159?2:phase<=202?1:0;
+ for(let n=0;n<6;n++,shore=shore?shore-1:5){
+ if(n===1){
+ let rival=(c.rivals??0)>1&&p.rivals[1]>p.rivals[0]?1:0;
+ for(let n=0;n<(c.rivals??0);n++,rival^=1){
+  const j=rival,d=p.rivals[j]>>3,v=d<240?rom[kit.projection+d]:rom[kit.projection+240]+3*(d-240),h=v-55;
+  const u=128-scroll(Math.min(v,127))+(j?1:-1)*((h+4)>>1),paint=j?7:1;
+  if(d<152)put(u-4,v-7,S.RIVAL8,paint);
+  else if(d<198){put(u-8,v-15,S.RIVAL12,paint);put(u,v-15,S.RIVAL12+1,paint);put(u-8,v-7,S.RIVAL12+2,paint);put(u,v-7,S.RIVAL12+3,paint)}
+  else if(d<224){put(u-8,v-15,S.RIVAL16,paint);put(u,v-15,S.RIVAL16+1,paint);put(u-8,v-7,S.RIVAL16+2,paint);put(u,v-7,S.RIVAL16+3,paint)}
+  else{for(let row=0;row<3;row++)for(let col=0;col<3;col++)put(u-12+8*col,v-23+8*row,S.HULL+3*row+col,paint)}
+ }
+ if(nearTraffic)foam();
+ }
+  const j=shore,d=(phase+43*j)&255;
   if(d<42 || d>245)continue;
   const v=rom[kit.projection+d],h=v-55,center=128-scroll(v),sign=j&1?-1:1;
-  const u=center+sign*(h+(h>>2)+15),paint=[1,7,6][style];
+  const u=center+sign*(h+21+(h>52?((h-52)>>1):0)),paint=[1,7,6][style];
   if(d<150)put(u-4,v-7,d>=108?241:240,paint);
   else if(d<184){put(u-4,v-15,242,paint);put(u-4,v-7,243,paint)}
   else{
-   const rows=d<212?2:d<222?3:4;
-   let tile=d>=212?248:244;
+   const rows=d<206?2:d<219?3:4;
+   let tile=d>=206?248:244;
    for(let row=rows;row>0;row--){
     put(u-8,v-8*row+1,tile++,paint);
     put(u,v-8*row+1,tile++,paint);
@@ -433,6 +464,7 @@ $('play').onclick=()=>{
 };
 $('name').onchange=e=>{const name=e.target.value.toUpperCase().trim();if(/^[A-Z0-9 ]{1,15}$/.test(name)){remember();current().name=name}else message('Use letters, numbers and spaces for the course name.');drawUI()};
 $('need').onchange=e=>{remember();current().need=Math.max(1,Math.min(current().gates.length,Math.round(+e.target.value)));drawUI()};
+$('rivals').onchange=e=>{remember();current().rivals=+e.target.value;drawUI()};
 $('light').onchange=e=>{remember();current().light=e.target.value;drawUI()};
 for(const key of ['speed','entry','exit']){
  const el=$(key);

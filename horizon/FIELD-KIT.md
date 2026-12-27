@@ -142,6 +142,10 @@ From the folder containing start.py, use the full path to a verified ROM. In the
 
 **Watch run** follows the tested button presses. **Play cartridge** starts fresh. A button press during playback hands you control. Rewind three seconds or drag the slider before taking over. Some test routes finish by going back to the menu to check that the game remembered the win.
 
+Choose **2 players** to share one cartridge on one screen. One player gets the D-pad and Start (arrows and Enter). The other gets A, B and Select (X, Z and Shift). You can share a keyboard or connect two standard gamepads. Press and release a button on each pad to join. **Swap pads** trades jobs. This works best in games where one person steers and the other handles actions.
+
+For a cartridge with battery saves, save in the game first. **Keep checkpoint here** stores up to three copies in this browser for this exact ROM if browser storage is available. Use **Save progress** to download a .sav file before switching browsers or moving the game.
+
 To show someone where you got stuck, pause and expand **Save or play a run**.
 
 - **Playable replay** gives them the game and your button presses in one HTML page. Share it only if you're comfortable sharing the cartridge.

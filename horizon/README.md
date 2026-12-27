@@ -18,6 +18,7 @@ Open **Field/Start Here.html**. [The Field Kit guide](FIELD-KIT.md) covers the e
 | --- | --- | --- |
 | A landscape you can turn in your hand | `python3 start.py sculpt` | Draw a shoreline, choose a camera move and build the game. Add an island to get two guides and a story. |
 | A low flight over a river | `python3 start.py hangar` | Open Flight School. Drag a ring, change a bend and try it in the cartridge. [Flightway](firmament/README.md) |
+| A pilot rescue over a river | `python3 start.py hangar --mission rescue` | Edit raft and delivery-pad pairs, draw the banks and test all pilots in the cartridge. [Rescue](firmament/README.md#make-a-rescue-mission) |
 | A lantern puzzle | `python3 start.py lantern` | Open Lantern. Draw a hall and lead a moth home. [Mothlight](DEPTHS.md) |
 | A trip with two endings | `python3 start.py quest Kitefall --terrain highlands` | Open the logbook. Run `python3 start.py story Kitefall` to rewrite it. [Kitefall](QUESTS.md) |
 | A new score | `python3 start.py sound` | Listen to the voices, change an instrument and compare the full mix to effects alone. [Music and sound](SOUND.md) |
@@ -148,3 +149,16 @@ Read [Making islands](MAKING.md) for the map format, camera limits and tests. [M
 This is a local preview. Use Game Boy Color hardware or a compatible emulator. One or two islands use 2 MiB. Three to five use 4 MiB. Both island sizes use MBC5 with 8 KiB of battery RAM. Wakebreak fits in 32 KiB and remembers scores until you turn it off. Only changes to the cartridge code or its built-in art require GBDK.
 
 Original code and example art are MIT licensed. Keep the [license](LICENSE) and see [credits](NOTICE.md).
+
+
+## Check a copied release
+
+After copying an offline kit, verify its receiving folder:
+
+```sh
+python start.py release-check "/path/to/copied kit" --out "/path/to/receipt.json"
+```
+
+File verification uses only the Python standard library and does not install game tools. The folder must contain `Start Here.html` and a complete `SHA256SUMS.txt` inventory. The check verifies every listed file, rejects extra or missing files and symlinks, and checks local `href`, `src`, `poster`, and `srcset` targets in every shipped HTML page, including nested or unlinked review pages. Relative links may climb to a parent inside the kit. HTML `base href` is rejected rather than interpreted. It reads the files again before writing a receipt outside the kit. Existing receipts are never overwritten.
+
+The receipt states the limits: CSS and script resources, fragment targets, embedded data/blob URLs, browser execution, native replay, and hardware are untested by this command. Open the copied kit and exercise its players and exports separately.

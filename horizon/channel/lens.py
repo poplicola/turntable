@@ -81,7 +81,7 @@ def scroll(lane, bend, heading, phase):
             - round(bend * max(0, 1 - j / 48) ** 2)
         )
         d = (round(302 - 5000 / (j + 1 + 5000 / 302)) - phase) & 31
-        y.append(128 if j >= 16 and d < 3 else 72 if 3 <= d < 16 else 0)
+        y.append(128 if j >= 24 and d < 1 else 72 if 1 <= d < 7 and j >= 8 else 0)
     return np.array(x) & 255, np.array(y)
 
 

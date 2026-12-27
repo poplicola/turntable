@@ -2,7 +2,7 @@
 // drawing a whole stroke, changing a color and changing a ring.
 let terrainTab = false;
 const rules = config.landscape;
-const terrainFields = {width:'River width', turn:'Bends', relief:'Cliff height', glints:'Glints'};
+const terrainFields = {width:'River width', turn:'Bends', relief:'Cliff height', glints:'Glints', arcades:'Stone galleries', falls:'Waterfalls', mist:'Distance haze', occlusion:'Landmark occlusion'};
 const materialNames = {sky:'Sky', water:'Water', land:'Land', rock:'Cliff', tower:'Tower'};
 const seeded = () => Math.floor(Math.random() * 65536);
 const currentStyle = () => landscape.profile(route().world, route().light);
@@ -52,9 +52,9 @@ function riverMap(s, palette) {
     ctx.fillStyle = '#fffce4'; ctx.fillRect(14 + 32*i, 74 + s.path[i], 4, 4);
   }
   const r = route(), period = r.speed * 160;
-  for (let i = 0; i < r.gates.length; i++) {
+  for (let i = 0; i < targets(r).length; i++) {
     const x = (16 + (340 + i*256) % period * 512 / period) % 512;
-    const y = 76 + r.gates[i].x;
+    const y = 76 + targets(r)[i].x;
     for (const p of [x, x - 512, x + 512]) {
       ctx.beginPath(); ctx.arc(p,y,i === selected ? 8 : 5,0,2*Math.PI);
       ctx.lineWidth = 6; ctx.strokeStyle = '#481334'; ctx.stroke();
@@ -124,18 +124,21 @@ function inkDrawing() {
 
 function drawLandscape() {
   if (!terrainTab) return;
-  $('peekGate').textContent = 'Ring ' + (selected + 1) + ' of ' + route().gates.length;
+  $('peekGate').textContent = targetLabel() + ' of ' + (isRescue(project)?route().rescues.length:targets().length);
   const custom = Boolean(route().world);
   $('landTools').classList.toggle('editing', custom);
   $('worldEditors').hidden = !custom;
   $('resetWorld').hidden = !custom;
   $('worldHeading').textContent = custom ? 'Your landscape' : 'Start a landscape';
   $('worldTip').textContent = custom ? 'Pick a new starting point or change the details below.' :
-    'Choose a starting point to draw your own skyline and river. The rings stay put.';
+    'Choose a starting point to draw your own skyline and river. Your targets stay put.';
   $('anotherView').hidden = !custom;
   freshCards();
   if (!custom) return;
   const s = currentStyle();
+  $('smoothWorld').checked = Boolean(s.smooth);
+  $('treeLightWorld').checked = Boolean(s.tree_light);
+  $('treeLightWorld').disabled = s.shape !== 'hills';
   for (const k of ['shape','seed','towers','copies','landmarks',...rules.colors]) $(k+'World').value = s[k];
   for (const [key,label] of Object.entries(terrainFields)) {
     $(key+'World').value = s[key];
@@ -235,7 +238,7 @@ function setupLandscapes() {
   $('ringTab').onclick = () => switchTab(false);
   $('worldTab').onclick = () => switchTab(true);
   $('nextSample').onclick = $('anotherView').onclick = () => {
-    selected = (selected + 1) % route().gates.length;
+    selected = (selected + 1) % targets().length;
     refresh();
   };
   for (const name of Object.keys(rules.presets)) {
@@ -247,12 +250,14 @@ function setupLandscapes() {
     b.onclick = () => edit(() => { route().world = copy(rules.presets[name]); });
     $('landGallery').append(b);
   }
+  $('smoothWorld').onchange = () => edit(() => { route().world.smooth = $('smoothWorld').checked ? 1 : 0; });
+  $('treeLightWorld').onchange = () => edit(() => { route().world.tree_light = $('treeLightWorld').checked ? 1 : 0; });
   $('resetWorld').onclick = () => edit(() => { delete route().world; });
   $('shuffleWorld').onclick = () => edit(() => { route().world.seed = seeded(); });
   $('autoPath').onclick = () => edit(() => { delete route().world.path; });
   $('fitRiver').onclick = () => {
-    edit(() => landscape.fitRings(route()));
-    status('Moved the rings over the channel. Their heights stayed the same.');
+    edit(() => landscape.fitRings({...route(),gates:targets()}));
+    status('Moved the targets over the channel. Their heights stayed the same.');
   };
   $('resetRidge').onclick = () => edit(() => { route().world.ridge = landscape.skyline(seeded()); });
   $('flipStamp').onclick = () => edit(() => {
@@ -280,6 +285,7 @@ function setupLandscapes() {
     caption.id = k + 'Readout'; input.id = k + 'World';
     input.type = 'range'; [input.min,input.max] = rules.bounds[k];
     label.append(caption,input);
+    if (k === 'occlusion') label.style.gridColumn = '1 / -1';
     $('worldSliders').append(label);
     let changed = false;
     input.oninput = () => {

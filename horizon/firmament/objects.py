@@ -9,8 +9,8 @@ from PIL import Image, ImageDraw
 from .land import encode, rgb555
 
 PENS = """
-    000000 191632 ef284c fff9dc
-    000000 191632 ee3941 f8cf35
+    000000 131634 fd3a32 fffce0
+    000000 131634 f94241 ffdf5c
     000000 273462 25d2fd fffddb
     000000 461740 ff9716 fffdb9
     000000 142659 06efd4 ffefb0
@@ -39,24 +39,26 @@ def column_pens(light):
 def _jet(bank):
     # The silhouette and wing stripes are wider than a scanline's motion at
     # full throttle, so they stay legible on the little LCD.
-    rows = [
-        "                        ",
-        "           XX           ",
-        "          XooX          ",
-        "         X.oo.X         ",
-        "         X....X         ",
-        "    XXXXX.X..X.XXXXX    ",
-        "XXXX..o..XXXXXX..o..XXXX",
-        "X.oo..o..X.oo.X..o..oo.X",
-        "XXo...o.X..oo..X.o...oXX",
-        "  XXXXX.X.XXXX.X.XXXXX  ",
-        "       X.XooooX.X       ",
-        "       XXXo..oXXX       ",
-        "         X.oo.X         ",
-        "          XXXX          ",
-        "                        ",
-        "                        ",
+    # Shape the wings and separate the two red wingtips from their stripes.
+    half = [
+        "            ",
+        "           X",
+        "          Xo",
+        "         Xo.",
+        "         X.X",
+        "       XX.XX",
+        "XX  XXXoo.X.",
+        "X.XXoo...X..",
+        " X..ooXXX...",
+        " X.XXX  X.XX",
+        " XX    X.Xoo",
+        "      XooX..",
+        "       XXX..",
+        "          XX",
+        "            ",
+        "            ",
     ]
+    rows = [row + row[::-1] for row in half]
     buf = np.zeros((16, 24), np.uint8)
     for y, row in enumerate(rows):
         for x, mark in enumerate(row):
@@ -64,11 +66,13 @@ def _jet(bank):
                 continue
             pitch = 0
             if bank == 3 and (x < 8 or x >= 16):
-                pitch = 2
+                pitch = 1
             if bank == 4 and (x < 8 or x >= 16):
-                pitch = -2
+                pitch = -1
             roll = round((x - 11.5) * 0.21 * bank) if bank < 3 else 0
-            buf[max(0, min(15, y + roll + pitch)), x] = " X.o".index(mark)
+            # Perspective shortens the wing span as the aircraft rolls.
+            sx = round(11.5 + (x - 11.5) * (0.88 if bank == 2 else 0.97)) if bank in (1, 2) else x
+            buf[max(0, min(15, y + roll + pitch)), sx] = " X.o".index(mark)
     return buf
 
 
@@ -93,7 +97,10 @@ def _shade(length):
             (7, 8),
         ], 1,
     )
-    d.line((5, 10, 11, 10), 2)
+    d.line((8 - length, 8, 7 + length, 8), 1)
+    d.line((7, 5, 8, 12), 1, width=2)
+    d.line((5, 12, 10, 12), 1)
+    d.line((5, 10, 10, 10), 2)
     return np.asarray(art)
 
 
@@ -237,16 +244,32 @@ def art():
     return records
 
 
-def pack():
+def pack(*, rescue=False):
     """Encode OAM records and reuse symmetric cells in either VRAM bank."""
     patterns = {}
     found = {}
     records = []
     poses = art()
+    if rescue:
+        from .rescue_art import equip
+
+        equip(poses)
     for pose in range(len(poses) + 6):
         gap = max(0, pose - len(poses) + 1)
         if gap > 4:
-            bitmap, inks = _footprint(3 if gap == 5 else 8), [7, 7]
+            # Rescue never draws ring-race ground footprints. Alias them to
+            # an existing sparkle, leaving two cells for its moving passenger.
+            if rescue:
+                # Rescue never sets shadow_y: these footprint poses are spare.
+                # Reuse an exact tower cell, without consuming atlas patterns.
+                bitmap = poses[40][0][16:32,8:16]
+                if pose == 48:
+                    bitmap = np.concatenate((bitmap, bitmap[:,::-1]), axis=1)
+                    inks = [6,6]
+                else:
+                    inks = [6]
+            else:
+                bitmap, inks = _footprint(3 if gap == 5 else 8), [7,7]
             gap = 0
         else:
             bitmap, inks = poses[32 if gap else pose]

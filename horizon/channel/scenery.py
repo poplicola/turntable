@@ -4,12 +4,12 @@ from PIL import Image, ImageDraw
 from random import Random
 
 PALETTES = [
-    ["102038", "0a5384", "117fa8", "fd6f43"],  # troughs
-    ["211d47", "975280", "ffbc75", "ffec9e"],  # sun
+    ["112845", "124472", "24648e", "fd6f43"],  # troughs
+    ["42356d", "dd7281", "ffb46a", "fff6ac"],  # sun
     ["172445", "44437e", "906499", "ffbc75"],  # ridge
-    ["102035", "21616d", "50ad85", "ffbc75"],  # palms
-    ["103760", "116799", "179eb9", "adeee1"],  # water
-    ["102035", "116799", "179eb9", "fff3ad"],  # beach
+    ["103452", "155966", "89bb6b", "ffbc75"],  # palms
+    ["134377", "107a9e", "26bbbd", "ffe6a9"],  # water
+    ["103452", "107a9e", "26bbbd", "ffecb4"],  # beach
     ["141d3e", "d64742", "ffbc75", "fff4cf"],  # lighthouse
     ["0e1630", "307999", "ffd351", "fff6d2"],  # panel
 ]
@@ -43,20 +43,15 @@ def coast():
     p.ellipse((117, 3, 139, 23), 3)
     for y in (17, 20, 22):
         rect(117, y, 23, 1, 2)
-    for x, y in [(10, 12), (79, 17), (156, 8), (193, 20), (225, 14)]:
-        p.polygon(
-            [
-                (x, y),
-                (x + 3, y - 3),
-                (x + 7, y - 3),
-                (x + 11, y - 7),
-                (x + 16, y - 7),
-                (x + 23, y),
-            ],
-            2,
-        )
-        rect(x - 6, y, 36, 1, 3)
-        rect(x - 1, y + 2, 17, 1, 2)
+    # Paint backlit clouds across the top parallax strip. Keep the
+    # shadow one ink darker than the horizon even on the moon course.
+    for x, y, w in [(3, 13, 29), (46, 17, 16), (150, 10, 30),
+                    (189, 18, 24), (226, 12, 25)]:
+        p.polygon([(x, y), (x+4, y-2), (x+8, y-2), (x+11, y-5),
+                   (x+w-6, y-5), (x+w, y)], 1)
+        p.line((x-1, y, x+w, y), 2)
+        p.line((x+8, y+1, x+w-3, y+1), 3)
+        p.line((x-3, y+3, x+5, y+3), 2)
     for x, y in [(108, 10), (103, 15), (97, 12), (214, 9)]:
         p.line([(x - 2, y), (x, y + 1), (x + 2, y)], 0)
     # The reflected mountain range loops at x=256.
@@ -82,6 +77,18 @@ def coast():
     for x in [0, 15, 48, 62, 83, 91, 157, 171, 182, 198, 212, 231, 247]:
         y = g.randrange(45, 52)
         p.polygon([(x - 18, 55), (x - 10, y + 2), (x, y), (x + 21, 55)], 0)
+    # Stepped rock faces catch the last light above the dark foothills.
+    # The skyline and water meet at y=56 on all three courses.
+    for x, top, w in [(24, 34, 11), (55, 32, 17), (101, 38, 14),
+                      (120, 44, 9), (148, 43, 13), (170, 35, 17),
+                      (187, 32, 11), (247, 34, 13)]:
+        p.polygon([(x-w, 52), (x-3, top+6), (x, top),
+                   (x+3, top+3), (x+w, 52)], 1)
+        p.polygon([(x, top), (x+3, top+3), (x+w, 52),
+                   (x+4, 48), (x+2, top+6), (x-1, top+9)], 2)
+        p.line([(x-2,top+4),(x,top),(x+3,top+3)], 3)
+        p.polygon([(x-w, 55), (x-4, 47), (x, 50),
+                   (x+4, 47), (x+w, 55)], 0)
     # Lighthouse, keeper's hut and a tiny breakwater.
     a.rectangle((8, 3, 11, 6), 6)
     rect(64, 16, 32, 40, 2)
@@ -145,16 +152,18 @@ def coast():
             for x in range(128):
                 d = 127 - x
                 edge = d - r
-                # Long converging streaks, specular ripples down the
-                # middle, and racing stripes at the water's edge.
+                # The glint fans out down the course. Keep high-value foam
+                # on the bank, so the driver can read the bends at speed.
                 u = (d * 128 + r // 2) // r
                 if edge < -2:
-                    c = 1 + (h < 15)
-                    if u < 16 and mode != 1 and (y + h // 12) % 3:
-                        c = 3 if h < 22 or (y % 4 == 0 and mode == 2) else 2
-                    if mode == 2 and (u // 13) % 3 == 1:
+                    c = 1
+                    if h < 9 or u < 24 and mode != 1:
                         c = 2
-                    if mode == 2 and y in (2, 4) and u < 112 and x % 7 < 3:
+                    if mode == 2:
+                        c = 2 if u < 36 or 66 < u < 88 else 1
+                        if (h % 4 == 0 and u < 52) or (h % 3 == 0 and u > 98):
+                            c = 3
+                    elif mode == 0 and h < 47 and u < (9, 19, 12, 5)[y % 4] and h % 3:
                         c = 3
                 elif edge < 0:
                     c = 2
@@ -162,18 +171,30 @@ def coast():
                     c = 0
                 elif edge < 4 + h // 20:
                     c = 3
-                elif edge < 10 + h // 21:
+                elif edge < 8 + h // 14:
                     c = 0
                 else:
+                    # Behind the edge sprites use long wedges of shadow,
+                    # not a repeated screen-space grid. Banks approach a
+                    # vanishing point at the same depth as the channel.
+                    lip = 14 + h // 7
+                    cliff = 22 + h // 3
                     c = 1
-                    if (x + y + mode * 4) % 8 < (2 if mode != 1 else 5):
-                        c = 0
-                    if 13 <= edge < 19 + h // 6:
-                        c = 2 if mode == 0 else 1
-                    if 22 + h // 3 <= edge < 24 + h // 2:
-                        c = 0
-                    if mode == 2 and (x + 2 * y) % 8 == 1:
+                    if edge < lip and mode != 1:
                         c = 2
+                    elif edge >= cliff:
+                        # Project sparse, tapered furrows near the driver.
+                        # Continuous outer contour at distance avoids hash
+                        # marks competing with the small flags at the apex.
+                        c = 0
+                        if edge < cliff + 4 + h // 8 and mode == 0:
+                            c = 1
+                        if edge > cliff + 9 and mode == 2:
+                            c = 1
+                        if h > 11 and mode == 0 and 9 < edge-cliff < 18 + h//4:
+                            c = 1
+                    elif edge > lip + 3 and mode == 1:
+                        c = 0
                 p.point((x, row * 8 + y), c)
                 p.point((255 - x, row * 8 + y), c)
         for j in range(16):
@@ -379,16 +400,24 @@ def currents(ids, colors):
     """Scroll six independent water tiles without moving the land."""
     for n, attr in enumerate(colors):
         y, x = divmod(n, 32)
-        if attr & 7 not in (0, 4) or y < 9 or y >= 25 or x in (15, 16):
+        if attr & 7 not in (0, 4) or y < 9 or y >= 25:
             continue
         y = y - 9 if y >= 16 else y
         if 128 - 8 * min(x, 31 - x) > radius((y - 7) * 8) - 2:
             continue
-        ids[n] = 124 + (y >= 12) * 3 + (x + y * 7) % 3
+        if x in (15, 16):
+            if attr & 7 != 4:
+                continue
+            ids[n] = 125 + (y >= 12)
+        else:
+            ids[n] = 127 + (x + y * 7) % 3 if y >= 12 else 124
         colors[n] = (attr & 7) | 8 | (32 if x >= 16 else 0)
     data = bytearray()
     for phase in range(16):
         for i in range(6):
+            if i in (1, 2):
+                data += tiles(reflection(phase, i == 2))
+                continue
             tile = Image.new("L", (8, 8), 1)
             p = ImageDraw.Draw(tile)
             y = (i * 3 + (phase // 2 if i < 3 else phase)) % 8
@@ -405,6 +434,9 @@ def streaks():
     data = bytearray()
     for phase in range(8):
         for i in range(6):
+            if i in (1, 2):
+                data += tiles(reflection(phase * 2, i == 2))
+                continue
             tile = Image.new("L", (8, 8), 1)
             p = ImageDraw.Draw(tile)
             z = (phase + 3 * i) & 7
@@ -417,3 +449,18 @@ def streaks():
                     p.point((x - 2, y - 3), 0)
             data += tiles(tile)
     return data
+
+
+def reflection(phase, near):
+    """One half of a drifting light path, mirrored at the river center."""
+    tile = Image.new("L", (8, 8), 1)
+    p = ImageDraw.Draw(tile)
+    drift = phase if near else phase // 2
+    for row in range(8):
+        left = (4, 5, 4, 6)[(row-drift) & 3] if near else (6, 7, 6, 7)[(row-drift) & 3]
+        p.line((left, row, 7, row), 2)
+    # Separate points glint on the face instead of forming a white stripe.
+    p.point((6 if near else 7, drift & 7), 3)
+    if near:
+        p.point((4, (drift+4) & 7), 2)
+    return tile

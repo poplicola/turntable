@@ -12,14 +12,17 @@ const {loadLens, planFloor, setFloor, lensView, drawFloor, packTiles} = (() => {
     sy:lateral.map(v => f(fy) + f(f(fx) * v)),
   }));
   const scale = f(96 / roof);
-  const prices = new Float32Array(kit.lens.cost);
+  const worldPrices = new Float32Array(kit.lens.cost), signPrices=new Float32Array(kit.lens.signCost);
   // The low and high bytes accumulate the two tile bitplanes together.
-  const ink = Uint16Array.from(kit.lens.ink, c => (c & 1) | ((c & 2) << 7));
+  const worldInk = Uint16Array.from(kit.lens.ink, c => (c & 1) | ((c & 2) << 7));
+  const signInk=Uint16Array.from(kit.lens.signInk,c=>(c&1)|((c&2)<<7));
   const wallSize = 96 * 144, planeSize = 128 * 128;
-  let masonry, pavement, ceiling, arch, active;
+  let masonry, pavement, ceiling, arch, active, distant, panorama, kernels;
 
   async function loadLens(){
     const data = await unzip(kit.lens.textures);
+    distant=await unzip(kit.lens.distant); panorama=await unzip(kit.lens.skyline);
+    const lights=await unzip(kit.lens.lighting); kernels=new Float32Array(lights.buffer,lights.byteOffset,lights.byteLength/4);
     const end = walls.length * wallSize;
     masonry = data.subarray(0, end);
     pavement = data.subarray(end, end + planeSize);
@@ -122,7 +125,7 @@ const {loadLens, planFloor, setFloor, lensView, drawFloor, packTiles} = (() => {
     // Match the segment order in depths/lens.py. When a ray hits two edges
     // at a corner, the first surface owns that pixel.
     const local = [0, 6, 17, 24, 120, 127, 138, 144];
-    const relief = [0, .048, .048, 0, 0, .048, .048, 0];
+    const relief = [0, .062, .062, 0, 0, .062, .062, 0];
     const segments = [], spans = [];
     for(const [p, d, wall] of floor.finishes){
       const [x, y] = floor.cells[p], [dx, dy] = vectors[d];
@@ -147,6 +150,7 @@ const {loadLens, planFloor, setFloor, lensView, drawFloor, packTiles} = (() => {
   // Sum in row-major order at float32 precision just like the eight
   // exposure prices in the Python renderer. Palette ties go to the first.
   function packTiles(surface, page, count = 240){
+    const prices=count===80?signPrices:worldPrices,ink=count===80?signInk:worldInk;
     const price = new Float32Array(8);
     for(let tile = 0; tile < count; tile++){
       const start = Math.floor(tile / 20) * 1280 + (tile % 20) * 8;
@@ -182,11 +186,19 @@ const {loadLens, planFloor, setFloor, lensView, drawFloor, packTiles} = (() => {
   // for each pose. Per-ray and per-pixel workspaces are reused between pages.
   function camera(floor){
     const {segments, spans} = surfaces(floor);
+    const bounceMap=new Float32Array(864*864),sunMap=new Float32Array(864*864),castMap=new Uint8Array(864*864);
+    for(const [p,d,wall] of floor.finishes){
+      const [x,y]=floor.cells[p],x0=(x-.5)*96,y0=(y-.5)*96,k=(d*walls.length+wall)*73728,hue=[0,1,2,1,3][wall];
+      for(let yy=0;yy<192;yy++)for(let xx=0;xx<192;xx++){
+        const at=(y0+yy)*864+x0+xx,j=yy*192+xx,weight=kernels[k+j];
+        if(bounceMap[at]<weight){bounceMap[at]=weight;sunMap[at]=kernels[k+36864+j];castMap[at]=hue;}
+      }
+    }
     const {cells, turns, strides, walk, frames} = floor;
     const pages = Array(frames);
-    const pixels = new Uint8Array(160 * 96);
+    const pixels = new Uint16Array(160*96),glow=new Float64Array(160*96),hues=new Uint16Array(160*96),isFloor=new Uint8Array(160*96);
     const depth = new Float32Array(160), u = new Uint8Array(160);
-    const material = new Int32Array(160), exposure = new Uint8Array(160);
+    const material = new Int32Array(160), exposure = new Float32Array(160);
     const arches = new Float32Array(4), columns = new Uint8Array(4);
 
     function cast(x, y, ray){
@@ -221,43 +233,52 @@ const {loadLens, planFloor, setFloor, lensView, drawFloor, packTiles} = (() => {
         const z = depth[col], i = material[col];
         if(z >= 100)throw Error('A ray escaped the walls.');
         const fog = f(f(1.03) - f(Math.max(0, f(z - f(.4))) * f(.204)));
-        exposure[col] = shade(f(segments[i+7] * clamp(fog, f(.21), f(1.04))));
+        exposure[col] = f(segments[i+7] * clamp(fog, f(.21), f(1.04)));
         material[col] = segments[i+6] * wallSize;
       }
     }
 
-    function shell(x, y, ray, level){
-      const {sx, sy} = ray;
-      const top = f(roof - level), bottom = f(roof + level);
-      for(let row = 0; row < 96; row++){
-        // The floor intersection is a double precision plane. Heights on
-        // walls, pillars, reflected glass and arches use single precision.
-        const above = row < 48;
-        const distance = (above ? roof - level : -level) / elevation[row];
-        const light = shade(clamp(1.05 - distance * .255, .21, 1));
-        const surface = above ? ceiling : pavement;
-        let pos = row * 160;
-        for(let col = 0; col < 160; col++, pos++){
-          const z = depth[col], wall = material[col];
-          if(distance >= z){
-            const line = clamp(height(z, row, top), 0, 95);
-            pixels[pos] = masonry[wall + line * 144 + u[col]] + exposure[col];
-            continue;
+    function shell(x,y,ray,level){
+      const {sx,sy}=ray, top=f(roof-level), bottom=f(roof+level);
+      for(let row=0;row<96;row++){
+        const ev=elevation[row],above=row<48,distance=(above?roof-level:-level)/ev,strength=clamp(1.05-distance*.255,.21,1);
+        for(let col=0;col<160;col++){
+          const at=row*160+col,z=depth[col],wall=material[col],stone=wall/wallSize,line=clamp(height(z,row,top),0,95);
+          const radius=f(z*f(Math.hypot(sx[col],sy[col]))),lod=radius<=f(1.64)?0:radius<=f(2.30)?1:radius<=f(3.1)?2:3;
+          let tone=lod?distant[(lod-1)*walls.length*wallSize+wall+line*144+u[col]]:masonry[wall+line*144+u[col]];
+          if(!lod&&stone===walls.indexOf('W')&&tone>=13&&tone<=15&&line>=13&&line<76){
+            const az=f(Math.atan2(sx[col],-sy[col])),xx=roundEven(f(f(az*f(256/Math.PI))+f(56)))&511;
+            const yy=Math.trunc(f(f(64)-f(ev*f(f(77)/f(Math.hypot(sx[col],sy[col])))))+(level-eye)*55);
+            tone=panorama[clamp(yy,0,127)*512+xx];
           }
-          const px = ((x + .5 + distance * sx[col]) * 128) & 127;
-          const py = ((y + .5 + distance * sy[col]) * 128) & 127;
-          const tone = surface[py * 128 + px];
-          pixels[pos] = tone + light;
-          if(above || tone <= 1)continue;
-          const mirror = Math.trunc(f(f(bottom + f(z * elevation[row])) * scale));
-          if(mirror < 0 || mirror >= 96)continue;
-          const stripe = (py * 5 + (px >> 4)) % 7 - 3;
-          const hue = masonry[wall + mirror * 144 + clamp(u[col] + stripe, 0, 143)];
-          if(hue === 14 || hue === 15 || hue === 22 || hue === 23 || hue === 26 || hue === 27)
-            pixels[pos] = hue - 1 + shade(.60);
+          const floor=distance<z,px=Math.trunc((x+.5+distance*sx[col])*128)&127,py=Math.trunc((y+.5+distance*sy[col])*128)&127;
+          let light=exposure[col];
+          if(floor){tone=(above?ceiling:pavement)[py*128+px];light=strength;}
+          if(!above&&floor&&tone>1){
+            const mirror=Math.trunc(f(f(bottom+f(z*ev))*scale));
+            if(mirror>=0&&mirror<96){
+              const stripe=(py*5+(px>>4))%7-3,reflected=masonry[wall+mirror*144+clamp(u[col]+stripe,0,143)];
+              if([14,15,22,23,26,27].includes(reflected)){tone=reflected-1;light=.60;}
+            }
+          }
+          const world=Math.min(f(z-f(.001)),distance),vertical=Math.min(1,Math.abs(ev*world)*3),ceil=floor&&above;
+          const ix=Math.trunc((x+world*sx[col]+.5)*96),iy=Math.trunc((y+world*sy[col]+.5)*96),mapAt=iy*864+ix;
+          const bounce=bounceMap[mapAt],cast=castMap[mapAt],sun=sunMap[mapAt],fade=clamp(1.03-world*.20,.19,1),pool=ceil?.4:floor?1:.76-vertical*.61;
+          let local=pool*bounce;if(tone===0||tone===1)local*=.41;
+          const occlusion=Math.min(1,Math.abs(z-distance)*6),beam=floor&&!ceil?sun:0;
+          light*=.58+.42*occlusion;
+          const side=f(f(f(lateral[col]-f(.69))*f(1.1))**2);
+          let lamp=Math.max(0,1-((world-.42)*1.8)**2-side);
+          lamp*=f(Math.max(0,f(f(.5)-ev))*f(.48));lamp*=1-Math.min(1,local);
+          light=light*(.98-.21*vertical)+fade*(local*.87+beam*.48)+lamp*.75;
+          if(tone===17||tone===18)light*=.82;
+          if(!above)light+=floor?(.162+.055*occlusion):0;
+          if(world>3.55&&tone<13){light=.60;tone=2;}
+          pixels[at]=tone;glow[at]=light;hues[at]=lamp>.365?2:local+beam>.18?cast:0;isFloor[at]=floor;
         }
       }
     }
+    function roundEven(v){const a=Math.floor(v),r=v-a;return r<.5?a:r>.5?a+1:a+(a&1);}
 
     function ribs(x, y, ray, level){
       const top = f(roof - level);
@@ -289,7 +310,7 @@ const {loadLens, planFloor, setFloor, lensView, drawFloor, packTiles} = (() => {
             const line = height(t, row, top);
             if(line < 0)continue;
             const pigment = arch[144 * Math.min(line, 95) + column];
-            if(pigment !== 255)pixels[row*160 + col] = pigment + light;
+            if(pigment !== 255){const at=row*160+col; pixels[at]=pigment; glow[at]=clamp(f(f(1.08)-f(t*f(.15))),f(.23),f(1.1));}
           }
         }
       }
@@ -333,9 +354,14 @@ const {loadLens, planFloor, setFloor, lensView, drawFloor, packTiles} = (() => {
       }
       const page = new Uint8Array(4096);
       cast(f(x), f(y), ray);
-      shell(x, y, ray, level);
-      ribs(f(x), f(y), ray, level);
-      packTiles(pixels, page);
+      shell(x,y,ray,level);
+      ribs(f(x),f(y),ray,level);
+      for(let at=0;at<pixels.length;at++){
+        const flank=isFloor[at]?1:f(f(.91)-f(f(.16)*Math.abs(lateral[at%160])));
+        const e=clamp(Math.trunc(glow[at]*flank*10+.5),0,15);
+        pixels[at]+=32*e+512*hues[at];
+      }
+      packTiles(pixels,page);
       project(page, x, y, ray);
       return pages[id] = page;
     }

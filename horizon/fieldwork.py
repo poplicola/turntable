@@ -23,6 +23,7 @@ MOMENTS = {
     "path": "On the way",
     "reward": "Lamp or pickup",
     "ring": "First ring",
+    "raft": "Raft approach",
     "bank": "Bank turn",
     "low": "Low pass",
     "glide": "Glider",
@@ -266,7 +267,7 @@ def pictures(proof):
         if pic.size != (640, 144 * len(proof["rows"])):
             raise ValueError("The screenshot sheet and stage count disagree.")
         captions = (
-            ("ring", "bank", "low", "win")
+            ("raft" if proof.get("mission") == "rescue" else "ring", "bank", "low", "win")
             if proof["kind"] == "flightway"
             else ("start", "path", "reward", "win")
         )
@@ -370,9 +371,11 @@ def notes(proof):
             previous[row["voyage"]] = {"goal": goal, "moves": row["moves"]}
         elif proof["kind"] == "flightway":
             name = row["name"]
-            goal = f"Fly through {row['need']} of {row['rings']} rings"
+            rescue = proof.get("mission") == "rescue"
+            goal = (f"Pick up and deliver all {row['pilots']} pilots" if rescue
+                    else f"Fly through {row['need']} of {row['rings']} rings")
             actions = [
-                f"{row['rings']} cleared",
+                f"{row['pilots']} pilots saved" if rescue else f"{row['rings']} cleared",
                 f"{row['points']} points",
                 f"Altitude {row['lowest']} to {row['highest']}",
                 f"{row['flight_frames'] / 60:.2f} s in flight",
@@ -381,7 +384,7 @@ def notes(proof):
                 flags.append(
                     {
                         "scene": i,
-                        "note": "The rings are narrower here. Can you see when to brake before you have to change height?",
+                        "note": ("The rescue targets need a closer approach here. Can you line up low with B for pickup, then climb and hold A for delivery?" if rescue else "The rings are narrower here. Can you see when to brake before you have to change height?"),
                     }
                 )
         elif proof["kind"] == "depths":
@@ -430,7 +433,14 @@ def notes(proof):
                 "close_pairs": pairs,
             }
         )
-    return {"sha256": proof["sha256"], "scenes": tasks, "checks": flags}
+    report = {"sha256": proof["sha256"], "scenes": tasks, "checks": flags}
+    if proof["kind"] == "flightway":
+        report["note_examples"] = (
+            ["They reached the raft but missed the pickup.", "Make the pickup cue easier to spot."]
+            if proof.get("mission") == "rescue"
+            else ["They passed below the first ring.", "Make the target altitude easier to judge."]
+        )
+    return report
 
 
 def template(name):

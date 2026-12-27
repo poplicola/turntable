@@ -199,7 +199,7 @@ def bake(w, opening=False):
         for phase in range(8):
             off = 43 * BANK + phase * 8192 + weather.OFFSET
             assert tail_offset(17 + 2 * phase) + 688 <= off
-            archive[off : off + 128] = weather.crests(phase)
+            archive[off : off + 128] = weather.crests(phase, w.get("water_motion"))
         for i in range(0, 128, 32):
             data[i], banner = weather.animate(w, data[i], originals[i], flags[i])
             stats[i]["tiles"] = len(set(data[i][3840:4736]))
@@ -288,6 +288,9 @@ def key(w, first):
         "orbit128/refit.py",
         "orbit128/render.py",
         "orbit128/highlands.py",
+        "orbit128/cascades.py",
+        "orbit128/geometry.py",
+        "orbit128/landmarks.py",
         "orbit128/shores.py",
         "orbit128/aerie.py",
         "orbit128/cartridge.py",
@@ -306,6 +309,9 @@ def key(w, first):
         "framing",
         "terrain",
         "shading",
+        "waterfalls",
+        "water_motion",
+        "landmarks",
         "bridges",
         "crossings",
         "tides",

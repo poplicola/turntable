@@ -48,6 +48,9 @@ static uint8_t keys,press,previous,queue,blocked,dirty,oldcount,objects,next_cel
 static volatile uint8_t top;
 static uint8_t prev_time,best[5],motion_key,new_light,casting,breath;
 static uint16_t begin;
+/* Capture the projected actor before take() removes it from the scene. */
+static int16_t cast_x;
+static uint8_t cast_y,cast_size;
 
 /* The interrupt only changes LCDC. Both the 3D picture and the chart
  * already exist in VRAM. A missed frame still gets a clean raster split. */
@@ -117,13 +120,15 @@ static const char *lamp_hint(void) {
     return g.advice==2?"WALK OR CALL":"A  CALL MOTH";
 }
 static const char *prompt(void) {
+    if(g.wait && casting==1)return "CALLING MOTH";
+    if(g.wait && casting==2)return "BURNING BRIAR";
     if(!g.wait && g.aim && g.notice>=4 && g.notice<=6)
         return lamp_hint();
     if(g.notice==1)return "STONE WALL";
     if(g.notice==2)return "ARCH LOCKED";
     if(g.notice==3)return g.aim && !(g.aim&REQUIRED)?"A  BURN BRIAR":"FACE THE BRIAR";
     if(g.notice==4)return "MOTH SAFE!";
-    if(g.notice==5)return "ARCH OPEN!";
+    if(g.notice==5)return g.flair?"ARCH OPENING":"ARCH OPEN!";
     if(g.notice==6)return "BRIAR GONE!";
     if(g.notice==7)return "AIM DOWN HALL";
     if(g.aim)return lamp_hint();
@@ -152,7 +157,7 @@ static void hud(void) {
         else {text(3,3,"BEST");number(3,8,best[g.night]);}
         center(4,g.night+1==NIGHTS?"A MENU B RETRY":"A NEXT B RETRY");
     }else{
-        text(1,0,"MOTHS");PANEL[44]=glyph('0'+g.found);
+        text(1,0,"MOTHS");PANEL[44]=glyph('0'+g.found-((g.wait && casting==1)?1:0));
         PANEL[45]=37;PANEL[46]=glyph('0'+NEED);PANEL[49]=48;number(1,12,g.used);
         center(2,prompt());
         if(g.guide){
@@ -175,6 +180,18 @@ static void put(int16_t x,uint8_t y,uint8_t tile,uint8_t style) {
     set_sprite_tile(objects,tile);set_sprite_prop(objects,8|style);
     move_sprite(objects,x+8,y+16);++objects;
 }
+/* The narrowest budget is the ten objects on one scanline. A stack
+ * uses one slot per column regardless of height. Queue sparks until
+ * the real sprites and the whole halo have their slots. */
+static uint8_t columns,queued,ember_x,ember_y;
+static struct { int16_t x; uint8_t y,tile,pal; } sparks[5];
+static void enqueue(int16_t x,uint8_t y,uint8_t tile,uint8_t pal){
+    if(queued>=5)return;
+    sparks[queued].x=x;
+    sparks[queued].y=y;
+    sparks[queued].tile=tile;
+    sparks[queued++].pal=pal;
+}
 static void shape(int16_t x,uint8_t y,uint8_t size,uint8_t index,uint8_t style){
     uint8_t t=index*20;
     if(!size){put(x-4,y-8,t,style);return;}
@@ -190,6 +207,30 @@ static void shape(int16_t x,uint8_t y,uint8_t size,uint8_t index,uint8_t style){
         if(size==3)put(x+16,y,t+2,style|32);
         put(x+size*8,y,t,style|32);
         t+=4;y+=8*2;
+    }
+}
+/* The two leaves part after the final rescue. The same columns and
+ * tile pairs are retained; no extra sprite slots are needed. */
+static void exit_arch(int16_t x,uint8_t size){
+    uint8_t locked=g.mask&REQUIRED;
+    uint8_t opening=locked?0:g.flair>24?0:g.flair>16?1:g.flair>8?2:3;
+    uint8_t style=locked || g.flair>16?2:3;
+    uint8_t gap=(opening*(size+1))>>1;
+    if(!opening || !size){shape(x,52,size,3,style);return;}
+    if(size==1){
+        put(x-8-gap,44,62,style);put(x+gap,44,62,style|32);return;
+    }
+    uint8_t tile=size==2?64:72;
+    int16_t left=x-(size==2?12:16);
+    for(uint8_t row=0;row<2;row++){
+        uint8_t y=36+16*row;
+        put(left-gap,y,tile,style);
+        if(size==3){
+            put(left+8-gap,y,tile+2,style);
+            put(left+16+gap,y,tile+2,style|32);
+        }else if(opening<3)put(left+8,y,tile+2,style);
+        put(left+size*8+gap,y,tile,style|32);
+        tile+=4;
     }
 }
 static const uint8_t arrow[]={100,104,102,104,100,104,102,104};
@@ -217,23 +258,83 @@ static void chart_objects(void) {
 }
 static void scene_actors(void) {
     uint8_t t=g.clock;
-    int16_t prior=-100;
+    int16_t prior=-100, glow=-100;
+    uint8_t radius=0, fire_y=46+drift[(t>>2)%12];
+    /* A packed atrium can have seven simultaneous targets. Hold
+     * the centre for the object the lamp will actually hit. */
+    uint8_t reserve=0;
+    if(!g.motion && g.aim){
+        for(uint8_t i=0;i<16 && SLOTS[i];i+=2){
+            if(BIT[SLOTS[i+1]&63]==g.aim){
+                reserve=1+(SLOTS[i+1]>>6);
+                break;
+            }
+        }
+    }
     for(uint8_t i=0;i<16;i+=2){
         if(!SLOTS[i])break;
         uint8_t p=SLOTS[i+1]&63,sz=SLOTS[i+1]>>6;
         int16_t x=(int16_t)SLOTS[i]-16;
         if((p!=GATE && !(g.mask & BIT[p])) || (x>prior-14 && x<prior+14))continue;
+        if(reserve && BIT[p]==g.aim)reserve=0;
+        /* put() excludes fully offscreen columns. Count only the
+         * columns it will actually submit, even at a screen edge. */
+        uint8_t width=sz+1;
+        /* Opening can move a leaf into view beyond the closed silhouette.
+         * Count the positions exit_arch actually submits at either edge. */
+        if((x<16 || x>144) && p==GATE && !(g.mask&REQUIRED)){
+            uint8_t opening=g.flair>24?0:g.flair>16?1:g.flair>8?2:3;
+            uint8_t gap=(opening*(sz+1))>>1;
+            width=0;
+            for(uint8_t col=0;col<=sz;col++){
+                int16_t left;
+                if(!sz)left=x-4;
+                else if(sz==1)left=x-8+8*col+(col?gap:-gap);
+                else if(sz==2){
+                    if(col==1 && opening==3)continue;
+                    left=x-12+8*col+(col==0?-gap:col==2?gap:0);
+                }else left=x-16+8*col+(col<2?-gap:gap);
+                if(left>-8 && left<160)++width;
+            }
+            if(!width)continue;
+        }else if(x<16 || x>144){
+            int16_t spill=(x<16?-x:x-160)+4*width;
+            if(spill>=8){
+                uint8_t hidden=(uint16_t)spill>>3;
+                if(hidden>=width)continue;
+                width-=hidden;
+            }
+        }
+        if(columns+width+reserve>10)continue;
+        columns+=width;
         if(p==GATE){
-            shape(x,52,sz,3,(g.mask&REQUIRED)?2:3);
+            exit_arch(x,sz);
         }else if(BIT[p]&REQUIRED){
-            shape(x,46+drift[(t>>2)%12],sz,((t>>3)&1),0);
+            shape(x,fire_y,sz,((t>>3)&1),0);
+            if(glow==-100 || BIT[p]==g.aim){glow=x;radius=sz;}
         }else shape(x,52,sz,2,1);
         if(!g.motion && !g.wait && ((g.aim && BIT[p]==g.aim) || (p==GATE && !(g.mask&REQUIRED)))){
-            int8_t radius=5+sz*4;
-            put(x-4+radius,34+((t>>1)&7),114+((t>>1)&2),p==GATE?3:0);
-            put(x-4-radius,46-((t>>1)&7),116+((t>>2)&2),p==GATE?3:0);
+            int8_t spark=5+sz*4;
+            enqueue(x-4+spark,34+((t>>1)&7),114+((t>>1)&2),p==GATE?3:0);
+            enqueue(x-4-spark,46-((t>>1)&7),116+((t>>2)&2),p==GATE?3:0);
         }
         prior=x;
+    }
+    /* Reserve every column of a halo or omit the whole glow. */
+    if(glow!=-100 && radius<3){
+        if(!radius && objects<=38 && columns<=8){
+            columns+=2;
+            put(glow-8,fire_y-8,126,7);
+            put(glow,fire_y-8,126,7|32);
+        }else if(radius && objects<=34 && columns<=7){
+            columns+=3;
+            for(uint8_t row=0;row<2;row++){
+                uint8_t y=fire_y-16+16*row,attr=7|(row<<6);
+                put(glow-12,y,120,attr);
+                put(glow-4,y,122,attr);
+                put(glow+4,y,124,attr);
+            }
+        }
     }
 }
 static void lantern(void) {
@@ -254,32 +355,82 @@ static void lantern(void) {
         put(x+k*8,y+j*16,tile,4);
         tile+=2;
     }
-    put(x+((t>>3)&15),y-5-((t>>1)&15),116+((t>>3)&2),0);
+    ember_x=x+((t>>3)&15);ember_y=y-5-((t>>1)&15);
+}
+/* A call starts at the actor's authored projection, including its depth.
+ * The world camera remains fixed throughout these 24 refreshes. */
+static void capture_target(void) {
+    cast_x=80;cast_size=0;
+    cast_y=casting==1?46+drift[(g.clock>>2)%12]:52;
+    for(uint8_t i=0;i<16 && SLOTS[i];i+=2){
+        if(BIT[SLOTS[i+1]&63]==g.aim){
+            cast_x=(int16_t)SLOTS[i]-16;
+            cast_size=SLOTS[i+1]>>6;
+            break;
+        }
+    }
+}
+static void broken_briar(uint8_t age) {
+    uint8_t size=cast_size;
+    int16_t x=cast_x;
+    uint8_t fall=(age*age)>>3;
+    uint8_t gap=(age*(size+1))>>2;
+    columns+=size+1;
+    if(!size){put(x-4,cast_y-8+fall,40,age<3?0:1);return;}
+    if(size==1){
+        put(x-8-gap,cast_y-8+fall,42,age<3?0:1);
+        put(x+gap,cast_y-8+fall,42,(age<3?0:1)|32);
+        return;
+    }
+    uint8_t tile=size==2?44:52;
+    x-=size==2?12:16;
+    for(uint8_t row=0;row<2;row++){
+        uint8_t y=cast_y-16+16*row+fall;
+        /* Top and bottom fragments pull apart without extra OAM columns. */
+        if(!row)y-=gap;
+        put(x-gap,y,tile,age<3?0:1);
+        put(x+8-(size==3?gap:0),y,tile+2,age<3?0:1);
+        if(size==3)put(x+16+gap,y,tile+2,(age<3?0:1)|32);
+        put(x+size*8+gap,y,tile,(age<3?0:1)|32);
+        tile+=4;
+    }
 }
 static void light_trail(void) {
     uint8_t k=24-g.wait;
     if(casting==1) {
-        /* The moth arcs back into the lamp, shrinking as it lands. */
-        uint8_t x=80+k*2,y=44+((k*k)>>4)-k;
-        if(k>12)y+=2*(k-12);
-        shape(x,y,k<5?1:k<15?2:k<20?1:0,(k>>2)&1,0);
-        put(x-12,y-6,114,0);
-        put(x-19,y-13,116,0);
+        /* Ease the captured moth out of the hall, then into the glass.
+         * A far moth grows on approach; the final fold makes it land. */
+        int16_t x=cast_x+((128-cast_x)*k)/24;
+        uint8_t y=cast_y+((70-cast_y)*k)/24-((k*(24-k))>>4);
+        uint8_t size=cast_size;
+        if(k>=6 && size<2)size++;
+        if(k>=12 && size<3)size++;
+        if(k>=18)size=k<21?1:0;
+        columns+=size+1;
+        shape(x,y,size,(g.clock>>3)&1,0);
+        if(k>2)enqueue(x-9,y-4,114,0);
+        if(k>6)enqueue(x-16,y-8,116,0);
     }else if(casting==2){
         if(k<12){
-            shape(80,51,2,2,1);
-            put(119-4*k,53-k,112,0);
-            put(126-4*k,56-k,114,0);
+            columns+=cast_size+1;
+            shape(cast_x,cast_y,cast_size,2,k>=9?0:1);
+            /* The lamp's pulse reaches the briar before it breaks. */
+            int16_t x=123+((cast_x-123)*k)/11;
+            uint8_t y=60+((int16_t)(cast_y-60)*k)/11;
+            enqueue(x-4,y-8,112,0);
+            if(k>3)enqueue(x+4,y-4,114,0);
         }else{
-            uint8_t gap=(k-12)*2;
-            put(76-gap,40-gap,114,1);
-            put(76+gap,40-gap,114,0);
-            put(76-gap,40+gap,116,0);
-            put(76+gap,40+gap,116,1);
+            uint8_t age=k-12;
+            if(age<9)broken_briar(age);
+            uint8_t spread=((age+1)*(cast_size+1))>>1;
+            enqueue(cast_x-4-spread,cast_y-8-age,114,1);
+            enqueue(cast_x-4+spread,cast_y-8-age,114,0);
+            enqueue(cast_x-4-spread,cast_y+spread,116,0);
+            enqueue(cast_x-4+spread,cast_y+spread,116,1);
         }
     }else{
-        put(74+4*g.wait,41+g.wait,116,5);
-        put(82+4*g.wait,46+g.wait,114,5);
+        enqueue(74+4*g.wait,41+g.wait,116,5);
+        enqueue(82+4*g.wait,46+g.wait,114,5);
     }
 }
 static void release_moths(void) {
@@ -287,21 +438,31 @@ static void release_moths(void) {
         uint8_t time=g.clock+39*i;
         uint8_t x=13+((time+(i<<4))&127);
         uint8_t y=31+(i&1?17:0)+3*drift[(time>>3)%12];
-        shape(x,y,i%3==0?1:0,(time>>3)&1,0);
+        uint8_t size=i%3==0?1:0;
+        columns+=size+1;
+        shape(x,y,size,(time>>3)&1,0);
     }
 }
 static void stage_objects(void) {
-    objects=0;
+    objects=queued=columns=0;
     chart_objects();
     if(g.state==WON)release_moths();
     else{
         if(g.wait)light_trail();
+        columns+=3;
         lantern();
         scene_actors();
+        enqueue(ember_x,ember_y,116+((g.clock>>3)&2),0);
     }
+    for(uint8_t i=0;i<queued && columns<10;i++,columns++)
+        put(sparks[i].x,sparks[i].y,sparks[i].tile,sparks[i].pal);
     for(uint8_t k=0;k<4;k++){
         uint8_t x=((k*41)+(g.clock>>2))%160;
         uint8_t y=68-(((g.clock>>1)+k*23)&63);
+        /* The first three motes are 23, 23 and 18 lines apart.
+         * Only the fourth can overlap. A mote ending before row 38
+         * never meets the three lamp columns. */
+        if(y>22 && (columns>=10 || (columns==9 && k==3)))continue;
         put(x,y,116+(((g.clock>>3)+k)&2),k&1?0:5);
     }
     for(uint8_t i=objects;i<oldcount;i++)move_sprite(i,0,0);
@@ -348,10 +509,11 @@ static void guide(void) {
 static void signal(uint8_t message,uint8_t sound) {
     g.notice=message;g.age=50;effect(sound);
 }
-static void take(uint8_t bit) {
+static void take(uint8_t bit,uint8_t delay) {
     g.mask^=bit;
     if(bit&REQUIRED){
         ++g.found;
+        if(!(g.mask&REQUIRED))g.flair=24+delay;
         signal(g.mask&REQUIRED?4:5,PICKUP);
     }else signal(6,HIT);
 }
@@ -364,7 +526,8 @@ static void begin_action(uint8_t button) {
     if(button&J_A){
         if(g.aim){
             casting=(g.aim&REQUIRED)?1:2;
-            use_turn();take(g.aim);
+            capture_target();
+            use_turn();take(g.aim,24);
             g.wait=24;
         }else{
             casting=0;
@@ -412,7 +575,7 @@ static uint16_t advance(void) {
     else if(motion_key==J_RIGHT)g.facing=(g.facing+1)&3;
     else{
         g.cell=next_cell;
-        if(BIT[g.cell]&g.mask)take(BIT[g.cell]);
+        if(BIT[g.cell]&g.mask)take(BIT[g.cell],0);
         if(g.cell==GATE && !(g.mask&REQUIRED)){
             g.state=WON;queue=0;g.clock=0;
             if(!g.helped && (!best[g.night] || best[g.night]>g.used))best[g.night]=g.used;
@@ -469,7 +632,7 @@ static void load(uint8_t state) {
     memcpy(SPEC,(uint8_t*)(0x4300+((uint16_t)g.night<<8)),256);
     g.state=state;g.cell=SPEC[0];g.facing=SPEC[1];g.mask=SPEC[2];
     g.used=g.found=g.motion=g.step=g.wait=g.clock=g.notice=g.age=g.guide=g.helped=0;
-    g.loop=g.late=queue=blocked=breath=0;
+    g.loop=g.late=g.flair=queue=blocked=breath=0;
     memset(BIT,0,36);
     uint8_t bit=1;
     for(uint8_t i=0;i<COUNT;i++,bit<<=1)BIT[ITEM(i)]=bit;
@@ -547,8 +710,9 @@ void main(void) {
     for(;;) {
         listen(0);
         if(g.state==RUN){
+            if(g.flair && !--g.flair)hud();
             if(g.age && !--g.age){g.notice=0;hud();}
-            if(g.wait)--g.wait;
+            if(g.wait){if(!--g.wait)hud();}
             else if(!g.motion){
                 uint8_t button=queue?queue:press?press:keys&PLAYKEYS;
                 queue=0;

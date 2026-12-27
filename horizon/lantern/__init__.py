@@ -11,7 +11,7 @@ from channel.editor import audio_kit
 from depths import build, layout, lens, panels
 from depths.link import runtime
 from depths.objects import chart, sprites
-from depths.stone import arch, colors, hardware, materials
+from depths.stone import arch, colors, hardware, materials, distant_walls, skyline
 
 HERE = Path(__file__).resolve().parent
 
@@ -50,11 +50,25 @@ def optics():
         walk: [0.014 * math.sin(2 * math.pi * (j / walk)) for j in range(walk)]
         for walk in range(1, 11)
     }
-    cost, ink = lens.lookup()
+    cost, ink = lens.lighting_table()
+    sign_cost, sign_ink = lens.lookup()
+    # Stamp native float32 light kernels around the editable wall finishes.
+    kernels = []
+    for dx, dy in layout.VECTORS:
+        for wall in layout.WALLS:
+            source = lens.Lightmap([(4, 4, dx, dy, wall)])
+            region = (slice(336, 528), slice(336, 528))
+            kernels.extend((source.strength[region].astype('<f4').tobytes(),
+                            source.sun[region].astype('<f4').tobytes()))
     return {
         "textures": encoded(b"".join(x.tobytes() for x in (*materials(), arch()))),
+        "distant": encoded(distant_walls().tobytes()),
+        "skyline": encoded(skyline().tobytes()),
+        "lighting": encoded(b''.join(kernels)),
         "cost": cost.ravel().tolist(),
         "ink": ink.ravel().tolist(),
+        "signCost": sign_cost.ravel().tolist(),
+        "signInk": sign_ink.ravel().tolist(),
         "headings": headings,
         "rise": rise,
         "eye": lens.EYE,
@@ -65,19 +79,30 @@ def optics():
     }
 
 
-def data(seed):
-    game = layout.generate(str(seed), count=5)
-    for level in game["nights"]:
-        level["rows"] = [
-            "".join(
-                "VWLVRVLVWWV"[(x * 13 + y * 7 + x * y * 5) % 11] if c == "#" else c
-                for x, c in enumerate(row)
-            )
-            for y, row in enumerate(level["rows"])
-        ]
+def data(seed, project=None):
+    if project is not None:
+        source = Path(project)
+        if source.is_dir():
+            source = source / "depths.json"
+        game = json.loads(source.read_text(encoding="utf-8"))
+        initial_count = None
+    else:
+        game = layout.generate(str(seed), count=5)
+        initial_count = 3
+        for level in game["nights"]:
+            level["rows"] = [
+                "".join(
+                    "VWLVRVLVWWV"[(x * 13 + y * 7 + x * y * 5) % 11] if c == "#" else c
+                    for x, c in enumerate(row)
+                )
+                for y, row in enumerate(level["rows"])
+            ]
     maze, _ = layout.parse(game)
+    if initial_count is None:
+        initial_count = len(game["nights"])
     return {
         "game": game,
+        "initialCount": initial_count,
         "template": template(),
         "lens": optics(),
         "sound": audio_kit(),
@@ -101,10 +126,10 @@ def data(seed):
     }
 
 
-def write(out, seed="moon"):
+def write(out, seed="moon", project=None):
     if out.exists():
         raise FileExistsError("Choose a new filename for Lantern.")
-    config = json.dumps(data(seed), separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
+    config = json.dumps(data(seed, project), separators=(",", ":"), allow_nan=False).replace("<", r"\u003c")
     page = (HERE / "lantern.html").read_text(encoding="utf-8")
     for name in ["../channel/score.js", "maze.js", "paint.js", "brush.js", "workspace.js"]:
         if "/*" + name + "*/" not in page:

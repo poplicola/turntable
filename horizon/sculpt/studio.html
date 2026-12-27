@@ -54,6 +54,7 @@ code{overflow-wrap:anywhere;color:var(--mint)}
 <p>Drag to draw. A step can climb one level. Keep a route open.</p>
 <canvas id="chart" width="480" height="480" tabindex="0" aria-label="Map. Arrow keys to move, space to paint."></canvas>
 <div id="brushes" aria-label="Brushes"></div>
+<label>Waterfall direction<select id="fallEdge"><option value="north">North</option><option value="east">East</option><option value="south">South</option><option value="west">West</option></select></label>
 <aside><button id="route" aria-pressed="true">Show route</button><button id="clear">Clear terrain</button><span id="cell"></span></aside>
 </section>
 <section>
@@ -67,6 +68,8 @@ code{overflow-wrap:anywhere;color:var(--mint)}
 <label>Island name<input id="title" maxlength="16" autocomplete="off"></label>
 <label>Landscape<select id="theme"><option value="meadow">Meadow</option><option value="frost">Ice</option><option value="ember">Ember</option></select></label>
 <label>Terrain<select id="terrain"><option value="highlands">Highlands</option><option value="rolling">Rolling</option><option value="terraced">Terraced</option></select></label>
+<label>Hill shading<select id="shading"><option value="">Standard</option><option value="fields">Fields</option><option value="vista">Vista</option><option value="strata">Strata cliffs</option></select></label>
+<label>Landmarks<select id="landmarks"><option value="">Houses and towers</option><option value="ruins">Stone ruins</option></select></label>
 <label>Goal<select id="rule"><option value="gather">Collect all</option><option value="sequence">Collect in order</option><option value="ferry">Bring each home</option></select></label>
 <label>Player<select id="hero"><option value="scout">Scout</option><option value="mage">Mage</option><option value="bot">Robot</option><option value="astronaut">Astronaut</option></select></label>
 <label>Pickups<select id="item"><option value="key">Keys</option><option value="gem">Gems</option><option value="star">Stars</option></select></label>
@@ -75,6 +78,7 @@ code{overflow-wrap:anywhere;color:var(--mint)}
 <label>Travel<select id="travel"><option value="walk">On foot</option><option value="fly">Glider ready</option></select></label>
 <label>Guidance<select id="guideMode"><option value="manual">Directions only</option><option value="auto">Hold A to follow</option></select></label>
 <label>Scenery<select id="scenery"><option value="">Classic</option><option value="aerie">Aerie</option><option value="garden">Garden</option><option value="tempest">Storm</option><option value="glacier">Glacier</option><option value="caldera">Volcano</option></select></label>
+<label>Water motion<select id="waterMotion"><option value="">Ripples</option><option value="swell">Swell</option></select></label>
 <label>Framing<select id="framing"><option value="">Standard</option><option value="sweep">Sweep</option></select></label>
 <label>Artwork<select id="artSet"><option value="basic">Standard</option><option value="vale">Fox and stars</option></select></label>
 <label>Music<select id="music"><option value="auto">Automatic</option><option value="orchard">Orchard</option><option value="harbor">Harbor</option><option value="crystal">Crystal</option><option value="lantern">Lantern</option><option value="cinder">Cinder</option><option value="effects">Effects only</option><option value="off">Silent</option></select></label>
@@ -90,7 +94,7 @@ code{overflow-wrap:anywhere;color:var(--mint)}
 <details id="guide"><summary>How to make a cartridge</summary>
 <p id="how"></p>
 <p>Add a second island for a story with two guides. With four or five islands they can take different routes. The first island sets the player, pickups and opening shot for the whole journey. Save your voyage here before writing dialogue in Storybook.</p>
-<p>Bridge tiles cross water at height zero. Leave a low bank at both ends. Keep one start, one goal and one to five pickups. Trees, peaks and houses block walking. Use ground or trail to erase markers. Collect in order reads left to right, from the top row down.</p>
+<p>Bridge tiles cross water at height zero. Leave a low bank at both ends. Keep one start, one goal and one to five pickups. Trees, towers and houses block walking. On Highlands, try Vista shading with Aerie scenery to see the sun over the floating castles in a render or on the cartridge. Strata cliffs add exposed layers beneath the grass. Swell adds longer moving wave crests with any scenery except Classic. Water motion appears while the ground camera rests at a compass heading. Paint a Waterfall on raised Highlands ground next to the sea. Choose the edge facing the water. You can add four; paint ground over the source to erase one. Use ground or trail to erase markers. Collect in order reads left to right, from the top row down.</p>
 </details>
 </section>
 </main>

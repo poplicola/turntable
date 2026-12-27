@@ -65,8 +65,8 @@ _MOUNT = """
 
 
 # Dark outlines, violet shade, rose peaks, warm windows and white stone.
-@lru_cache(maxsize=1)
-def _aerie_layers():
+@lru_cache(maxsize=2)
+def _aerie_layers(vista=False):
     sky = np.full((76, 256), _DEEP, np.uint8)
     peaks = np.full((76, 128), 255, np.uint8)
     town = np.full((76, 128), 255, np.uint8)
@@ -89,9 +89,16 @@ def _aerie_layers():
         sky[7 + x % 13, x + 5] = _LIGHT
         sky[17 + x % 7, x + 19] = _LIGHT
     y, x = np.ogrid[:76, :256]
-    sky[(x - 117) ** 2 + (y - 44) ** 2 <= 121] = _LIGHT
-    for x, y in ((18, 32), (77, 36), (103, 26)):
-        stamp(peaks, x, y, _CLOUD)
+    if vista:
+        # The disc fills two rows of tiles. Its halves mirror each other
+        # at every bearing. Keep clouds out of its strip.
+        sky[(x - 87.5) ** 2 + (y - 31.5) ** 2 <= 64] = _LIGHT
+        for x, y in ((8, 28), (40, 36), (112, 28), (152, 36), (192, 28), (224, 36)):
+            stamp(sky, x, y, _CLOUD)
+    else:
+        sky[(x - 117) ** 2 + (y - 44) ** 2 <= 121] = _LIGHT
+        for x, y in ((18, 32), (77, 36), (103, 26)):
+            stamp(peaks, x, y, _CLOUD)
     stamp(peaks, 122, 41, _MOUNT)
     stamp(peaks, 59, 43, _MOUNT)
     for x in range(128):
@@ -149,7 +156,7 @@ def _swells(band):
     return pixels
 
 
-def panorama(shift, lift, layers=None):
+def panorama(shift, lift, layers=None, *, vista=False):
     # Shift one whole tile per ground view. Every depth now advances
     # every angle (2, 4, 6 and 8 pixels at 128 views).
     pixels = _swells((-shift // 4) % 8).copy()
@@ -158,7 +165,7 @@ def panorama(shift, lift, layers=None):
     # Compress the sky towards the horizon as the lens pulls back.
     y = np.arange(76 - lift)
     row = np.maximum(0, y + lift - np.maximum(0, 64 - y) * lift // 16)
-    horizon = _aerie_layers() if layers is None else layers
+    horizon = _aerie_layers(vista) if layers is None else layers
     for layer, offset in zip(horizon, (shift // 2, shift, 3 * shift // 2)):
         # Wrap whole scanlines, then pick the projected rows once. The
         # far and near strips can have different repeat periods.
@@ -182,6 +189,6 @@ def panorama(shift, lift, layers=None):
     ):
         if layers is not None and k < 9:
             continue
-        i = (x - shift // 2 - 117 + 128 + k * 7 % 9 - 4) % 256 - 128
+        i = (x - shift // 2 - (88 if vista else 117) + 128 + k * 7 % 9 - 4) % 256 - 128
         pixels[67 + k - lift, abs(i) < w] = _LIGHT if k < 12 else _SURF
     return pixels

@@ -349,6 +349,9 @@ def validate(value):
             "music",
             "terrain",
             "shading",
+            "waterfalls",
+            "water_motion",
+            "landmarks",
             "scenery",
             "inkSets",
             "reflections",
@@ -464,8 +467,18 @@ def validate(value):
             )
         elif w["camera"] != "perspective" or w.get("terrain", "terraced") != "terraced":
             raise WorldError("City scenery needs perspective and terraced terrain")
-    if "shading" in w and (w["shading"] != "fields" or w.get("terrain") != "highlands"):
-        raise WorldError("Use shading=fields on highlands terrain or omit shading")
+    if "water_motion" in w and (
+        w["water_motion"] != "swell" or w["camera"] != "perspective"
+        or w.get("scenery") not in ("aerie", "garden", "glacier", "tempest", "caldera")
+        or "inkSets" in w
+    ):
+        raise WorldError("Use water_motion=swell with perspective coastal scenery and no inkSets")
+    if "landmarks" in w and (w["landmarks"] != "ruins" or w.get("terrain") != "highlands"):
+        raise WorldError("Use landmarks=ruins on highlands terrain or omit landmarks")
+    if "shading" in w and (
+        w["shading"] not in ("fields", "vista", "strata") or w.get("terrain") != "highlands"
+    ):
+        raise WorldError("Use shading=fields, shading=vista or shading=strata on highlands terrain or omit shading")
     if w.get("terrain", "terraced") not in ("terraced", "rolling", "highlands"):
         raise WorldError("terrain must be terraced, rolling or highlands")
     if w.get("terrain") in ("rolling", "highlands") and (
@@ -564,6 +577,8 @@ def validate(value):
         used.add(i)
     if grid.count("@") != 1 or grid.count(">") != 1 or not 1 <= grid.count("*") <= 5:
         raise WorldError("Place one start (@), one exit (>) and 1 to 5 pickups (*)")
+    from .cascades import validate as validate_cascades
+    validate_cascades(w, WorldError)
     _check_crossings(w)
     _check_tides(w, used)
     tram = cable(w)

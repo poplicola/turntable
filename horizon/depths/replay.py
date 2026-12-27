@@ -54,6 +54,7 @@ class Display:
         self.last = None
         self.checked = 0
         self.views = 0
+        self.peak_objects = 0
 
     def predict(self, memory):
         index = memory[0xC516] + memory[0xC517] * 256
@@ -94,6 +95,7 @@ class Display:
             front = (dots != 0) & (load[top:bottom, None] <= 10) & remaining[area]
             result[area][front] = self.inks[attr & 7][dots[front]]
             remaining[area][front] = False
+        self.peak_objects = max(self.peak_objects, int(load.max()))
         return result, index
 
     def check(self, expected, image, frame):
@@ -252,6 +254,7 @@ def play(rom, spec, folder=None):
             "frames": frame,
             "checks": len(checks),
             "pixel_frames": display.checked,
+            "peak_objects_per_line": display.peak_objects,
             "views": maze.frames,
             "turn": TURN,
             "walk": maze.walk,

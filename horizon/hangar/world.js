@@ -3,7 +3,7 @@
 const landscape = ((rules) => {
   const {floor, min, max, abs} = Math;
   const {slots, wave, shapes, towers, landmarks, sizes, colors, bounds, drawings,
-    presets, defaults, paints, haze, cost, index} = rules;
+    presets, defaults, paints, haze, cost, index, fog_cost, fog_index, fog_map, fog_distance} = rules;
   const allowed = new Set(['shape', 'landmarks', ...Object.keys(bounds), ...colors, ...Object.keys(drawings)]);
   const bankSize = 16384;
   const cache = new Map();
@@ -36,7 +36,7 @@ const landscape = ((rules) => {
       4 + noise(seed, i) % 7 + ((32 + wave[(i * 3 + seed) & 15]) >> 4));
   }
   function profile(w, light) {
-    const style = {...presets[defaults[light]], ...w};
+    const style = {tree_light:0, smooth:0, occlusion:0, mist:0, arcades:0, falls:0, ...presets[defaults[light]], ...w};
     style.ridge = w.ridge ? w.ridge.slice() : skyline(style.seed);
     style.stamp = style.stamp.slice();
     style.path = w.path ? w.path.slice() : Array.from({length:16}, (_, i) => {
@@ -54,11 +54,18 @@ const landscape = ((rules) => {
     for (let x = 0; x < 256; x++) {
       const i = x >> 3, f = x & 7, a = heights[i], b = heights[(i + 1) & 31];
       const h = (a * (8-f) + b * f + 4) >> 3;
-      const far = 6 + ((wave[((x >> 1) + seed) & 15] + 32) >> 3) + noise(seed, 112 + i) % 3;
+      const u = (x + seed) & 255;
+      const a0 = 5 + noise(seed, 180 + (u >> 4)) % 11;
+      const b0 = 5 + noise(seed, 180 + (((u >> 4) + 1) & 15)) % 11;
+      const far = (a0 * (16 - (u & 15)) + b0 * (u & 15) + 8) >> 4;
       fill(x, 16 - far, 16, 2);
       fill(x, 16 - h, 16, 1);
-      if (a > b) fill(x, 16 - h, 16 - h + floor(h / 3), 2);
-      fill(x, 16 - max(1, h >> 1), 16, 0);
+      if (a > b) {
+        const edge = floor((a - b) * (8 - f) / 8) + 1;
+        fill(x, 16 - h, 16 - h + min(h, edge), 2);
+      }
+      const front = max(1, floor((h + ((wave[((x >> 2) + seed) & 15] + 32) >> 4)) / 3));
+      fill(x, 16 - front, 16, 0);
     }
     const count = s.copies * 4;
     for (let i = 0; i < count; i++) {
@@ -82,21 +89,39 @@ const landscape = ((rules) => {
     const [sky, water, grass, rock, tower] = colors.map(k => rgb(s[k]));
     const dark = [12,19,62], white = [210,255,251], warm = [250,246,126];
     const swatches = base.slice(0, 12).map((c,j) => mix(c, sky, [6,7,4,0,5,4,2,0,1,2,2,0][j]));
+    swatches[5] = swatches[2];
     swatches[8] = mix(swatches[8], rock, 5);
-    swatches[9] = mix(swatches[9], grass, 5);
+    swatches[9] = mix(swatches[9], grass, 3);
+    swatches[11] = mix(swatches[5], swatches[11], 3);
+    if (s.mist) for (let i=8;i<12;i++) swatches[i]=mix(swatches[i],swatches[2],5);
     const ramp = (c, tint) => {
       const v = mix(c, dark, night ? 3 : 0);
       const bright = v.map(x => min(246, floor(x * 19 / 16) + 8));
       return [safe(mix(v,dark,9)), safe(mix(v,dark,2)), safe(bright), safe(mix(bright,tint,11))];
     };
     const sea = ramp(water, white), earth = ramp(grass, night ? white : warm), wall = ramp(rock, white);
-    if (s.shape === 'hills') sea[3] = mix(sea[2], [246,250,222], 13);
-    const beacon = ramp(tower, white), shadow = mix(dark, rock, 1);
+    sea[0] = mix(water, dark, 10);
+    sea[1] = mix(water, dark, 2);
+    sea[2] = mix(water, night ? [46,141,199] : [55,234,240], 5);
+    sea[3] = night ? [105,216,244] : mix(sea[2], white, 11);
+    earth[0] = night ? mix(grass, dark, 12) : mix(rock, dark, 4);
+    earth[1] = night ? mix(grass, dark, 6) : mix(grass, rock, 6);
+    earth[2] = night ? mix(grass, [92,68,204], 6) : mix(grass, warm, 4);
+    earth[3] = night ? [99,224,223] : mix(grass, warm, 9);
+    // Match native authored moon tones while retaining object highlights.
+    const objectHighlight = earth[3], forestMoon = night && s.shape === 'hills' && s.tree_light;
+    if (forestMoon) earth[3] = safe(mix(mix(grass, sky, 5), white, 4));
+    wall[2] = mix(rock, grass, night ? 3 : 6);
+    if (s.shape === 'alpine') {
+      earth.splice(0, 4, mix(rock,dark,9), mix(rock,grass,4), mix(grass,white,6), mix(grass,white,13));
+      if (night) for (let i=2;i<4;i++) earth[i]=mix(earth[i],sky,8);
+    }
+    const beacon = ramp(tower, white), shadow = [5,10,36];
     return [
       ...swatches, ...sea, ...earth, wall[0], wall[1], wall[2], earth[3],
       wall[0], sea[2], earth[2], sea[3], ...base.slice(28),
       dark, dark, beacon[2], mix(beacon[3], white, 5),
-      dark, dark, wall[1], earth[3], dark, shadow, mix(shadow, water, 5), [181,255,234]
+      dark, dark, wall[1], forestMoon ? objectHighlight : earth[3], dark, shadow, mix(shadow, water, 3), [181,255,234]
     ];
   }
   function cell(out, pos, src, at, stride, height) {
@@ -236,8 +261,11 @@ const landscape = ((rules) => {
           const wiggle = noise(seed, 40 + k * 10 + j);
           const rise = wave[(3 * i + j * 2 + (seed >> 5) + side) & 15];
           let h;
-          if (shape === 'hills') {
-            const peak = 16 + (rise >> 2) + wiggle % 13 + min(4,j) * 3;
+          if (shape === 'alpine') {
+            const peak = [10,27,39,29,43,35,45,36,44,40][j];
+            h = floor(relief * (peak + (rise >> 3) + wiggle % 5) / 36);
+          } else if (shape === 'hills') {
+            const peak = 10 + (rise >> 2) + wiggle % 13 + min(4,j) * 10;
             h = floor(relief * peak / 36);
           } else {
             const peak = 23 + (rise >> 2) + (j ? wiggle % 7 : 0);
@@ -257,21 +285,29 @@ const landscape = ((rules) => {
     function sea(m, distance) {
       for (let y = 0; y < 80; y++) {
         const z = floor(10752 / (2 * y + 1)), t = z + distance;
-        const i = floor(t / step) & 15, shade = 1 + (i & 1);
-        const at = y * 256;
-        m.fill(shade, at, at + 256);
-        if (y < 9 || !glints) continue;
-        const n = center[i] + floor((center[(i + 1) & 15] - center[i]) * (t % step) / step);
-        let x = 128 + floor((n + noise(seed,800+i) % 23 - 11) * 84 / z);
-        const w = 1 + floor(y / (shape === "hills" ? 9 : 14));
-        if ((t % step) < glints * 3) m.fill(3, at+x-w, at+x+w+1);
-        if (glints >= 2 && floor((t % step) / 3) === 5) {
-          x += i & 2 ? 14 : -14;
-          m.fill(shade ^ 3, at+x-w, at+x+w+1);
+        const i = floor(t / step) & 15, at = y * 256, f = t % step;
+        m.fill(y < 23 ? 2 : 1, at, at + 256);
+        const n = center[i] + floor((center[(i + 1) & 15] - center[i]) * f / step);
+        const x = 128 + floor((n + 11) * 84 / z);
+        const width = 2 + floor(y / 9);
+        if (y >= 23) {
+          const v = noise(seed, 800 + i);
+          m.fill(2, at + x - width - (v & 7), at + x + width + (v >> 4));
+          if (shape === 'harbor' && glints && y >= 38) {
+            for (const side of [-1,1]) {
+              const sx = 128 + floor(side * (7 + noise(seed,1040 + i) % 21) * 84 / z);
+              if (f > floor(step / 3)) m.fill(3, at + sx, at + sx + 1 + floor(y / 28));
+              m.fill(2, at + sx - 5, at + sx - 3);
+            }
+          }
+          if (f < (step >> 2)) m.fill(2, at + x - 2 * width - 12, at + x - width - 7);
+          if (f > ((step * 3) >> 2)) m.fill(2, at + x + width + 9, at + x + 2 * width + 17);
         }
-        if (glints === 3 && floor((t % step) / 3) === 8) {
-          x -= i & 1 ? 22 : -22;
-          m.fill(3, at+x-w, at+x+w+1);
+        if (y < 35 || !glints) continue;
+        if (f < glints * 2 || (glints > 1 && f > step - 4)) {
+          const k = i & 1 ? noise(seed, 950 + i) % 17 - 8 : -24;
+          const w = 2 + floor(y / 18);
+          m.fill(3, at + x + k - w, at + x + k + w + 1);
         }
       }
     }
@@ -294,28 +330,79 @@ const landscape = ((rules) => {
         }
       }
     }
+    function grove(m, i, side, z, near, far) {
+      for (let j = 4; j >= 0; j--) {
+        const key = noise(seed, 1120 + 10 * i + j * 2 + (side === 1));
+        if (key < 86) continue;
+        const d = floor(step * (2 + (key & 3)) / 7);
+        const depth = z + d;
+        if (depth < 16 || depth > 425) continue;
+        const k = j % 3, u = 3 + (key >> 4) % 5;
+        const a = along(near[k],near[k+1],u,8), b = along(far[k],far[k+1],u,8);
+        const [x,h] = along(a,b,d,step);
+        const height = min(49 - h,10 + key % 16);
+        if (height < 7 || abs(x) * 84 > 136 * depth) continue;
+        const [cx,ground] = project(x,h,depth);
+        const top = project(x,h+height,depth)[1];
+        const size = ground - top, r = max(1,floor(size / 3));
+        if (top >= 80 || cx < -r || cx > 255 + r) continue;
+        const peak = [cx,top], base = [cx,ground];
+        const left = [cx-r,ground - max(1,floor(size / 5))], right = [cx+r,left[1]];
+        if (shape === 'hills' || shape === 'alpine') {
+          if (r > 1) triangle(m,left,[cx - 2*r,ground],base,4);
+          triangle(m,peak,left,base,4);
+          triangle(m,peak,base,right,s.tree_light && shape === 'hills' ? 7 : 5);
+          if (size > 6) {
+            const tier = [cx,top + floor(size * 3 / 5)];
+            triangle(m,peak,tier,[cx-r,top + (size >> 1)],4);
+            triangle(m,peak,tier,[cx+r,top + (size >> 1)],6);
+            line(m,peak,[cx,ground-2],4);
+          }
+        } else {
+          const tl = [cx-r,top], tr = [cx+r,top+1];
+          quad(m,left,tl,peak,base,8);
+          quad(m,base,peak,tr,right,9);
+          triangle(m,tl,tr,[cx,top+2],7);
+          if (r > 2) {
+            line(m,along(tl,left,1,3),along(tr,right,1,3),9);
+            line(m,along(tl,left,2,3),along(tr,right,2,3),8);
+          }
+        }
+      }
+    }
     function bank(m, i, side, z) {
       const k = 2 * i + (side === 1);
       const near = cuts[k], far = cuts[(k + 2) & 31], end = z + step;
       const a = clipFront([near[0][0],0], [far[0][0],0], z, end), b = project(far[0][0], 0, end);
       let p = clipFront(near[0], far[0], z, end), q = project(...far[0], end);
-      if (shape === 'hills' && side < 0) {
-        const backX = far[0][0] + 4 + (far[0][1] >> 1);
-        const c = clipFront([near[0][0] + 4 + (near[0][1] >> 1),0], [backX,0], z, end);
+      if (side > 0) {
+        const backX = far[0][0] - 4 - (far[0][1] >> 1);
+        const c = clipFront([near[0][0] - 4 - (near[0][1] >> 1),0], [backX,0], z, end);
         const d = project(backX, 0, end);
         quad(m,a,b,d,c,0);
       }
-      quad(m, a,p,q,b, 8 + (i & 1));
+      const face = 8 + (side < 0) + (far[0][0] > near[0][0] + 10);
+      quad(m,a,p,q,b,face);
+      if (z < 260) line(m,along(a,p,3,4),along(b,q,3,4),8);
       if (shape === 'canyon' && z < 235) {
         for (const [n,ink] of [[2,8],[5,9],[6,8]])
           line(m, along(a,p,n,8), along(b,q,n,8), ink);
         line(m,a,p,8);
       }
-      if (z < 210) line(m,a,b,3);
+      if (z < 210) {
+        line(m,a,b,2);
+        if (z < 135) line(m,along(a,b,1,8),along(a,b,5,8),3);
+      }
       for (let j = 1; j < 10; j++) {
         const r = clipFront(near[j], far[j], z, end), t = project(...far[j], end);
-        const ink = 5 + ((i + j) & 1), slope = far[j][1] - near[j][1];
-        const shade = ink + (slope > 13 ? 1 : slope < -8 ? -1 : 0);
+        const h0 = near[j - 1][1], h1 = near[j][1], h2 = far[j - 1][1], h3 = far[j][1];
+        const p1 = (h1 - h0) * side + (h3 - h1), p2 = (h3 - h2) * side + (h2 - h0);
+        let ink = p1 < -13 ? 7 : p1 < 5 ? 6 : p1 < 18 ? 5 : 4;
+        let shade = p2 < -13 ? 7 : p2 < 5 ? 6 : p2 < 18 ? 5 : 4;
+        if (shape === 'alpine') {
+          ink = h0+h1+h3 >= min(78, relief * 3) ? (p1<5 ? 7 : 6) : (p1<5 ? 5 : 4);
+          shade = h0+h2+h3 >= min(78, relief * 3) ? (p2<5 ? 7 : 6) : (p2<5 ? 5 : 4);
+        }
         if (z < NEAR) {
           const cross = clipFront(near[j-1], far[j], z, end);
           triangle(m,cross,r,t,ink);
@@ -324,10 +411,11 @@ const landscape = ((rules) => {
           triangle(m,p,r,t,ink);
           triangle(m,p,q,t,shade);
         }
-        if (j === 1) line(m,p,q,7);
+        if (j === 1) line(m,p,q,side < 0 ? 7 : 6);
         p = r; q = t;
         if (side * (p[0] - 128) >= 128 && side * (q[0] - 128) >= 128) break;
       }
+      grove(m,i,side,z,near,far);
     }
     function island(m, x, r, h, kind, z) {
       if (kind === 0) return;
@@ -356,33 +444,88 @@ const landscape = ((rules) => {
       quad(m,a,b,q,p,8 + (kind & 1));
       quad(m,c,a,p,r,4 + (kind >> 1));
       quad(m,p,q,t,r,6);
+      if (kind === 2) {
+        const cap = project(x,min(49,h+8),max(1,z));
+        triangle(m,p,q,cap,5);
+        triangle(m,p,cap,r,6);
+        line(m,p,cap,7);
+      }
       if (z < 230) {
         line(m,q,p,7);
         line(m,p,r,7);
         line(m,a,c,3);
         if (h > 20) {
+          for (const n of [2,5]) line(m,along(a,c,n,7),along(p,r,n,7),4);
           for (let n = 2; n < 8; n += 2) {
             const u = along(a,p,n,8), v = along(c,r,n,8);
-            line(m,u,v,(n + kind) & 2 ? 5 : 4);
+            line(m,u,v,4);
             for (let w = 1; w < 6; w += 2)
               if ((w + n + kind) % 4) line(m,along(u,v,w,7),along(u,v,w+1,7),7);
           }
           line(m,p,a,8);
+          line(m,r,c,4);
         }
       }
+    }
+    function arcade(m, i, z) {
+      if (!s.arcades || i % (16 >> (s.arcades - 1)) !== (seed & 3)) return;
+      if (z + step <= 8 || z > 650) return;
+      const side = ((i + seed) >> 2) & 1 ? 1 : -1;
+      const near = cuts[2*i + (side === 1)][0][0] - side * 6;
+      const far = cuts[2*((i+1)&15) + (side === 1)][0][0] - side * 6;
+      function archfront(a,b,z0,z1) {
+        if (z0 >= 8) return project(...a,z0);
+        const span=z1-z0, x=a[0]*(z1-8)+b[0]*(8-z0), h=a[1]*(z1-8)+b[1]*(8-z0), scale=span*8;
+        return [128+floor((84*x+floor(scale/2))/scale),floor((84*(64*span-h)+floor(scale/2))/scale)];
+      }
+      const top = 56, hs = [0,38,46,49,50,49,46,38,0];
+      for (let n = 7; n >= 0; n--) {
+        const z0 = z + floor(step*n/8), z1 = z + floor(step*(n+1)/8);
+        if (z1 <= 8) continue;
+        const x0 = near + floor((far-near)*n/8), x1 = near + floor((far-near)*(n+1)/8);
+        const a = archfront([x0,hs[n]],[x1,hs[n+1]],z0,z1), b = project(x1,hs[n+1],z1);
+        const p = archfront([x0,top],[x1,top],z0,z1), q = project(x1,top,z1);
+        const outer0 = x0 + side*9, outer1 = x1 + side*9;
+        const c = archfront([outer0,hs[n]],[outer1,hs[n+1]],z0,z1), d = project(outer1,hs[n+1],z1);
+        quad(m,a,b,d,c,8);
+        quad(m,a,p,q,b,side < 0 ? 9 : 8);
+        const r = archfront([outer0,top],[outer1,top],z0,z1), t = project(outer1,top,z1);
+        quad(m,p,r,t,q,10);
+        if (z0 < 280) {line(m,a,b,10);line(m,a,p,8);line(m,p,q,11);}
+      }
+      if (z >= 8) quad(m,project(near,0,z),project(near+side*9,0,z),project(near+side*9,top,z),project(near,top,z),8);
+    }
+    function waterfall(m, i, z, flow) {
+      if (!s.falls || i % (16 >> (s.falls - 1)) !== ((seed + 2) & 3)) return;
+      const z0=z+floor(step*2/5), z1=z+floor(step*3/5);
+      if (z1<=NEAR || z0>480) return;
+      const side=((i+seed)>>2)&1 ? 1 : -1;
+      const near=cuts[2*i+(side===1)][0], far=cuts[2*((i+1)&15)+(side===1)][0];
+      let [x0,h0]=along(near,far,2,5), [x1,h1]=along(near,far,3,5);
+      x0-=side*2; x1-=side*2; h0=max(16,h0); h1=max(16,h1);
+      const a=clipFront([x0,0],[x1,0],z0,z1), b=project(x1,0,z1);
+      const p=clipFront([x0,h0],[x1,h1],z0,z1), q=project(x1,h1,z1);
+      const c=clipFront([x0-side*7,0],[x1-side*7,0],z0,z1), d=project(x1-side*7,0,z1);
+      quad(m,a,b,d,c,2); line(m,c,d,3); quad(m,a,p,q,b,2);
+      for(const n of [1,3,5,7]) line(m,along(a,b,n,8),along(p,q,n,8),n!==5?3:1);
+      for(let n=0;n<3;n++) {const f=(flow+n*5)&15;line(m,along(a,p,f,16),along(b,q,f,16),n===1?3:2);}
+      line(m,p,q,3); line(m,a,b,3);
     }
     return frame => {
       const m = new Uint8Array(80 * 256);
       const distance = frame * speed;
       sea(m, distance);
+      const fogDepth = fog_distance[s.mist], fogRows = s.mist ? floor((5376+fogDepth-1)/fogDepth) : 0;
+      if (s.mist) for(let i=0;i<fogRows*256;i++) m[i]=12+fog_map[m[i]];
       if (shape === 'harbor') quay(m, distance);
       const objects = shape === 'harbor' || shape === 'isles';
       const now = floor(distance / step);
-      const reach = shape === 'hills' ? floor(900 / step) : 17;
+      const reach = shape === 'hills' || shape === 'alpine' ? floor(900 / step) : 17;
       for (let k = now + reach; k >= now; k--) {
         const z = step * k - distance;
-        if (z + step <= NEAR || (objects && z < 0)) break;
+        if (z + step <= (s.arcades ? 8 : NEAR)) break;
         for (const side of [-1,1]) {
+          if (z + step <= NEAR || (objects && z < 0)) continue;
           if (!objects) {
             bank(m,k & 15,side,z);
             continue;
@@ -398,6 +541,9 @@ const landscape = ((rules) => {
             } else harbor(m,...item,z);
           }
         }
+        arcade(m, k & 15, z);
+        waterfall(m, k & 15, z, frame & 15);
+        if(s.mist && z>=fogDepth) for(let i=0;i<fogRows*256;i++) if(m[i]<12) m[i]=12+fog_map[m[i]];
       }
       return m;
     };
@@ -450,11 +596,11 @@ const landscape = ((rules) => {
   }
   function* projectStrips(rom, s, speed) {
     const {seed, shape, width, path, relief, glints} = s;
-    const key = [speed, seed, shape, width, path, relief, glints].join(',');
+    const key = [speed, seed, shape, width, path, relief, glints, s.arcades, s.mist, s.falls, shape === 'hills' ? s.tree_light : 0].join(',');
     if (cache.has(key)) return cache.get(key);
     const work = new Uint8Array(160 * 896);
     const view = terrain(speed, s), book = dictionary(rom), memo = new Map();
-    const freq = new Uint8Array(12), raw = new Uint8Array(64), samples = new Uint8Array(16);
+    const freq = new Uint8Array(s.mist ? 16 : 12), raw = new Uint8Array(64), samples = new Uint8Array(16);
     const tiles = new Uint8Array(320 * 64), scores = new Uint16Array(320);
     const order = Array.from({length:320}, (_, i) => i);
     for (let frame = 0; frame < 160; frame++) {
@@ -469,18 +615,20 @@ const landscape = ((rules) => {
           freq[v]++;
         }
         let ink = 2, mapping = haze;
-        if (i >= 32) {
+        if (s.mist || i >= 32) {
           let best = Infinity;
-          for (let p = 0; p < 4; p++) {
+          const prices=s.mist ? fog_cost : cost, choices=s.mist ? fog_index : index;
+          for (let p = 0; p < (s.mist ? 5 : 4); p++) {
             let sum = 0;
-            const diff = cost[p];
-            for (let j = 0; j < 12; j++) sum += diff[j] * freq[j];
+            const diff = prices[p];
+            for (let j = 0; j < freq.length; j++) sum += diff[j] * freq[j];
             if (sum < best) {
               best = sum;
-              ink = p + 3;
-              mapping = index[p];
+              ink = p===4 ? 2 : p+3;
+              mapping = choices[p];
             }
           }
+          if(s.mist && freq.slice(0,12).every(v=>v===0)){ink=2;mapping=fog_index[4];}
         }
         for (let j = 0; j < 64; j += 4) {
           const p = i * 64 + j;
@@ -490,16 +638,39 @@ const landscape = ((rules) => {
         }
         const packed = nearest(samples, book, memo);
         const id = packed & 1023;
-        scores[i] = packed >> 10;
+        const col = i & 31, row = i >> 5;
+        const weight = col >= 8 && col < 24 ? 6 :
+          col >= 4 && col < 28 ? 3 : 1;
+        scores[i] = weight * floor((row + 2) / 2) * (packed >> 10);
         work[start + i] = (id % 240) + 128;
         work[start + 320 + i] = ink | 8 | (floor(id / 240) << 5);
       }
       order.sort((a,b) => scores[b] - scores[a] || a - b);
-      for (let j = 0; j < 16; j++) {
-        const k = order[j];
-        work[start + k] = 112 + j;
-        work[start + 320 + k] &= 15;
-        cell(work, start + 640 + 16 * j, tiles, 64 * k, 8, 8);
+      // Share reflected escapes in foreground-weighted priority order.
+      const canonical = new Array(320), modes = new Uint8Array(320);
+      for (let k = 0; k < 320; k++) {
+        let key;
+        for (let f = 0; f < 4; f++) {
+          let candidate = '';
+          for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++)
+            candidate += String.fromCharCode(tiles[64*k + 8*(f&2 ? 7-y : y) + (f&1 ? 7-x : x)]);
+          if (key === undefined || candidate < key) {key = candidate; modes[k] = f;}
+        }
+        canonical[k] = key;
+      }
+      const selected = new Map();
+      for (const k of order) {
+        const key = canonical[k];
+        if (selected.has(key)) continue;
+        const j = selected.size;
+        selected.set(key, j);
+        const pattern = Uint8Array.from(key, c => c.charCodeAt(0));
+        cell(work, start + 640 + 16*j, pattern, 0, 8, 8);
+        if (selected.size === 16) break;
+      }
+      for (let k = 0; k < 320; k++) if (selected.has(canonical[k])) {
+        work[start+k] = 112 + selected.get(canonical[k]);
+        work[start+320+k] = (work[start+320+k] & 15) | (modes[k] << 5);
       }
       if ((frame & 3) === 3) yield;
     }
@@ -532,7 +703,7 @@ const landscape = ((rules) => {
     routes.forEach((route, i) => {
       if (!route.world) return;
       const style = profile(route.world, route.light);
-      const key = JSON.stringify([route.speed, route.light, ...Array.from(allowed, k => style[k])]);
+      const key = JSON.stringify([route.speed, route.light, ...Array.from(allowed).filter(k => k !== 'occlusion' && k !== 'smooth').map(k => k === 'tree_light' && style.shape !== 'hills' ? 0 : style[k])]);
       let bank = used.get(key);
       if (bank === undefined) {
         bank = free.shift();
@@ -556,7 +727,8 @@ const landscape = ((rules) => {
       const drawn = style.stamp.some(Boolean);
       const distance = !drawn && style.landmarks === 'stamp' ? 0 : towers[style.towers];
       const kind = drawn ? landmarks.indexOf(style.landmarks) : 0;
-      rom.set([bank, distance, kind], 0x4115 + i * 256);
+      rom.set([bank, distance, kind, style.occlusion], 0x4115 + i * 256);
+      rom[0x411a + i * 256] = style.smooth;
     });
     return rom;
   }
@@ -566,7 +738,7 @@ const landscape = ((rules) => {
     for (let y = 0; y < 88; y++) {
       for (let x = 0; x < 160; x++) {
         field[160*y+x] = y < 8 ? 2 : y < 24 ? 8 + sky[(y-8)*256+x+48] :
-          12 + strip[(y-16)*256+x+48];
+          (strip[(y-16)*256+x+48]>=12 ? strip[(y-16)*256+x+48]-4 : 12+strip[(y-16)*256+x+48]);
       }
     }
     return field;

@@ -14,6 +14,7 @@ def evidence(proof, rom, report):
     from instruments import flights
 
     flights_in_rom = flights(rom)["routes"]
+    rescue = rom[0x4028:0x4030] == b"RESCUE01"
     entries = report.get("routes", [])
     marks = report.get("marks", [])
     clears = [m for m in marks if m.get("label") == "clear"]
@@ -37,18 +38,21 @@ def evidence(proof, rom, report):
             or state[0] != 3
             or state[7] != index
             or entry.get("name") != plan["name"]
-            or entry.get("rings") != len(plan["gates"])
-            or entry.get("rings") != state[5]
+            or (entry.get("pilots") if rescue else entry.get("rings"))
+            != len(plan["gates"]) // (2 if rescue else 1)
+            or state[5] != len(plan["gates"])
+            or (rescue and (len(plan["gates"]) % 2 or "rings" in entry))
             or entry.get("points") != state[16] + 256 * state[17]
             or entry.get("flight_frames") != state[18] + 256 * state[19]
             or not 1 <= entry.get("peak_objects_per_line", 0) <= 10
         ):
             raise ValueError(
-                "The recorded rings or scores changed. Run flightway-build again."
+                "The recorded targets or scores changed. Run flightway-build again."
             )
         rows.append({**entry, "need": plan["need"], "radius": plan["radius"]})
     proof.update(
         kind="flightway",
+        mission="rescue" if rescue else "rings",
         rows=rows,
         shots=marks,
         sheet=proof["root"] / "play.png",

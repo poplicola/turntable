@@ -99,7 +99,9 @@ def plan(root, family, digest, count, boot, alternate=False):
                 raise ValueError("Flight start differs from the recording")
             rows.append(dict(frame=at+24,label=r["name"],course=i))
             at+=r["frames"]
-            rows.append(dict(frame=at,label="Landing",course=i,score=r["rings"],points=r["points"]))
+            # Each passenger requires a pickup and a delivery in the flight counter.
+            score = 2 * r["pilots"] if "pilots" in r else r["rings"]
+            rows.append(dict(frame=at,label="Landing",course=i,score=score,points=r["points"]))
         if at!=total:
             raise ValueError("Flight duration differs from replay")
     elif family=="Depths":

@@ -86,3 +86,11 @@ For changes to **depths/vault.c** or **runtime/score.h**, use GBDK 2020 to link 
 
     python3 -m depths.link /path/to/gbdk new-runtime.json
     python3 -m unittest discover -s tests -p test_depths.py
+
+## Open an authored dungeon in Lantern
+
+Open your saved map directly in the offline editor:
+
+    python3 start.py lantern --project examples/moon-abbey.json -o Moon-Abbey.html
+
+You can pass a project folder containing `depths.json` instead. Lantern keeps the authored title, seed, walls, music and all one to five nights. Increasing the night count copies the last available night when the project has no further templates; you can edit that copy or undo it. Without `--project`, Lantern still opens its generated three-night game.

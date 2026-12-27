@@ -86,6 +86,7 @@ function queue(n){
  const src=audio.createBufferSource();src.buffer=block;src.connect(output);src.start(next);next+=n/48000;
 }
 /*controller*/
+/*progress*/
 function frame(now){
  if(paused)return;
  pollPad();
@@ -114,7 +115,7 @@ function pause(){
 }
 function resume(){
  if(!device||!paused||seeking)return;
- clearFinished();dialog.scrollTop=0;sound();paused=false;clock=0;next=0;veil('');
+ clearFinished();sound();paused=false;clock=0;next=0;veil('');
  el('scrub').hidden=true;
  el('pause').textContent='Pause';canvas.focus({preventScroll:true});
  tick=requestAnimationFrame(frame);
@@ -122,7 +123,7 @@ function resume(){
 function start(save,bits){
  const booted=machine(core,bytes,save);
  pause();dialog.scrollTop=0;device=booted;
- begin(save,bits);el('battery').hidden=!device.ram.length;
+ begin(save,bits);openLibrary();el('battery').hidden=!device.ram.length;
  for(const b of ui.querySelectorAll('button'))b.disabled=false;
  // Skip only the blank boot frames. The game still receives each tick.
  for(let i=0;i<10;i++)advance(bits?bits[i]:0);
@@ -175,7 +176,9 @@ async function savePage(run){
    if(session!==token)return;
    const ds='/*demostart*/',de='/*demoend*/';
    src=src.slice(0,src.indexOf(ds)+ds.length)+JSON.stringify(run)+src.slice(src.indexOf(de));
-   const page=wrapper.replaceAll('{{name}}',title).replace('/*gamecode*/',()=>src);
+   let page=wrapper.replaceAll('{{name}}',title).replace('/*gamecode*/',()=>src);
+   if(String.fromCharCode(...rom.slice(0x4028,0x4030))==='RESCUE01')
+     page=page.replace('id="rescueHelp" hidden','id="rescueHelp"');
    download(new Blob([page],{type:'text/html'}),title+(run?' - Replay.html':' - Play.html'));
    status('Requested the playable page. Open the HTML in a browser to test it.');
  }catch(err){status('Could not save the page. '+err.message)}
@@ -195,12 +198,12 @@ el('file').onchange=async()=>{
    start(data);status('Restarted with '+f.name+'.');
  }catch(err){fileError('Save did not load. '+err.message)}
 };
-function press(key,n){
+function press(key,n,frames=3){
  if(!device||seeking)return;
  takeover();
  if(paused)resume();
  if(audio?.state==='suspended')sound();
- active.set(key,n);taps.set(n,count+3);highlight();
+ active.set(key,n);taps.set(n,count+frames);highlight();
 }
 function release(key){active.delete(key);highlight()}
 for(const b of buttons){

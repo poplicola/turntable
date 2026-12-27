@@ -22,6 +22,8 @@ VERSIONS = ("Current", "Revision")
 
 def project(source):
     proof = evidence(recorded_game(source))
+    if proof.get("mission") == "rescue":
+        raise ValueError("Edit rescue targets in Hangar, then rebuild with flightway-build. The ring-race iteration model does not model pickups and deliveries.")
     kind = proof["kind"]
     root = source if source.is_dir() else source.parent
     if kind == "islands":

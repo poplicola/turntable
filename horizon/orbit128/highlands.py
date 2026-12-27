@@ -14,6 +14,8 @@ from .render import (
     _INK,
     _LIGHT,
     _PATH,
+    _ROCK,
+    _DEEP,
     _ROOF,
     _SHADE,
     _SIZE,
@@ -213,9 +215,27 @@ def surface(grid, heights, theme, relief=False):
     land = _blur(_blur(mask, 8), 5) >= 128
     distance = _blur(8 * _shore_distance(land), 3)
     ramp = 256 - (192 - distance) ** 2 * 256 // (192 * 192)
+    if relief == "strata":
+        # A short upper shelf ends in a steeper seaward face. Its height is
+        # sampled again for every actor, so feet follow the authored surface.
+        ramp = 256 - (192 - distance) ** 4 * 256 // (192 ** 4)
     field = ((field + 85) * ramp + 128) // 256 - 85
     field = _grade(grid, heights, field, ramp)
     tones = _slope_light(grid, field, theme) if relief else _pasture(grid, field, theme)
+
+    if relief == "strata":
+        # Expose stone only on the seaward slope. The world-space contour
+        # bands turn with the island and share the terrain depth buffer.
+        f = np.pad(_blur(field, 4), 4, mode="edge")
+        dx = f[4:-4, 8:] - f[4:-4, :-8]
+        dz = f[8:, 4:-4] - f[:-8, 4:-4]
+        coast = (distance < 125) & (field > -70)
+        light = 3 * dx + 2 * dz
+        band = (field // 64) % 4
+        stone = np.where(light > 60, _ROCK, _DEEP)
+        stone = np.where((band == 0) & (light > 60), _DEEP, stone)
+        stone = np.where((band == 3) & (light < -100), _INK, stone)
+        tones[coast] = stone[coast]
 
     # The dark contact patch stays under the trunk as the sunlit side turns.
     y, x = np.ogrid[-8:9, -8:9]
@@ -240,17 +260,19 @@ def surface(grid, heights, theme, relief=False):
     for axis in (0, 1):
         for side in (3, -3):
             road &= np.roll(route, side, axis=axis)
-    tones[distance <= 14] = _SHADE
+    tones[distance <= 14] = _DEEP if relief == "strata" else _SHADE
     tones[route & ~road] = _TREE if relief and theme == "meadow" else _SHADE
     tones[road] = _PATH
     tones[~land & ~road] = 255
     return field, tones
 
 
-def crown(scene, variant):
+def crown(scene, variant, trim=False):
     """Many trees at different distances have exactly the same raster."""
-    radius = min(12, max(3, round((4.75 + 0.5 * variant) * scene.scale)))
-    stem = max(4, round(4.6 * scene.scale))
+    if trim and scene.scale < 0.45:
+        return _stump(scene.x, scene.y)
+    radius = min(12, max(2 if trim else 3, round((4.75 + 0.5 * variant) * scene.scale)))
+    stem = max(2 if trim else 4, round(4.6 * scene.scale))
     sun = round((0.55 * scene.s - 0.83 * scene.c) * radius)
     return _crown(scene.x, scene.y, radius, stem, sun, variant)
 
@@ -402,3 +424,12 @@ def hut(scene):
     x, y = scene.point(3, 0, 14)
     scene.base.rectangle((x - 1, y - 4, x + 1, y), _INK)
     scene.base.line((x - 1, y - 4, x + 1, y - 4), _LIGHT)
+
+
+@lru_cache(maxsize=4)
+def _stump(x, y):
+    pixels = np.full((88, 48), 255, np.uint8)
+    pixels[y - 1 : y + 1, x - 2 : x + 3] = _INK
+    pixels[y - 1, x - 1 : x + 2] = _GRASS
+    pixels[y, x - 1 : x + 2] = _TREE
+    return pixels

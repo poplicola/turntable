@@ -280,9 +280,10 @@ const names={run:'Main theme',bar:'Loop selected bar',title:'Title',rush:'Faster
 const cues={pickup:4,hurt:12,clear:8};
 const cueHelp=$('cueHelp').textContent;
 const sprint=t=>t.mode==='race'||t.mode==='flightway';
+const rescueMission=t=>t.mode==='flightway'&&files[t.file]?.data?.mission==='rescue';
 function labelsFor(t){
  if(t.mode==='race')return {pickup:'Gate',hurt:'Miss',clear:'Finish'};
- if(t.mode==='flightway')return {pickup:'Ring',hurt:'Miss',clear:'Finish',rush:'Boost'};
+ if(t.mode==='flightway')return {pickup:rescueMission(t)?'Pickup / delivery':'Ring',hurt:'Miss',clear:'Finish',rush:'Boost'};
  if(t.mode==='depths')return {pickup:'Moth',hurt:'Blocked',clear:'Exit',rush:'Arch open',duel:'Briar in sight'};
  return {}
 }
@@ -569,6 +570,7 @@ $('save').onclick=()=>{
  const file=files[current().file];
  download(new Blob([JSON.stringify(file.data,null,2)+'\n'],{type:'application/json'}),file.name);
  const mode=current().mode;
+ const projectName=rescueMission(current())?'rescue':mode;
  if(kit.example){
    $('where').textContent='This download contains the original '+kit.example.name+' level data with your score. To keep your own map edits, use Save music only.';
    $('command').textContent='';$('saved').hidden=false;return
@@ -576,7 +578,7 @@ $('save').onclick=()=>{
  const [label,command]=mode==='race'
   ?['Save the downloaded file as courses.json in your project. Then build the race.','python3 start.py race-build courses.json']
   :mode==='flightway'||mode==='depths'
-  ?['Choose Open JSON in '+(mode==='flightway'?'Flight School':'Lantern')+' and select the download. For a verified build, save it as '+mode+'.json in a fresh folder.','python3 start.py '+mode+'-build "My copy/'+mode+'.json"']
+  ?['Choose Open JSON in '+(mode==='flightway'?'Flight School':'Lantern')+' and select the download. For a verified build, save it as '+projectName+'.json in a fresh folder.','python3 start.py '+mode+'-build "My copy/'+projectName+'.json"']
   :mode==='island'
   ?['In a copy of your maps folder, replace '+file.label+' with this download. Keep the other maps in place. Then rebuild.','python3 start.py build maps']
   :['Open this game’s Boards.html, choose Load music, select the downloaded JSON, then click Download .gbc. Or save it as project.json and build in a fresh folder.','python3 arcade.py build project.json -o Remix'];

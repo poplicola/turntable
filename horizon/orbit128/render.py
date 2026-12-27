@@ -277,7 +277,7 @@ def _colors(world):
         # Under storm clouds, keep the tufts close to the local grass
         # color so a few bright pixels can't look like a section of trail.
         table[_SUN] = (3 * table[_GRASS].astype(int) + table[_SUN]) // 4
-    if world.get("shading") == "fields":
+    if world.get("shading") in ("fields", "vista", "strata"):
         # An unused sun swatch can jump between white and ochre as the
         # tile fit changes. Use an available highlight without changing
         # any entry in the author's seven palettes.
@@ -705,7 +705,7 @@ def _ground(
         if aerie == "aerie":
             from .aerie import panorama
 
-            pixels = panorama(shift, round(view.sky))
+            pixels = panorama(shift, round(view.sky), vista=relief in ("vista", "strata"))
         else:
             from .shores import panorama
 
@@ -1016,6 +1016,8 @@ def _rolling(grid, heights, c, s, theme, pixels, view, highlands=False, relief=F
     visible = (screen >= 0) & (screen < 224)
     cap = shore[row, col] & (offset >= 1)
     edge, bank = (_TREE, _SHADE) if highlands else (_INK, _ROCK)
+    if highlands and relief == "strata":
+        edge, bank = _INK, _DEEP
     layers = color[idx]
     layers[cap] = np.where(offset[cap] * 3 >= run[idx[cap]] * 2, edge, bank)
     depth = np.full(pixels.shape, -100.0, float)
@@ -1692,7 +1694,7 @@ def indexed_render(world, angle, actors=None, lens=0, *, flags=None):
     grid = tuple(world["map"])
     coastal = coastal_palette(world)
     highlands = world.get("terrain") == "highlands"
-    relief = world.get("shading") == "fields"
+    relief = world.get("shading", False)
     if highlands:
         from . import highlands as hills
 
@@ -1738,6 +1740,15 @@ def indexed_render(world, angle, actors=None, lens=0, *, flags=None):
     )
     if perspective:
         pixels, depth = pixels
+    falling = None
+    if world.get("waterfalls"):
+        from .cascades import draw as draw_cascades
+        before_falls = depth.copy() if flags is not None else None
+        draw_cascades(pixels, depth, world, c, s, view)
+        if flags is not None:
+            falling = ((depth != before_falls) &
+                       np.isin(pixels, (_WATER, _SURF, _LIGHT)))
+            fall_depth, fall_ink = depth.copy(), pixels.copy()
     if world.get("tides"):
         _tide(pixels, depth if perspective else None, world, angle, c, s, view)
     if perspective:
@@ -1840,6 +1851,15 @@ def indexed_render(world, angle, actors=None, lens=0, *, flags=None):
                 scene.scale *= 0.49 + 0.51 * amount
                 if coastal:
                     scene.relief = 0.55 + 0.45 * amount
+        if highlands and tile in "HT" and world.get("landmarks") == "ruins":
+            from .landmarks import draw as draw_landmark
+            draw_landmark(pixels, depth, c, s, view, x, z, levels[z * 15 + x], tile, amount)
+            if falling is not None:
+                falling &= depth == fall_depth
+            np.maximum(foreground, depth, out=foreground)
+            if world.get("reflections") and lens < 1.75:
+                water[depth >= -90] = False
+            continue
         if highlands and tile == "T":
             scene.scale = min(scene.scale, 1.4)
             scene.relief = min(scene.relief, 1.07 / scene.scale)
@@ -1862,7 +1882,18 @@ def indexed_render(world, angle, actors=None, lens=0, *, flags=None):
         elif world["theme"] == "orbit" and tile in "TH^":
             scene.orbital(tile)
         elif highlands and tile == "^" and world["theme"] != "frost":
-            plane = hills.crown(scene, (x + z) % 3)
+            if relief in ("vista", "strata") and lanes:
+                # Keep distant tree silhouettes and trim only the crowns
+                # that compete with a landmark or a walking lane.
+                for a, b, marker in lanes:
+                    if marker == "." or (x - a) * s + (z - b) * c <= 0:
+                        continue
+                    fx, fy = feet[15 * b + a]
+                    clearance = max(
+                        0, (abs(u - fx) - 2) / 12, (v - fy - 4) / 26, (fy - v) / 10
+                    )
+                    scene.scale = min(scene.scale, 0.28 + 1.2 * clearance)
+            plane = hills.crown(scene, (x + z) % 3, relief in ("vista", "strata"))
         elif rolling and tile == "^" and world["theme"] != "frost":
             scene.broadleaf((x + z) % 3)
         elif tile == "^":
@@ -1900,6 +1931,8 @@ def indexed_render(world, angle, actors=None, lens=0, *, flags=None):
                 sy = np.rint((np.arange(top, bottom) - v) / scale).astype(int) + 68
                 overlay = plane[sy.clip(0, 87)[:, None], sx.clip(0, 47)]
             visible = (overlay != 255) & (depth[top:bottom, left:right] <= along + 0.65)
+            if falling is not None:
+                falling[top:bottom, left:right][visible] = False
             if world.get("reflections") and lens < 1.75:
                 water[top:bottom, left:right][visible] = False
                 factor = view.distance / (view.distance - along)
@@ -1931,6 +1964,11 @@ def indexed_render(world, angle, actors=None, lens=0, *, flags=None):
         pixels = np.asarray(marks)
     if perspective and coastal:
         pixels = _shimmer(pixels, foreground, view)
+    if flags is not None and falling is not None:
+        # Later bridges, terrain stamps and landmarks must remain still,
+        # including foreground objects that happen to use the same ink.
+        falling &= (foreground <= fall_depth + 1e-6) & (pixels == fall_ink)
+        flags.append({"waterfall": falling.tobytes()})
     if actors is not None and perspective:
         # One tile base per square. Three scales and three clipping heights
         # leave two tiles free for the direction marker, without extra DMA.

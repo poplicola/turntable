@@ -18,9 +18,10 @@ class BrowserCompiler(unittest.TestCase):
     def test_exported_rom_matches_python(self):
         base = routes.generate("rock", "VALE")
         saved = routes.generate("rock", "VALE", world_seed=317)
+        saved["routes"][0]["world"].update(arcades=1, mist=1, occlusion=1)
         drawn = deepcopy(saved)
         w = drawn["routes"][0]["world"]
-        w.update(path=[-32, -5, 26, 0] * 4, stamp=[129, 66, 36, 24] * 2, landmarks="both")
+        w.update(mist=3, arcades=3, path=[-32, -5, 26, 0] * 4, stamp=[129, 66, 36, 24] * 2, landmarks="both")
         w["ridge"] = [0, 4, 16, 12, 10, 10, 12, 14] * 4
         w["tower"] = "#1177bb"
         extra = deepcopy(drawn["routes"][1])
@@ -28,8 +29,17 @@ class BrowserCompiler(unittest.TestCase):
         drawn["routes"].append(extra)
         drawn["routes"].append(deepcopy(extra))
         sparse = deepcopy(base)
-        sparse["routes"][1]["world"] = {"seed": 537}
-        samples = [base, saved, drawn, sparse, base]
+        sparse["routes"][1]["world"] = {"seed": 537, "arcades": 2, "mist": 2}
+        atlas = json.loads((hangar.HERE.parent / "examples/wind-atlas.json").read_text())
+        toggled = deepcopy(saved)
+        toggled["routes"][0]["world"].update(arcades=3, mist=3, occlusion=0)
+        galleries = deepcopy(saved)
+        galleries["routes"][0]["world"].update(arcades=2, mist=1)
+        shared = deepcopy(saved)
+        shared["routes"] = [deepcopy(saved["routes"][0]) for _ in range(6)]
+        for i, route in enumerate(shared["routes"]):
+            route["world"]["occlusion"] = i & 1
+        samples = [base, saved, toggled, galleries, saved, drawn, sparse, atlas, shared, base]
         with TemporaryDirectory() as path:
             page = Path(path) / "Flights.html"
             hangar.write(page, spec=saved)
@@ -43,7 +53,7 @@ for (const p of examples) {
   const data = assemble(p);
   console.log(createHash('sha256').update(data).digest('hex'));
 }
-for (const bad of [{}, {seed:true}, {seed:1, path:[4]}, {seed:1, water:'blue'}]) {
+for (const bad of [{}, {seed:true}, {seed:1, path:[4]}, {seed:1, water:'blue'}, {seed:1, occlusion:true}, {seed:1, occlusion:2}]) {
   let ok = false;
   try { landscape.validate(bad); } catch (e) { ok = true; }
   if (!ok) throw Error('Accepted an invalid landscape.');

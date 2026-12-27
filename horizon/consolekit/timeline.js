@@ -51,7 +51,6 @@ function advance(mask){
 }
 function takeover(){
  if(!watching)return;
- dialog.scrollTop=0;
  watching=false;
  if(count<track.length)track.length=count;
  reading();

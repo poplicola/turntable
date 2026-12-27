@@ -81,6 +81,8 @@ def art():
                 3,
             )
         p.line((11, 21, 12, 21), 3)
+        if not bank:
+            straight = boat.copy()
         add("BANKING" if bank else "HULL", boat)
     for j in range(6):
         im = Image.new("L", (8, 16))
@@ -169,6 +171,13 @@ def art():
         if j > 1:
             p.line((4, 5 - j, 4, 3 + j), 2)
         add("STAR" + str(j), im)
+    # Scaled racing hulls keep traffic recognizable as it approaches.
+    for size in (8, 12, 16):
+        w, h = (8, 8) if size == 8 else (16, 16)
+        im = Image.new("L", (w, h))
+        hull = straight.resize((size, size), Image.Resampling.NEAREST)
+        im.paste(hull, ((w-size)//2, h-size))
+        add("RIVAL" + str(size), im)
     return atlas, b"".join(frames)
 
 
@@ -181,7 +190,7 @@ def shoreline():
             (8, 8, 8),
             (8, 16, 12),
             (16, 16, 16),
-            (16, 32, 27),
+            (16, 32, 32),
         ):
             im = Image.new("L", (w, h))
             p = ImageDraw.Draw(im)
@@ -251,6 +260,11 @@ def shoreline():
                     p.line((x - width // 2, base - 1, x + width // 2, base - 1), 2)
                     p.line((x - 3, tip + 1, x + 3, tip + 1), 2)
                     p.line((x, tip, x, tip + 1), 3)
+            # Widen the contact shadow as the post comes into view.
+            if w == 16:
+                p.line((0, base, w - 3, base), 1)
+                p.line((3, base - 1, x, base - 1), 1)
+                p.point((x + 1, base - 1), 2)
             for y in range(0, h, 8):
                 for u in range(0, w, 8):
                     sheet += tiles(im.crop((u, y, u + 8, y + 8)))

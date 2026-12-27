@@ -77,12 +77,25 @@ volatile uint8_t __at(0xc560) shown_route;
 volatile uint8_t __at(0xc561) shown_strip;
 volatile uint8_t __at(0xc562) ridge_banks[4];
 volatile uint8_t __at(0xc566) shown_art;
+#ifdef RESCUE
+volatile uint8_t __at(0xc567) hovering;
+#endif
 uint8_t __at(0xc600) pages[512];
 static const uint8_t *course;
 static uint8_t iobj,oldcount,used[18];
+static uint8_t target_first,target_last,foreground;
+static int16_t target_screen_x,target_screen_y;
+static uint8_t target_extent;
+#ifdef RESCUE
+static uint8_t near_pilot;
+#endif
+static uint8_t object_swap[64];
 static uint8_t keys,edge,previous,change,load,painted=255;
 static uint8_t frame_bank,frame_hi,frame_lo,horizon,eye;
+static uint8_t valley_bank,valley_hi,valley_lo;
 static int8_t look,camera_x;
+static uint8_t draw_height;
+static uint8_t row_height[2],row_night[2],row_residual[2];
 static int16_t xprec,yprec;
 static int8_t bend,target_bend;
 static uint8_t prev_time,helping,guidance,logo_size;
@@ -181,20 +194,47 @@ static uint8_t glyph(char c){
  * A long custom name uses two straight lines in the same space. */
 static void wordmark(void){
     uint8_t n=(uint8_t)strlen(TITLE),cut=(n+1)>>1;
-    uint8_t buf[32],name[16];
+    uint8_t buf[32],name[16],start[2]={0,cut},length[2]={cut,n-cut};
+    /* Prefer a balanced word boundary whose two lines fit ten cells.
+     * Long single words retain the character split. Center each line in
+     * pixels, including half-cell offsets for odd length differences. */
+    if(n>10){
+        uint8_t best=255;
+        for(uint8_t i=1;i<n-1;i++)if(TITLE[i]==' '){
+            uint8_t right=n-i-1,delta=i>right?i-right:right-i;
+            if(i<=10 && right<=10 && delta<best){
+                best=delta;length[0]=i;length[1]=right;start[1]=i+1;
+            }
+        }
+    }
     for(uint8_t i=0;i<=n;i++)name[i]=glyph(TITLE[i])-FONT;
     VBK_REG=1;ROM_BANK=2;
-    logo_size=n<=10?n:cut;
+    logo_size=n<=10?n:(length[0]>length[1]?length[0]:length[1]);
     for(uint8_t i=0;i<logo_size;i++){
         if(n<=10){
             dma(0x6800u+((uint16_t)name[i]<<5),0x86c0u+((uint16_t)i<<5),2);
         }else{
             memset(buf,0,32);
             for(uint8_t j=0;j<2;j++){
-                const uint8_t *bits=alphabet[name[i+(j?cut:0)]];
+                int8_t left=(int8_t)(i<<3)-(int8_t)((logo_size-length[j])<<2);
+                uint16_t rows[8]={0,0,0,0,0,0,0,0};
                 for(uint8_t y=0;y<7;y++){
-                    uint8_t v=bits[y]<<2,at=(j<<4)+(y<<1);
-                    buf[at]=y<4?v:0;buf[at+1]=v;
+                    for(int8_t x=-1;x<=8;x++){
+                        int8_t px=left+x;
+                        if(px>=0 && px<(length[j]<<3)){
+                            uint8_t col=px&7;
+                            if(col>=1 && col<=5 &&
+                               (alphabet[name[start[j]+(px>>3)]][y] & (1u<<(5-col))))
+                                rows[y]|=1u<<(8-x);
+                        }
+                    }
+                }
+                for(uint8_t y=0;y<8;y++){
+                    uint8_t v=rows[y]>>1,at=(j<<4)+(y<<1);
+                    uint8_t edge=rows[y]|(rows[y]>>2);
+                    if(y)edge|=rows[y-1]>>1;
+                    if(y<7)edge|=rows[y+1]>>1;
+                    buf[at]=(edge&~v)|(y<4?v:0);buf[at+1]=v;
                 }
             }
             set_sprite_data(108+(i<<1),2,buf);
@@ -224,6 +264,49 @@ static void number(uint8_t at,uint16_t n){
 static void panel(void){
     window_top=screen==PLAY?128:screen==INTRO&&!helping?112:104;
     memset(HUD,FONT,screen==PLAY?64:160);
+#ifdef RESCUE
+    if(screen==INTRO && !helping){
+        center(0,(const char *)course);
+        if(ROUTES>1){line(0,"<");line(19,">");}
+        if(stage_mask&(1<<route))HUD[1]=FONT+43;
+        center(1,course[25]?"HOLD STEADY TO LIFT":"SAVE THE PILOTS");
+        center(2,"B LIFT   A DELIVER");
+        center(3,"START FLY   B HELP");
+    }else if(screen==PLAY){
+        line(0,"SAFE");pair(5,gate>>1);line(7,"/");pair(8,goals>>1);
+        line(12,"TRIES");HUD[18]=glyph('3'-missed);
+        if(hovering){
+            line(32,gate&1?"LOWERING":"WINCHING");
+            /* Six stable cells show transfer progress at a glance. */
+            for(uint8_t n=0;n<6;n++)
+                HUD[42+n]=FONT+((uint16_t)hovering*6u>=(uint16_t)(n+1)*course[25]?44:45);
+            line(49,gate&1?"A":"B");HUD[51]=FONT+43;
+        }else{
+        line(32,message==PASS?"ON BOARD":message==PERFECT?"SAVED":
+             message==MISS?"MISSED":message==QUALIFY?"WRONG KEY":
+             guidance==0?"GO RIGHT":guidance==1?"GO LEFT":
+             guidance==2?"CLIMB":guidance==3?"DIVE":
+             course[25] && phase<240?"LINED UP":gate&1?"AT BASE":"AT RAFT");
+        if((keys&(J_A|J_B))==(gate&1?J_A:J_B)){
+            line(42,gate&1?"A DELIVER":"B LIFT");
+            HUD[51]=FONT+43;
+        }else line(42,gate&1?"HOLD A":"HOLD B");
+        }
+    }else if(screen==INTRO || screen==REST){
+        center(0,screen==INTRO?(course[25]?"FOLLOW THE ARROW":"RESCUE FLIGHT"):"PAUSED");
+        center(1,course[25]?"HOLD UNTIL COMPLETE":"FOLLOW THE ARROW");
+        center(2,"DIVE TO RAFT HOLD B");
+        center(3,"CLIMB TO H   HOLD A");
+        center(4,screen==INTRO?"START FLY   B BACK":"START FLY   B EXIT");
+    }else{
+        center(0,screen==LOST?"OUT OF TRIES":completed?"ALL PILOTS SAFE":"CREW SAFE");
+        line(32,"SAFE");pair(37,gate>>1);line(39,"/");pair(40,goals>>1);
+        line(45,"*");number(47,points);
+        line(67,"BEST");number(74,best[route]);
+        center(3,screen==LOST?"A RETRY":completed?"A FLY AGAIN":"A NEXT");
+        center(4,"B FOR ROUTES");
+    }
+#else
     if(screen==INTRO && !helping){
         center(0,(const char *)course);
         if(ROUTES>1){line(0,"<");line(19,">");}
@@ -257,6 +340,7 @@ static void panel(void){
         center(3,screen==LOST?"A RETRY":completed?"A FLY AGAIN":"A NEXT");
         center(4,"B FOR ROUTES");
     }
+#endif
     change=2;
 }
 
@@ -328,12 +412,38 @@ static void stamp(uint8_t id,uint8_t x,uint8_t y){
     last_byte=(uint8_t)((uint16_t)p+bytes);
     cells(p);
 }
+/* OAM allocation still protects the player and target. A near landmark
+ * moves ahead of accepted distant objects only after its budget is known.
+ * Three front-to-back landmarks need no general-purpose scene sorter. */
+static void promote(uint8_t first,uint8_t before){
+    uint8_t n=iobj-first;
+    uint8_t *oam=(uint8_t *)shadow_OAM;
+    memcpy(object_swap,oam+first,n);
+    memmove(oam+before+n,oam+before,first-before);
+    memcpy(oam+before,object_swap,n);
+    if(target_first>=before){target_first+=n;target_last+=n;}
+}
 static int16_t project_x(int8_t x,uint8_t scale){
     return 80-look+(((x-camera_x+look)*scale+32)>>6);
 }
 static int16_t project_y(uint8_t height,uint8_t scale){
     return horizon+(((eye-height)*scale+32)>>6);
 }
+#ifdef RESCUE
+/* Rescue approach. Each pair is one low airlift and one high delivery.
+ * Keep the marker in the same projected space as the aircraft. */
+static void beacon(void){
+    uint8_t scale=MULTIPLIER[340u-phase];
+    uint8_t step=scale<19?0:scale<24?1:scale<31?2:scale<44?3:4;
+    near_pilot=scale>=31 && (screen==INTRO || !(gate&1));
+    target_screen_x=project_x(screen==INTRO?0:target_x,scale);
+    target_screen_y=project_y(screen==INTRO?23:target_h,scale);target_extent=16;
+    if(course[25] && screen!=INTRO)target_screen_y+=12;
+    if(screen==INTRO)stamp(20+step,target_screen_x,target_screen_y);
+    else if((gate&1) && scale>=28 && scale<37)stamp(30,target_screen_x,target_screen_y);
+    else stamp((gate&1?25:20)+step,target_screen_x,target_screen_y);
+}
+#else
 static void ring(uint8_t i,uint16_t z,uint8_t fx){
     const uint8_t *p=GATE(i);
     uint8_t scale=MULTIPLIER[z];
@@ -341,18 +451,29 @@ static void ring(uint8_t i,uint16_t z,uint8_t fx){
     if(size<4)size=4;
     if(size>20)size=20;
     attr_flip=fx;
-    stamp(size>16?27+size:16+size,project_x((int8_t)p[0],scale),project_y(p[1],scale));
+    target_screen_x=project_x((int8_t)p[0],scale);
+    target_screen_y=project_y(p[1],scale);target_extent=size<=8?8:size<=16?16:size;
+    stamp(size>16?27+size:16+size,target_screen_x,target_screen_y);
     attr_flip=0;
 }
+#endif
 static void monument(uint16_t z,uint8_t side){
     uint8_t k=MULTIPLIER[z],v=k<17?0:k<22?1:k<28?2:k<35?3:k<41?4:k<47?5:k<52?6:k<59?7:8;
     int8_t world=tower_x+(side&4)+(side&2?9:0);
     int16_t x=project_x(side&1?world:-world,k);
     if(x < -16 || x>=176)return;
+#ifdef RESCUE
+    /* Moor watchtowers to the bank. Keep air traffic clear of the winch. */
+    int16_t y=project_y(25,k);
+#else
     int16_t y=project_y(58+(side&2?7:0),k);
+#endif
     uint8_t before=iobj;
     if(art_bank && !load && (landmarks==1 || (side&2)))
         stamp(k<18?50:k<26?51:k<36?52:k<48?53:54,x,y);
+#ifdef RESCUE
+    else stamp(33+v,x,y);
+#else
     else stamp(33+v,x,y+(screen==INTRO?10:0));
     if(iobj>before && z<308 && screen==PLAY){
         uint8_t ix=z>=180;
@@ -362,10 +483,55 @@ static void monument(uint16_t z,uint8_t side){
             shadow_y[ix]=(uint8_t)ground-1;
         }
     }
+#endif
+    if(screen==PLAY && course[24]==1 && iobj>before){
+        uint8_t n=iobj-before;
+        uint8_t extent=v?(v<4?16:v<7?24:32):8;
+        uint8_t horizontal=(extent>>1)+target_extent,vertical=extent+target_extent;
+        /* Screen clipping bounds each difference below 200. Unsigned
+         * interval tests avoid four signed 16-bit comparisons per tower. */
+        uint8_t dx=(uint8_t)x-planex+27,dy=(uint8_t)y-planey+extent+7;
+        uint8_t tx=(uint8_t)x-(uint8_t)target_screen_x+horizontal-1;
+        uint8_t ty=(uint8_t)y-(uint8_t)target_screen_y+vertical-1;
+        if(z<84 && dx<55 && dy<(uint8_t)((extent<<1)+28)){
+            promote(before,foreground);foreground+=n;
+        }else if(z<340u-phase && target_last>target_first && tx<(uint8_t)((horizontal<<1)-1) && ty<(uint8_t)((vertical<<1)-1)){
+            promote(before,target_first);
+        }
+    }
+}
+#ifdef RESCUE
+static void delivery_pier(void){
+    if(screen!=PLAY || !(gate&1))return;
+    uint8_t k=MULTIPLIER[340u-phase];
+    if(k<28)return;
+    int16_t ground=project_y(0,k);
+    int16_t top=target_screen_y+(k<31?6:k<44?10:14);
+    if(target_screen_x<8 || target_screen_x>151 || top<8)return;
+    if(ground>window_top-8)ground=window_top-8;
+    if(ground<=top || ground<16)return;
+    /* Anchor the bottom to water even for gaps shorter than one cell.
+     * The already allocated H roof masks the upper overlap. */
+    uint8_t width=2;
+    for(uint8_t row=(ground-16)>>3;row<=ground>>3;row++){
+        if(used[row]>=10)return;
+        if(used[row]>=9)width=1;
+    }
+    stamp(width==2?48:49,target_screen_x,ground-8);
+}
+#endif
+static void guidance_mark(void){
+    if(screen==PLAY && guidance<4){
+        uint8_t cue=guidance;
+        stamp(12+cue,planex+(cue==0?18:cue==1?-18:0),planey+(cue<2?0:cue==3?14:-14));
+    }
 }
 static void objects(void){
     memset(used,0,sizeof(used));
-    iobj=0;
+    iobj=0;target_first=target_last=foreground=0;
+#ifdef RESCUE
+    near_pilot=0;
+#endif
     if(screen==INTRO){
         used[0]=used[1]=used[2]=logo_size;
         uint8_t left=88-4*logo_size;
@@ -375,17 +541,37 @@ static void objects(void){
             left+=8;iobj+=4;
         }
     }
+    if(course[24]==1)guidance_mark();
+    foreground=iobj;
     uint8_t jet=roll>7 || roll< -7?2:roll?1:vy>2?3:vy< -2?4:0;
-    stamp(roll<0?41+jet:jet,planex,planey);
+    stamp(roll<0 && (jet==1 || jet==2)?41+jet:jet,planex,planey);
+    target_first=iobj;
+#ifdef RESCUE
+    if(screen<=REST)beacon();
+#else
     if((screen==PLAY || screen==REST) && gate<goals)ring(gate,340u-phase,0);
     if(screen==INTRO){
         uint8_t scale=MULTIPLIER[340u-phase],r=(19u*scale+32)>>6;
         stamp(r>16?27+r:16+r,project_x(0,scale),project_y(39,scale));
     }
-    if(screen==PLAY && guidance<4){
-        uint8_t cue=guidance;
-        stamp(12+cue,planex+(cue==0?18:cue==1?-18:0),planey+(cue<2?0:cue==3?14:-14));
+#endif
+    target_last=iobj;
+#ifdef RESCUE
+    if(hovering){
+        /* A single moving load connects the landing marker to the craft.
+         * Draw it before scenery so the lift owns its scanline budget. */
+        uint8_t progress=gate&1?hovering:course[25]-hovering;
+        int16_t x=planex+((target_screen_x-planex)*progress)/course[25];
+        int16_t y=planey+((target_screen_y-planey)*progress)/course[25];
+        stamp(31+((tick>>3)&1),x,y);
+    }else if(near_pilot){
+        stamp(31+((tick>>3)&1),target_screen_x,target_screen_y);
     }
+#endif
+    if(course[24]!=1)guidance_mark();
+#ifdef RESCUE
+    if(!hovering)
+#endif
     stamp(5+(speed>=5?2:0)+((tick>>1)&1),planex,planey+13);
     stamp(9+(altitude>36?2:altitude>22?1:0),planex+2,(int16_t)horizon+eye-1);
     shadow_y[0]=shadow_y[1]=0;
@@ -396,8 +582,14 @@ static void objects(void){
         monument(z+128u,which+1);
         monument(z+256u,which+2);
     }
+#ifndef RESCUE
     if(screen==PLAY && gate+1<goals && phase>=138)ring(gate+1,596u-phase,7);
-    if(screen==PLAY && flash>10 && message!=MISS){
+#endif
+    if(screen==PLAY && flash>10 && message!=MISS
+#ifdef RESCUE
+       && message!=QUALIFY
+#endif
+    ){
         uint8_t d=29-flash;
         attr_flip=1;
         stamp(17+(flash<18),planex-(d<<1),planey-d);
@@ -406,6 +598,9 @@ static void objects(void){
         stamp(18+(flash<18),planex+d,planey+d);
         attr_flip=0;
     }
+#ifdef RESCUE
+    delivery_pier();
+#endif
     if(shadow_y[0])stamp(49,shadow_x[0],shadow_y[0]);
     if(shadow_y[1])stamp(48,shadow_x[1],shadow_y[1]);
     for(uint8_t j=(iobj>>2);j<oldcount;j++)move_sprite(j,0,0);
@@ -423,6 +618,9 @@ static void prepare(void){
     bend=0;target_bend=(int8_t)course[34];
     tick=gate=rings=missed=message=chain=flash=elapsed=points=record=completed=0;
     lane=xprec=roll=vx=vy=0;phase=0;
+#ifdef RESCUE
+    hovering=0;
+#endif
     altitude=screen==INTRO?39:26;yprec=(uint16_t)altitude<<3;
     travel=0;aligned=1;guidance=4;helping=0;
     if(custom){
@@ -455,12 +653,31 @@ static void proximity(void){
     int16_t dx=target_x-lane,dy=target_h-altitude;
     uint16_t squared=dx*dx+dy*dy;
     aligned=squared<=36?2:squared<=radius*radius?1:0;
+#ifdef RESCUE
+    /* A wide beginner radius must still require a dive and a climb. */
+    if((gate&1)?altitude<26:altitude>18)aligned=0;
+#endif
     uint8_t next=aligned?4:(dx<0?-dx:dx)>(dy<0?-dy:dy)?(dx<0?1:0):(dy<0?3:2);
     if(next!=guidance && !message)change=1;
     guidance=next;
 }
 static void check_gate(void){
     change=1;flash=26;
+#ifdef RESCUE
+    uint8_t delivering=gate&1;
+    if(!aligned || (keys&(J_A|J_B))!=(delivering?J_A:J_B)
+       || (course[25] && hovering<course[25])){
+        /* A missed landing keeps the passenger on board. Circle back to
+         * this same beacon until the pilot succeeds or runs out of tries. */
+        message=aligned && (keys&(J_A|J_B))!=(delivering?J_A:J_B)?QUALIFY:MISS;effect(BUZZ);
+        if(++missed>=3)screen=LOST;
+        return;
+    }
+    ++rings;
+    points+=(delivering?200u:50u)+(aligned==2?25u:0u);
+    message=delivering?PERFECT:PASS;
+    effect(delivering?PICKUP:LIFT);
+#else
     if(aligned){
         ++rings;if(chain<9)++chain;
         points+=(50u+(uint16_t)speed*5u+(aligned==2?30u:0u))*chain;
@@ -470,6 +687,7 @@ static void check_gate(void){
         ++missed;chain=0;message=MISS;
         effect(BUZZ);
     }
+#endif
     ++gate;
     if(gate>=goals){
         if(rings<need)screen=LOST;
@@ -523,12 +741,30 @@ static void move(void){
     ++tick;++elapsed;
     if(flash && !--flash){message=0;change=1;}
     steer();proximity();
+#ifdef RESCUE
+    uint8_t goal=keys&J_B?2:course[18];
+#else
     uint8_t goal=keys&J_B?2:keys&J_A?6:course[18];
+#endif
     if(speed!=goal && !(tick&3)){
         change=1;speed+=speed<goal?1:-1;
         if(speed==6 && !cue)effect(BOOST);
         else if(speed==2)effect(DROP);
     }
+#ifdef RESCUE
+    if(course[25] && phase>=240){
+        if(aligned && (keys&(J_A|J_B))==(gate&1?J_A:J_B)){
+            /* The winch arrests the approach only while the pilot stays
+             * over the target. A release or drift restarts the lift. */
+            change=1;
+            if(++hovering>=course[25]){
+                phase=0;check_gate();hovering=0;
+            }
+            return;
+        }
+    }
+    if(hovering){hovering=0;change=1;}
+#endif
     advance(speed);
     uint8_t before=phase;
     phase+=speed;
@@ -563,24 +799,202 @@ static void slope_rows(uint8_t *out,int16_t slope) __naked {
         ret
     __endasm;
 }
+/* Residual forward travel samples the previous baked ground projection.
+ * The table inverts y = focal * eye / z for 1–4 world units of travel.
+ * Terrain heights remain an approximation: this is a motion experiment. */
+static const uint8_t forward_rows[320]={
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,3,3,3,3,
+0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,2,2,2,2,2,2,2,2,2,2,2,2,2,2,3,3,3,3,3,3,3,3,3,3,3,4,4,4,4,4,4,4,4,4
+};
+static void interpolate_rows(uint8_t *out) __naked {
+    out;
+    __asm
+        ld a,(_part_step)
+        or a
+        ret z
+        dec a
+        swap a
+        push de
+        ld c,a
+        ld b,#0
+        ld h,b
+        ld l,c
+        add hl,hl
+        add hl,hl
+        add hl,bc
+        ld bc,#_forward_rows
+        add hl,bc
+        ld b,h
+        ld c,l
+        pop de
+        ld a,(_horizon)
+        or a,#128
+        ld e,a
+120$:
+        ld a,(de)
+        add a,e
+        sub a,#192
+        ld l,a
+        ld h,#0
+        add hl,bc
+        ld a,(de)
+        sub a,(hl)
+        ld (de),a
+        inc e
+        jr nz,120$
+        ret
+    __endasm;
+}
+/* The vertical projection occupies one aligned half-page in ROM and
+ * WRAM. Copy it without a loop counter or general memcpy address work. */
+static void height_rows(uint8_t *out) __naked {
+    out;
+    __asm
+        ld a,(_draw_height)
+        sub a,#8
+        srl a
+        ld h,a
+        ld a,#0
+        rra
+        ld l,a
+        ld a,h
+        add a,#0x48
+        ld h,a
+        ld e,#128
+        .rept 127
+        ld a,(hl+)
+        ld (de),a
+        inc e
+        .endm
+        ld a,(hl)
+        ld (de),a
+        ret
+    __endasm;
+}
+static const uint8_t horizon_by_height[41]={57,57,57,56,56,55,55,55,54,54,53,53,53,52,52,51,51,51,50,50,49,49,49,48,48,47,47,47,46,46,45,45,45,44,44,43,43,43,42,42,41};
+static const uint8_t eye_by_height[41]={56,57,57,57,58,58,58,59,59,59,60,60,60,61,61,61,62,62,62,63,63,63,64,64,64,65,65,65,66,66,66,67,67,67,68,68,68,69,69,69,70};
+/* Legal lanes, bends and banking bound abs(camera_x-look) at 42,
+ * below every eye height (56..70). Divide this fractional numerator by
+ * emitting eight quotient bits, then restore C's truncating sign. */
+static int16_t slope_value(void) __naked {
+    __asm
+        ld a,(_look)
+        ld c,a
+        ld a,(_camera_x)
+        sub a,c
+        ld b,a
+        bit 7,a
+        jr z,130$
+        cpl
+        inc a
+130$:
+        ld h,a
+        ld a,(_eye)
+        ld c,a
+        ld a,h
+        ld e,#0
+        add a,a
+        sla e
+        cp a,c
+        jr c,131$
+        sub a,c
+        inc e
+131$:
+        add a,a
+        sla e
+        cp a,c
+        jr c,132$
+        sub a,c
+        inc e
+132$:
+        add a,a
+        sla e
+        cp a,c
+        jr c,133$
+        sub a,c
+        inc e
+133$:
+        add a,a
+        sla e
+        cp a,c
+        jr c,134$
+        sub a,c
+        inc e
+134$:
+        add a,a
+        sla e
+        cp a,c
+        jr c,135$
+        sub a,c
+        inc e
+135$:
+        add a,a
+        sla e
+        cp a,c
+        jr c,136$
+        sub a,c
+        inc e
+136$:
+        add a,a
+        sla e
+        cp a,c
+        jr c,137$
+        sub a,c
+        inc e
+137$:
+        add a,a
+        sla e
+        cp a,c
+        jr c,138$
+        sub a,c
+        inc e
+138$:
+        ld d,#0
+        bit 7,b
+        jr z,139$
+        xor a
+        sub a,e
+        ld e,a
+        sbc a,a
+        ld d,a
+139$:
+        ld b,d
+        ld c,e
+        ret
+    __endasm;
+}
 static void draw(uint8_t *out){
     int8_t pitch=altitude-vy;
     uint8_t h=pitch<YMIN?YMIN:pitch>YMAX?YMAX:pitch;
-    horizon=57-((h-8)*2/5);
-    eye=54+h/3;
+    horizon=horizon_by_height[h-8];
+    eye=eye_by_height[h-8];
     camera_x=((int16_t)lane*3)>>3;
     look=bend+(((int16_t)(target_bend-bend)*phase)>>8)+roll/2;
     if(screen==INTRO)look=roll*2;
     planex=80+lane-camera_x;planey=horizon+eye-altitude;
+#ifdef RESCUE
+    if(course[25] && screen!=INTRO)planey-=18;
+#endif
     uint8_t sky=48+(uint8_t)(travel>>7)+(look>>2);
     memset(out,sky,horizon-32);
     memset(out+horizon-32,48+(uint8_t)(travel>>6)+(look>>1),16);
     memset(out+horizon-16,48+(uint8_t)(travel>>5)+look,16);
-    memcpy(out+128,HEIGHTS+((uint16_t)(h-8)<<7),128);
-    if(course[19]==2)memset(out+128,240-horizon,horizon);
+    /* Each alternating raster page owns its vertical-projection cache.
+     * No other writer touches these 128 bytes. Zero-initialized heights
+     * cannot match a legal camera height, including the first boot draw. */
+    uint8_t page=((uint16_t)out>>8)&1;
+    uint8_t night=course[19]==2,residual=course[26]?part_step:0;
+    if(row_height[page]!=h || row_night[page]!=night || row_residual[page]!=residual){
+        draw_height=h;height_rows(out);
+        if(night)memset(out+128,240-horizon,horizon);
+        if(residual)interpolate_rows(out);
+        row_height[page]=h;row_night[page]=night;row_residual[page]=residual;
+    }
     /* Choose a different lateral sample of the same landscape per row.
      * The interpolation meets the plane's world x at its ground shadow. */
-    int16_t slope=((int16_t)(camera_x-look)*256)/eye;
+    int16_t slope=slope_value();
     slope_rows(out,slope);
     objects();
     const uint8_t *p=strip_start+3u*strip;
@@ -679,7 +1093,14 @@ static void present(void){
         dma(0xc800,0x9c00,screen==PLAY?4:10);
         change=0;
     }
-    valley();
+    /* A held rescue, paused flight or slow approach can reuse the same
+     * complete terrain page. Its bank and address identify the map,
+     * attributes and escape patterns together. Other VBlank work above
+     * still runs, including route palettes, ridges, art and the HUD. */
+    if(frame_bank!=valley_bank || frame_hi!=valley_hi || frame_lo!=valley_lo){
+        valley();
+        valley_bank=frame_bank;valley_hi=frame_hi;valley_lo=frame_lo;
+    }
     show_ly=LY_REG;
 }
 void main(void){
@@ -711,7 +1132,11 @@ void main(void){
         loop_time=(uint8_t)sys_time-prev_time;
         prev_time=(uint8_t)sys_time;
         if(loop_time>1 && screen==PLAY)late++;
-        keys=joypad();edge=keys&~previous;previous=keys;
+        keys=joypad();edge=keys&~previous;
+#ifdef RESCUE
+        if(screen==PLAY && ((keys^previous)&(J_A|J_B)))change=1;
+#endif
+        previous=keys;
         move();music();
         if(change)panel();
         DISABLE_OAM_DMA;

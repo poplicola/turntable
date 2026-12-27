@@ -25,8 +25,8 @@
 <small class=eyebrow id=current></small><h2>One thing to change</h2>
 <p>Pick the moment that made the player hesitate, smile or quit. Try one change in a new build. Compare both versions without telling the next player which one changed.</p>
 <form id=form>
-<label>What did the player do?<textarea id=observed required placeholder="They walked past the gate twice."></textarea></label>
-<label>What will you test?<textarea id=change required placeholder="Give the gate a brighter outline."></textarea></label>
+<label>What did the player do?<textarea id=observed required placeholder="They passed the target twice."></textarea></label>
+<label>What will you test?<textarea id=change required placeholder="Make the next target easier to spot."></textarea></label>
 <div class=actions><button class=primary>Save this note</button><button type=button id=prompt>Get a prompt for Codex</button></div>
 <div id=handoff hidden>
 <label>Open the kit and your project in Codex, then paste this prompt.<textarea rows=6 readonly id=brief></textarea></label>
@@ -41,6 +41,10 @@
 const data=/*DATA*/;
 const el=id=>document.getElementById(id);
 const chapter=el('chapter'),scenes=data.scenes,song=el('song');
+if(data.note_examples){
+ el('observed').placeholder=data.note_examples[0];
+ el('change').placeholder=data.note_examples[1];
+}
 const drafts=new Map();
 let active;
 function choose(i){

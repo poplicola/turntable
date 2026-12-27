@@ -38,7 +38,19 @@ The perspective renderer draws the landscape on the computer before you play. On
 
 For grassy slopes and shadows that stay put as you turn, set `"terrain": "highlands"` on a perspective map. The heights grid still controls where you can walk. Give each hill a low shoulder around the summit and run the path over it. Use `garden` or `aerie` scenery for green hills.
 
+For a playable example, copy `examples/starfall.json` into a new folder as `Starfall/1.json`. Run `python3 start.py build Starfall -o StarfallBuild`. Watch the opening camera follow the gold trail between the two bridges. Then move one of the five stars and adjust the camera shots to show where you hid it.
+
+Try **Highlands → Hill shading → Vista** in Terrain. With **Aerie** scenery the sun fits into two rows of tiles, so its outline stays round as the floating castles and mountains move past it. Check the live render or play the ROM to see the result. The quick sketch shows the layout.
+
+For JSON, set `"shading": "vista"` on `"terrain": "highlands"`. Add `"cutaway": true` to trim trees when their crowns would block the start, a pickup, the gate or a marked trail. Trees on ice maps keep their shape. Use `^` for trees and `T` for towers.
+
+Choose **Strata cliffs** for exposed rock under the grassy uplands. In JSON, set `"shading": "strata"` on a highlands map. The steeper coast and stone bands share the terrain depth buffer, so they turn and occlude with the island. Actor feet follow the same surface. Vista and Fields keep their existing appearance. Try `examples/tidal-crown.json` for a small island with coves, ruins and three waterfalls.
+
 To see soft patches of light bend over the hills as you turn, add `"shading": "fields"` next to `"terrain": "highlands"` and rebuild. If you've made a night map, use the same setting there. Remove `shading` to bring back the original ground texture.
+
+For waterfalls, copy `examples/cascade-reach.json` into a fresh folder as `Cascade/1.json`, then run `python3 start.py build Cascade -o CascadeBuild`. In Terrain, choose the **Waterfall** brush and the edge facing the sea. Paint raised ground beside water. Paint ground over the source to erase it.
+
+In JSON, add `"waterfalls": [{"x": 6, "z": 4, "edge": "east"}]`. You can place up to four on highlands maps. Use `north`, `east`, `south` or `west`; the adjacent cell on that edge must be water. Sources must be ground, trail or rock at height 1–3. Use the same entries in a matching night map. The curtains and splash pools rotate with the terrain and disappear behind nearer hills. With Aerie, Garden, Glacier, Tempest or Caldera scenery and no `inkSets` override, the water flows through up to four background tiles at settled ground compass views. Other palette choices retain static falls. Cliff edges and bridges stay fixed. If the densest four tiles leave a reachable camera view’s visible falls entirely static, the compiler balances those slots across camera views. Otherwise it keeps the denser flow. Some waterfall pixels remain static within this budget. A tower pennant that qualifies for animation keeps those four slots, so the waterfall stays still in that view. Turns and upper camera lenses show the static geometry. Existing maps keep their appearance when this field is omitted.
 
 Try `python3 start.py build mosswater -o Mosswater` to play two examples. Follow the fox across the river and collect three keys on each island. Hold B and tap right on the first island or left on the second to line up the bridge.
 
@@ -78,3 +90,11 @@ If you change runtime C or headers, use GBDK 2020 4.6.0 to create a fresh templa
 
     python3 relink.py --gbdk /path/to/gbdk -o custom-runtime.json
     python3 start.py build islands --runtime custom-runtime.json
+
+Choose **Landmarks → Stone ruins** in Terrain to replace houses with hollow stone arches and towers with octagonal lookouts. Their side walls, windows and caps turn with the island. The arches are scenery: `H` and `T` still block walking, and `>` remains the exit.
+
+For JSON, add `"landmarks": "ruins"` to a highlands map. Keep the same setting on a matching night map, or omit it to retain the existing houses and towers. Copy `examples/rosewatch.json` into a fresh folder as `Rosewatch/1.json`, then run `python3 start.py build Rosewatch -o RosewatchBuild`. Rosewatch includes the waterfall geometry described above. The mesh is baked into the cartridge's ordinary terrain tiles; it doesn't add sprites or runtime polygon drawing.
+
+### Moving sea
+
+Add `"water_motion": "swell"` for restrained traveling crests. Use a perspective camera and Aerie, Garden, Glacier, Tempest or Caldera scenery, without an `inkSets` override. Smaller crests near the horizon and longer foreground crests share the existing eight water tiles. Only complete water cells animate, so the shoreline stays fixed. Keep the same setting on a matching night map. Omit the field to keep the original ripple pattern. Like waterfall motion, this runs at settled ground compass views. It adds no sprites, ROM banks or native transfer work.
