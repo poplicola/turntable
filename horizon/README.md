@@ -18,6 +18,7 @@ Open **Field/Start Here.html**. [The Field Kit guide](FIELD-KIT.md) covers the e
 | --- | --- | --- |
 | A landscape you can turn in your hand | `python3 start.py sculpt` | Draw a shoreline, choose a camera move and build the game. Add an island to get two guides and a story. |
 | A low flight over a river | `python3 start.py hangar` | Open Flight School. Drag a ring, change a bend and try it in the cartridge. [Flightway](firmament/README.md) |
+| A flight with banks, loops and dives | `python3 start.py skyway skyway/sunspire.json --preview Sunspire` | Open Sunspire/preview.png. Edit the camera and ring crossings in the JSON file. [Skyway](skyway/README.md) |
 | A pilot rescue over a river | `python3 start.py hangar --mission rescue` | Edit raft and delivery-pad pairs, draw the banks and test all pilots in the cartridge. [Rescue](firmament/README.md#make-a-rescue-mission) |
 | A lantern puzzle | `python3 start.py lantern` | Open Lantern. Draw a hall and lead a moth home. [Mothlight](DEPTHS.md) |
 | A trip with two endings | `python3 start.py quest Kitefall --terrain highlands` | Open the logbook. Run `python3 start.py story Kitefall` to rewrite it. [Kitefall](QUESTS.md) |

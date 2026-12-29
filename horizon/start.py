@@ -69,6 +69,8 @@ def local():
 
 def run(script="workshop.py"):
     args = sys.argv[1:] or ["build"]
+    if script == "workshop.py" and args[0] == "skyway":
+        script, args = "skyway/build.py", args[1:]
     # File verification is stdlib-only and must work before game-tool setup.
     if script == "workshop.py" and args[0] == "release-check":
         return subprocess.call([sys.executable, "-S", "-X", "utf8", str(ROOT / "releasecheck.py"), *args[1:]])
