@@ -152,6 +152,10 @@ This is a local preview. Use Game Boy Color hardware or a compatible emulator. O
 Original code and example art are MIT licensed. Keep the [license](LICENSE) and see [credits](NOTICE.md).
 
 
+## Try the experiments
+
+[Compare the Sunspire scenery, count sprites, test a ghost recording and measure Mothlight turns](experiments/README.md). All four run without a ROM.
+
 ## Check a copied release
 
 After copying an offline kit, verify its receiving folder:
