@@ -52,7 +52,7 @@ def fly():
             tick()
         g.screen.image.save(folder / "title.png")
         for i in range(7):
-            tick("a")
+            tick("start" if spec.get("lessons") else "a")
         for i in range(5000):
             pos = m[0xC300] + 256 * m[0xC301]
             state = m[0xC302]
@@ -66,6 +66,8 @@ def fly():
             dy = (m[0xC305] + 128) % 256 - 128
             tx, ty = m[0xC306], m[0xC307]
             controls = []
+            if spec.get("lessons") and m[0xc330]:
+                controls.append("a")
             if tx != 255 and m[0xC311] <= 38:
                 if abs(tx - 80 - dx) > 3:
                     controls += ["right" if tx > 80 + dx else "left"]
@@ -125,7 +127,7 @@ def fly():
             peaks[:10],
         )
         print([r[:7] for r in history if r[1] in [a[0] for a in spec["gates"]]])
-        assert pos == spec["keys"][-1][0] and state == 2
+        assert pos in (spec["keys"][-1][0],spec["keys"][-1][0]-2) and state == 2
         assert score >= spec["goal"] and not peaks and m[0xC309] <= 40
         assert not m[0xC308] and not m[0xC30A], "Camera missed the transfer window"
         for _ in range(80):

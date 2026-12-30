@@ -1,5 +1,6 @@
 """Compare every mGBA flight frame with its compiled CGB background."""
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -21,11 +22,21 @@ colors = bytes(
 inks = np.frombuffer(colors, "<u2").reshape(-1, 4)[:, 1:].ravel()
 objects = np.zeros(32768, dtype=bool)
 objects[inks] = True
-n = (len(pages) - 64) // 4096
+route = json.loads((folder / "path.json").read_text())
+n = route["keys"][-1][0]
+active = json.loads((folder / "Demo.json").read_text()).get("branches", [])
+order = list(range(n))
+ptr = n
+for start, end, *_ in route.get("choices", []):
+    if start in active:
+        order[start:end] = range(ptr, ptr + end - start)
+    ptr += end - start
+assert 64 + ptr * 4096 == len(pages)
+first = 158 if route.get("lessons") else 157
 peak = bad = 0
-for i in range(n):
-    image = view(pages[64 + i * 4096 : 64 + (i + 1) * 4096], pages[:64])
-    for j in (157 + i * 2, 158 + i * 2):
+for i, index in enumerate(order):
+    image = view(pages[64 + index * 4096 : 64 + (index + 1) * 4096], pages[:64])
+    for j in (first + i * 2, first + 1 + i * 2):
         rgb = frames[j, :, :, :3] & 248
         changed = rgb[np.any(image != rgb, axis=2)].astype(int)
         peak = max(peak, len(changed))

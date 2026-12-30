@@ -11,6 +11,12 @@ I was having fun making a little 3D-ish [Delve Deeper game](https://jaymargalus.
 
 Want to play one first? [Nib the Night Thief](https://jaymargalus.com/thing-a-day/nib-the-night-thief/) is a Christmas game I made with Turntable. Walk over the bridge to steal the tree, then turn the town and sneak back underneath it.
 
+## Play the new games
+
+[Download the offline players](https://github.com/poplicola/turntable/releases/download/horizon-preview.2/Turntable-Play.zip), unzip the folder and open **Turntable/Start.html**. You can take over a demo or download the cartridges. Try [Mothlight](horizon/panorama/README.md) to hunt for moths in the dark, learn a loop in [Sunspire](horizon/skyway/README.md), or grab a friend for [the two-player flight](horizon/skyway/linked/README.md).
+
+[Download the Horizon kit](https://github.com/poplicola/turntable/releases/download/horizon-preview.2/Turntable-Horizon.zip) to make your own. It includes the Wind Atlas campaign files for both flight builds. You can build Mothlight from this repository alone with the tools in its guide.
+
 ## Try it in your browser
 
 Open [horizon/Water Race.html](horizon/Water%20Race.html) from a downloaded copy of this repository. Move a gate and click **Play cartridge**. Download the .gbc to keep the game and save the project to keep editing.

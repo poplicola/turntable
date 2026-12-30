@@ -18,8 +18,11 @@ Open **Field/Start Here.html**. [The Field Kit guide](FIELD-KIT.md) covers the e
 | --- | --- | --- |
 | A landscape you can turn in your hand | `python3 start.py sculpt` | Draw a shoreline, choose a camera move and build the game. Add an island to get two guides and a story. |
 | A low flight over a river | `python3 start.py hangar` | Open Flight School. Drag a ring, change a bend and try it in the cartridge. [Flightway](firmament/README.md) |
-| A flight with banks, loops and dives | `python3 start.py skyway skyway/sunspire.json --preview Sunspire` | Open Sunspire/preview.png. Edit the camera and ring crossings in the JSON file. [Skyway](skyway/README.md) |
+| A flight with banks, loops and dives | `python3 start.py skyway skyway/sunspire.json --preview Sunspire` | Open Sunspire/preview.png. Edit the camera and rings in the JSON file. Add `--scenery steady` to compare the coast at the same tile count. [Skyway](skyway/README.md) |
 | A pilot rescue over a river | `python3 start.py hangar --mission rescue` | Edit raft and delivery-pad pairs, draw the banks and test all pilots in the cartridge. [Rescue](firmament/README.md#make-a-rescue-mission) |
+| Mothlight on a 4 MiB cartridge | `python3 panorama/afterglow.py LastLight --gbdk /path/to/gbdk` | Play Night Watch or Second Watch. Earn nine wings across six stages and three trials. [Controls and puzzles](panorama/README.md) |
+| A two-player flight | `python3 skyway/linked/build.py Wind-Atlas Pair --gbdk /path/to/gbdk` | Get the [campaign files and controls](skyway/linked/README.md). One player steers and the other calls the turns. |
+| A free-turn Mothlight cartridge | `python3 panorama/build.py panorama/lanterns.json Halls --gbdk /path/to/gbdk` | Walk from dusk to dawn. Edit each floor and its lighting in one file. [Three rooms](panorama/README.md) |
 | A lantern puzzle | `python3 start.py lantern` | Open Lantern. Draw a hall and lead a moth home. [Mothlight](DEPTHS.md) |
 | A trip with two endings | `python3 start.py quest Kitefall --terrain highlands` | Open the logbook. Run `python3 start.py story Kitefall` to rewrite it. [Kitefall](QUESTS.md) |
 | A new score | `python3 start.py sound` | Listen to the voices, change an instrument and compare the full mix to effects alone. [Music and sound](SOUND.md) |

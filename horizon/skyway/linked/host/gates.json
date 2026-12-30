@@ -1,0 +1,170 @@
+[
+  {
+    "number": 1,
+    "frame": 87,
+    "marker": 1,
+    "target": [
+      -26,
+      8
+    ],
+    "call": "LOW LEFT",
+    "aim": [
+      -22,
+      14
+    ]
+  },
+  {
+    "number": 2,
+    "frame": 164,
+    "marker": 2,
+    "target": [
+      27,
+      -13
+    ],
+    "call": "HIGH RIGHT",
+    "aim": [
+      22,
+      -14
+    ]
+  },
+  {
+    "number": 3,
+    "frame": 241,
+    "marker": 3,
+    "target": [
+      -10,
+      15
+    ],
+    "call": "LOW LEFT",
+    "aim": [
+      -22,
+      14
+    ]
+  },
+  {
+    "number": 4,
+    "frame": 330,
+    "marker": 5,
+    "target": [
+      24,
+      0
+    ],
+    "call": "RIGHT",
+    "aim": [
+      22,
+      0
+    ]
+  },
+  {
+    "number": 5,
+    "frame": 415,
+    "marker": 7,
+    "target": [
+      -27,
+      8
+    ],
+    "call": "LOW LEFT",
+    "aim": [
+      -22,
+      14
+    ]
+  },
+  {
+    "number": 6,
+    "frame": 502,
+    "marker": 8,
+    "target": [
+      -1,
+      -16
+    ],
+    "call": "HIGH",
+    "aim": [
+      0,
+      -14
+    ]
+  },
+  {
+    "number": 7,
+    "frame": 592,
+    "marker": 9,
+    "target": [
+      -24,
+      -6
+    ],
+    "call": "LEFT",
+    "aim": [
+      -22,
+      0
+    ]
+  },
+  {
+    "number": 8,
+    "frame": 685,
+    "marker": 10,
+    "target": [
+      24,
+      4
+    ],
+    "call": "RIGHT",
+    "aim": [
+      22,
+      0
+    ]
+  },
+  {
+    "number": 9,
+    "frame": 772,
+    "marker": 11,
+    "target": [
+      3,
+      22
+    ],
+    "call": "LOW",
+    "aim": [
+      0,
+      14
+    ]
+  },
+  {
+    "number": 10,
+    "frame": 855,
+    "marker": 12,
+    "target": [
+      -26,
+      -4
+    ],
+    "call": "LEFT",
+    "aim": [
+      -22,
+      0
+    ]
+  },
+  {
+    "number": 11,
+    "frame": 940,
+    "marker": 13,
+    "target": [
+      17,
+      7
+    ],
+    "call": "LOW RIGHT",
+    "aim": [
+      22,
+      14
+    ]
+  },
+  {
+    "number": 12,
+    "frame": 1040,
+    "marker": 14,
+    "target": [
+      16,
+      0
+    ],
+    "call": "RIGHT",
+    "aim": [
+      22,
+      0
+    ]
+  }
+]

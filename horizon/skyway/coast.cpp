@@ -234,13 +234,14 @@ void pack(const Canvas& c,U* page,int parity){
   page[3392+pos]=cells[k].p+parity*8;
  }
 }
+#ifndef SKYWAY_RENDER_ONLY
 int main(int argc,char**argv){
  if(argc!=6)return 1;
  vector<Pose> v; Pose p;
  FILE *in=fopen(argv[1],"rb");if(!in)return 2;
  while(fread(&p,sizeof p,1,in)==1)v.push_back(p);fclose(in);
  if(v.size()<2)return 3;
- rng.seed(atoi(argv[4]));init();scene(v);
+ rng.seed(static_cast<uint32_t>(strtoul(argv[4],nullptr,10)));init();scene(v);
  FILE *out=fopen(argv[2],"wb");if(!out)return 4;
  for(int c:pal){int value=((c&248)<<7)|((c>>6)&992)|(c>>19);fputc(value&255,out);fputc(value>>8,out);}
  int step=atoi(argv[5]);if(step<1)return 5;
@@ -250,3 +251,4 @@ int main(int argc,char**argv){
  }
  return fclose(out)!=0;
 }
+#endif

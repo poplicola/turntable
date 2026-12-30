@@ -1,6 +1,6 @@
 # Four experiments you can repeat
 
-Try these from the Horizon directory with the [usual tools](../README.md). The scenery test needs a C++17 compiler. All four run on your computer without a cartridge or a game save. They leave the default exporter and both games alone.
+Try these from the Horizon directory with the [usual tools](../README.md). The scenery test needs a C++17 compiler. All four run on your computer without a cartridge or a game save. The [Skyway exporter](../skyway/README.md) now includes the steady scenery option and the two sprite fixes tested here.
 
     python3 experiments/scenery.py
     python3 start.py skyway skyway/sunspire.json --preview SunspireTest
@@ -18,13 +18,13 @@ Use a fresh folder for SunspireTest. If you already have a preview of the origin
 
 On the original Sunspire path, 904 of 1,080 views improved. Color error fell 15.0%, error at the waterline fell 24.3% and unwanted color changes fell 12.6%. The test prints the count of off-target pixels and the 95th percentile of per-view error too. It hashes the chosen graphics in view order, excluding the palette and object records.
 
-The reference SHA-256 is `2ca635b9b9406a9a3b0f7bda5e056e36713b77572c21bcdda8e346e97b978128`. Platform differences in rendering can change individual pixels. Only the experiment decodes the two flip flags. The standard preview still expects the original pages.
+The reference SHA-256 is `2ca635b9b9406a9a3b0f7bda5e056e36713b77572c21bcdda8e346e97b978128`. Platform differences in rendering can change individual pixels. Use `--scenery steady` to preview or build with the same fitting code. Both the preview reader and the CGB display handle tile flips.
 
 ## Where can a sprite disappear?
 
-[The model](sprites.py) counts objects on each scanline at all 80 plane heights. It uses a crowded ring and the maximum score display. It finds possible overflows at views 395, 753 and 837, counting from one. Hiding the center star when its center is above row 16 fixes the first one.
+[The model](sprites.py) counts objects on each scanline at all 80 plane heights. It uses a crowded ring and the maximum score display. With the original sprite positions it finds possible overflows at views 395, 753 and 837, counting from one. Hiding the center star when its center is above row 16 fixes the first one.
 
-For the other two, the model moves both exhaust sprites down one pixel. Moving the dots up one row inside the tile would preserve their screen positions. That combination peaks at ten objects on a line and leaves room for a ghost in the flight area. [Lamplit’s padding experiment](https://github.com/locke-explorations/lamplit/pull/21) suggested the approach. These changes still need a cartridge test.
+For the other two, the model moves both exhaust sprites down one pixel. Moving the dots up one row inside the tile preserves their screen positions. That combination peaks at ten objects on a line and leaves room for a ghost in the flight area. [Lamplit’s padding experiment](https://github.com/locke-explorations/lamplit/pull/21) suggested the approach. Both changes are in the cartridge reader. The replay checks run in emulators. A physical cartridge check is still open.
 
 ## How small is a ghost?
 

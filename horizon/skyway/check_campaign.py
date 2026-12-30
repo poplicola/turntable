@@ -39,6 +39,9 @@ def controls():
     assert m[0xC300:0xC302] == frame
     g.screen.image.save(built / "paused.png")
     tap(g, "start", 40)
+    if json.loads((built / "path.json").read_text()).get("lessons"):
+        assert m[0xC330] and m[0xC300:0xC302] == frame
+        tap(g, "b", 40)
     assert m[0xC300:0xC302] != frame
     g.tick(3200, True)
     assert m[0xC302] == 2 and m[0xC303] < json.loads((built / "path.json").read_text())["goal"]

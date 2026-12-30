@@ -13,7 +13,8 @@ def route(folder):
     rom = (folder / "Wind Atlas.gbc").read_bytes()
     count = data["keys"][-1][0]
     tape = bytearray(260 + 2 * count)
-    tape[156:163] = bytes([1]) * 7
+    # This route uses the original three-pixel steering speed.
+    tape[156:163] = bytes([8]) * 7
     wave = (
         0,
         3,
@@ -49,7 +50,14 @@ def route(folder):
         -3,
     )
     axis = [0, 0]
-    for at, x, y, drift in data["gates"]:
+    branches = data.get("choices", []) if data.get("lessons") else []
+    destinations = {}
+    for start, _, _, gate, x, y in branches:
+        at = 158 + 2 * (start - 22)
+        tape[at:at+6] = bytes(key | 2 for key in tape[at:at+6])
+        destinations[gate] = (x, y, 0)
+    for number, (at, x, y, drift) in enumerate(data["gates"], 1):
+        x, y, drift = destinations.get(number, (x, y, drift))
         for i, dest in enumerate((x + (wave[at // 2 % 32] * drift >> 4), y)):
             delta = round((dest - axis[i]) / 3)
             if not delta:
@@ -62,6 +70,7 @@ def route(folder):
     return {
         "format": "Turntable Run 1",
         "frames": len(tape),
+        "branches": [x[0] for x in branches],
         "sha256": hashlib.sha256(rom).hexdigest(),
         "buttons": base64.b64encode(tape).decode(),
     }
